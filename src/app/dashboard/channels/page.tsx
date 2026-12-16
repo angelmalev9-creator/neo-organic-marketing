@@ -98,7 +98,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
           </a>
           <p className="mt-3 text-xs text-subtle">Instagram се свързва заедно със страницата, ако е бизнес или creator профил, вързан към нея.</p>
         </ConnectTile>
-        <ConnectTile kinds={["youtube"]} title="YouTube" text="Качва видеата в канала ви. Вертикалните до 3 минути стават Shorts." done={has("youtube")}>
+        <ConnectTile kinds={["youtube"]} title="YouTube" text="Видеата от плана излизат и като YouTube Shorts в канала ви." done={has("youtube")}>
           <a href="/api/oauth/google/start" className={btnGhostCls}>
             {has("youtube") ? "Свържи отново" : "Свържи YouTube"}
           </a>

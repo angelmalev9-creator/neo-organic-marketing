@@ -19,15 +19,19 @@ import { facebookPage, instagram } from "./channels/meta";
 import { buildReelAssets, renderReel, type ReelAssets } from "./video/reel";
 import type { ContentItem, Publication } from "./db/schema";
 import { discourseTopic } from "./channels/discourse";
+import { youtube } from "./channels/youtube";
+import { tokenFor } from "./publisher";
 
 // The monthly plan: NEO learns the business, writes a month of posts, designs a 4:5 visual
 // for each one and publishes them on the business's Facebook Page and Instagram on time.
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
-export const PLAN_KINDS = ["facebook_page", "instagram", "telegram", "discourse"];
+export const PLAN_KINDS = ["facebook_page", "instagram", "telegram", "discourse", "youtube"];
+/** Networks that take only the plan's videos (YouTube gets the Reels as Shorts). */
+export const VIDEO_ONLY_KINDS = ["youtube"];
 // Without a choice the plan goes to the Facebook Pages and Instagram accounts; Telegram and
 // forums only when the owner picks them.
-const DEFAULT_KINDS = ["facebook_page", "instagram"];
+const DEFAULT_KINDS = ["facebook_page", "instagram", "youtube"];
 
 // Posting days for a number of posts a week (0 = Sunday).
 const DAY_SETS: Record<number, number[]> = { 1: [3], 2: [2, 4], 3: [1, 3, 5], 4: [1, 2, 4, 6], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
@@ -429,8 +433,9 @@ export async function publishPlanPost(postId: string) {
   const b = await loadBusiness(post.businessId);
   const targets = await planTargets(b);
   if (post.format === "video" && post.videoUrl) return startPlanReel(post, targets);
+  const imageTargets = targets.filter((c) => !VIDEO_ONLY_KINDS.includes(c.kind));
   const results: Record<string, PlanResult> = { ...(post.results ?? {}) };
-  for (const conn of targets) {
+  for (const conn of imageTargets) {
     if (results[conn.id]?.status === "published") continue;
     const at = new Date().toISOString();
     try {
@@ -458,7 +463,7 @@ export async function publishPlanPost(postId: string) {
     .set({
       status: ok ? "published" : "failed",
       results,
-      error: !targets.length ? "Няма свързан канал за плана." : failed.length ? failed.map((f) => `${f.name}: ${f.error}`).join(" · ").slice(0, 600) : null,
+      error: !imageTargets.length ? (targets.length ? "YouTube приема само видеата от плана." : "Няма свързан канал за плана.") : failed.length ? failed.map((f) => `${f.name}: ${f.error}`).join(" · ").slice(0, 600) : null,
       publishedAt: ok ? new Date() : null,
       updatedAt: new Date(),
     })
@@ -492,7 +497,7 @@ function reelItem(post: PlanPost, bytes: number): ContentItem {
   };
 }
 type ReelResult = PlanResult & { processing?: boolean; meta?: Record<string, unknown> };
-const reelChannels: Record<string, typeof facebookPage> = { facebook_page: facebookPage, instagram, telegram };
+const reelChannels: Record<string, typeof facebookPage> = { facebook_page: facebookPage, instagram, telegram, youtube };
 
 async function startPlanReel(post: PlanPost, targets: Connection[]) {
   const bytes = Number(((post.design ?? {}) as { video?: { bytes?: number } }).video?.bytes ?? 15_000_000);
@@ -501,7 +506,7 @@ async function startPlanReel(post: PlanPost, targets: Connection[]) {
     if (results[conn.id]?.status === "published" || results[conn.id]?.processing) continue;
     const at = new Date().toISOString();
     try {
-      const token = decrypt(conn.accessTokenEnc);
+      const token = await tokenFor(conn);
       if (conn.kind === "discourse") {
         const r = await discourseTopic(conn.url, token, post.topic || post.caption.split("\n")[0], `${post.caption}\n\n${post.videoUrl}`, post.imageUrl ?? "", (conn.meta?.categoryId as string | null) ?? null);
         results[conn.id] = { status: "published", kind: conn.kind, name: conn.name, id: r.id, url: r.url, at };
@@ -509,7 +514,9 @@ async function startPlanReel(post: PlanPost, targets: Connection[]) {
       }
       const ch = reelChannels[conn.kind];
       if (!ch) continue;
-      const r = await ch.publish({ conn, token }, reelItem(post, bytes), post.caption);
+      // A vertical video under three minutes with #Shorts becomes a YouTube Short.
+      const caption = conn.kind === "youtube" && !/#shorts/i.test(post.caption) ? `${post.caption}\n\n#Shorts` : post.caption;
+      const r = await ch.publish({ conn, token }, reelItem(post, bytes), caption);
       results[conn.id] =
         r.status === "published"
           ? { status: "published", kind: conn.kind, name: conn.name, id: r.externalId, url: r.externalUrl, at }

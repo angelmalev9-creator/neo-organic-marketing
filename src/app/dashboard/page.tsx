@@ -85,7 +85,7 @@ export default async function PlanHome() {
             published={published}
             total={plan.length}
             targets={targets.map((t) => ({ kind: t.kind, name: t.name }))}
-            brand={b.brand ? { industry: b.brand.industry, accent: b.brand.accent, city: b.brand.city } : null}
+            brand={b.brand ? { industry: b.brand.industry, accent: b.brand.accent, city: b.brand.city, logoUrl: b.brand.logoInfo?.url ?? "" } : null}
           />
           {!targets.length && (
             <div className="mb-6">
@@ -306,9 +306,10 @@ function PlanSettings({ b, conns }: { b: Business; conns: Connection[] }) {
             <div className="flex flex-wrap gap-2">
               {conns.map((c) => (
                 <label key={c.id} className="press flex cursor-pointer items-center gap-2 rounded-full bg-canvas px-3 py-1.5 ring-1 ring-line has-[:checked]:bg-info-soft has-[:checked]:ring-primary/40">
-                  <input type="checkbox" name="target" value={c.id} defaultChecked={chosen.size ? chosen.has(c.id) : ["facebook_page", "instagram"].includes(c.kind)} className="accent-[var(--color-primary)]" />
+                  <input type="checkbox" name="target" value={c.id} defaultChecked={chosen.size ? chosen.has(c.id) : ["facebook_page", "instagram", "youtube"].includes(c.kind)} className="accent-[var(--color-primary)]" />
                   <NetworkLogo kind={c.kind} size={20} />
                   {c.name}
+                  {c.kind === "youtube" && <span className="text-[12px] text-muted">(само видеата)</span>}
                 </label>
               ))}
             </div>

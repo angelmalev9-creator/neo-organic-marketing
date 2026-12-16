@@ -46,6 +46,7 @@ const STEPS = [
 const NETWORKS = [
   { kind: "facebook_page", name: "Facebook страница", note: "Постове и Reels" },
   { kind: "instagram", name: "Instagram", note: "Постове и Reels" },
+  { kind: "youtube", name: "YouTube", note: "Видеата като Shorts" },
   { kind: "telegram", name: "Telegram", note: "Канал или група" },
   { kind: "discourse", name: "Форуми", note: "Общности на Discourse" },
 ];
@@ -61,7 +62,7 @@ const FAQ = [
   },
   {
     q: "В кои мрежи се публикува?",
-    a: "Facebook страница и Instagram бизнес профил (постове и Reels). По желание същият план излиза и в Telegram канал или форум на Discourse.",
+    a: "Facebook страница и Instagram бизнес профил (постове и Reels). По желание видеата излизат и като YouTube Shorts, а планът и в Telegram канал или форум на Discourse.",
   },
   {
     q: "Мога ли да променя пост, преди да излезе?",
@@ -133,6 +134,7 @@ export default async function Home() {
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13px] text-muted">
               <span className="flex items-center gap-1.5"><NetworkLogo kind="facebook_page" size={18} /> Facebook</span>
               <span className="flex items-center gap-1.5"><NetworkLogo kind="instagram" size={18} /> Instagram</span>
+              <span className="flex items-center gap-1.5"><NetworkLogo kind="youtube" size={18} /> YouTube</span>
               <span className="flex items-center gap-1.5"><NetworkLogo kind="telegram" size={18} /> Telegram</span>
               <Link href="/login" className="font-medium text-primary hover:underline">Вече имате акаунт? Вход</Link>
             </div>
@@ -216,11 +218,11 @@ export default async function Home() {
             </h2>
             <p className="mx-auto mt-5 max-w-xl text-[17px] text-muted">Свързвате всеки канал веднъж. После планът излиза навсякъде сам.</p>
           </Reveal>
-          <div className="mt-14 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-14 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
             {NETWORKS.map((n, i) => (
-              <Reveal key={n.name} delay={(i % 4) * 90}>
-                <div className="lift flex h-full items-center gap-4 rounded-[24px] bg-white p-5 shadow-card ring-1 ring-black/[0.04] sm:p-6">
-                  <NetworkLogo kind={n.kind} size={48} />
+              <Reveal key={n.name} delay={(i % 5) * 80}>
+                <div className="lift flex h-full flex-col items-center gap-3 rounded-[24px] bg-white p-5 text-center shadow-card ring-1 ring-black/[0.04] sm:p-6">
+                  <NetworkLogo kind={n.kind} size={56} />
                   <div className="min-w-0">
                     <div className="text-[16px] font-semibold tracking-tight text-ink sm:text-[17px]">{n.name}</div>
                     <div className="text-[13px] text-muted">{n.note}</div>
@@ -249,7 +251,7 @@ export default async function Home() {
             { icon: <IconReel size={22} />, t: "Reels с глас", d: "Сценарий, кадри, озвучаване, субтитри дума по дума и преходи. Без камера." },
             { icon: <IconCalendar size={22} />, t: "Месечен календар", d: "Колко поста на седмица и в колко часа. Целият месец пред очите ви." },
             { icon: <IconCheck size={22} />, t: "Одобрение с един клик", d: "Първия месец одобрявате плана. После автопилотът може да работи сам." },
-            { icon: <IconBroadcast size={22} />, t: "Telegram и форуми", d: "Същият план излиза и в Telegram канал или форум на Discourse." },
+            { icon: <IconBroadcast size={22} />, t: "YouTube, Telegram, форуми", d: "Видеата излизат и като YouTube Shorts, а планът и в Telegram или форум на Discourse." },
           ].map((f, i) => (
             <Reveal key={f.t} delay={(i % 3) * 90}>
               <Feature icon={f.icon} title={f.t} text={f.d} />
