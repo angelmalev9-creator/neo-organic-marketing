@@ -24,8 +24,9 @@ export function SiteHeader() {
         </Link>
         <nav className="hidden items-center gap-7 text-[13px] text-ink-2 md:flex">
           <a href="#how" className="transition-colors hover:text-ink">Как работи</a>
+          <a href="#plan" className="transition-colors hover:text-ink">Планът</a>
           <a href="#features" className="transition-colors hover:text-ink">Възможности</a>
-          <a href="#growth" className="transition-colors hover:text-ink">Растеж</a>
+          <a href="#faq" className="transition-colors hover:text-ink">Въпроси</a>
         </nav>
         <div className="flex items-center gap-1.5">
           <Link href="/login" className="press rounded-full px-3.5 py-1.5 text-[13px] font-medium text-ink-2 hover:bg-black/[0.05] hover:text-ink">

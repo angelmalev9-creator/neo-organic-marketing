@@ -4,67 +4,97 @@ import type { ReactNode } from "react";
 import { getUser } from "@/lib/auth";
 import { Brand } from "@/components/brand";
 import { HeroVisual } from "@/components/landing/hero-visual";
+import { PostMarquee, SAMPLE_POSTS } from "@/components/landing/sample-posts";
 import { SiteHeader } from "@/components/landing/site-header";
-import { Reveal } from "@/components/motion";
+import { SiteInput } from "@/components/landing/site-input";
+import { AutopilotVisual, PlanVisual, ResultsVisual, ScanVisual } from "@/components/landing/step-visuals";
+import { WordRotator } from "@/components/landing/word-rotator";
+import { Reveal, ScrollRail } from "@/components/motion";
 import {
-  IconArrowRight,
   IconBroadcast,
   IconCalendar,
   IconChart,
   IconChevron,
-  IconGlobe,
-  IconHeart,
   IconMail,
   IconMegaphone,
   IconMessage,
   IconPage,
   IconReel,
+  IconSend,
   IconSparkles,
-  IconTarget,
-  IconUpload,
   IconUsers,
   IconVideo,
 } from "@/components/icons";
 
-const CHANNELS = [
-  ["Facebook страница", IconPage],
-  ["Instagram Reels", IconReel],
-  ["Facebook Reels", IconReel],
-  ["YouTube Shorts", IconVideo],
-  ["Telegram", IconBroadcast],
-  ["Форуми", IconUsers],
-  ["Имейл бюлетин", IconMail],
-  ["Автоматични реклами", IconMegaphone],
-] as const;
+const BUSINESSES = ["пекарната", "салона", "ресторанта", "клиниката", "магазина", "хотела", "фитнеса", "автокъщата"];
 
 const STEPS = [
   {
     n: "01",
-    title: "Въведете сайта си",
-    text: "AI проучва бизнеса: кои са клиентите ви, какво ги боли, защо не купуват и какво е актуално в нишата днес.",
-    icon: IconGlobe,
+    title: "Въведете сайта си.",
+    text: "AI чете сайта, разбира кои са клиентите ви, какво ги боли и какво е актуално в нишата точно сега.",
+    visual: <ScanVisual />,
   },
   {
     n: "02",
-    title: "Качете видеата",
-    text: "Пуснете цяла папка. За всяко видео задавате колко пъти на ден да излиза, а AI пише текста към него.",
-    icon: IconUpload,
+    id: "plan",
+    title: "Получавате готов план.",
+    text: "Качвате видеата си веднъж. AI пише текста към всяко и ги нарежда в план с постове за седмици напред.",
+    visual: <PlanVisual />,
   },
   {
     n: "03",
-    title: "Гледайте как расте",
-    text: "Постовете излизат сами във Facebook и Instagram, а Reels стигат до хора, които още не ви следват.",
-    icon: IconChart,
+    title: "Публикува се само.",
+    text: "Автопилотът качва всеки пост във Facebook и Instagram в точния час. Вие не правите нищо.",
+    visual: <AutopilotVisual />,
+  },
+  {
+    n: "04",
+    title: "Идват последователи и клиенти.",
+    text: "Reels стигат до хора, които още не ви следват, а всеки пост ги кани да ви пишат.",
+    visual: <ResultsVisual />,
   },
 ];
 
-const FUNNEL = [
-  ["Видео", IconVideo],
-  ["Reel във Facebook и Instagram", IconReel],
-  ["Нови хора го виждат", IconTarget],
-  ["Последват ви", IconHeart],
-  ["Пишат ви", IconMessage],
-] as const;
+const NETWORKS = [
+  { name: "Facebook страница", note: "Постове и видеа", icon: IconPage, tone: "bg-[#e8f0ff] text-[#0a66ff]" },
+  { name: "Instagram", note: "Постове и Reels", icon: IconReel, tone: "bg-[#ffeef5] text-[#d62976]" },
+  { name: "YouTube", note: "Shorts и видеа", icon: IconVideo, tone: "bg-[#ffeeee] text-[#e0261b]" },
+  { name: "Telegram", note: "Канали и групи", icon: IconSend, tone: "bg-[#e6f4fd] text-[#1b8fd6]" },
+  { name: "Форуми", note: "Discourse общности", icon: IconUsers, tone: "bg-success-soft text-success" },
+  { name: "Имейл бюлетин", note: "Всяка седмица, през Gmail", icon: IconMail, tone: "bg-warn-soft text-warn" },
+];
+
+const FAQ = [
+  {
+    q: "Трябва ли да разбирам от маркетинг?",
+    a: "Не. AI проучва сайта ви, разбира клиентите и пише постовете. Вие качвате видеата и избирате колко често да излизат.",
+  },
+  {
+    q: "В кои мрежи се публикува?",
+    a: "Facebook страница и Instagram бизнес профил (постове и Reels), YouTube, Telegram канали и групи и форуми на Discourse. Има и седмичен имейл бюлетин през вашия Gmail.",
+  },
+  {
+    q: "Мога ли да променя пост, преди да излезе?",
+    a: "Да. Всеки текст се редактира в таблото, а с бутона „AI текст“ получавате нов вариант с един клик.",
+  },
+  {
+    q: "Колко често се публикува?",
+    a: "Вие решавате за всяко видео: колко пъти на ден или през колко часа и в какви часове. Автопилотът спазва графика.",
+  },
+  {
+    q: "Публикува ли се във Facebook групи?",
+    a: "Facebook не позволява на програми да публикуват в групи. Затова всеки пост кани хората във вашата група с линк към нея.",
+  },
+  {
+    q: "Може ли да пускате и реклами?",
+    a: "По желание. Всяко ново видео може да се промотира веднъж към хората от вашата ниша, с бюджет, който вие задавате. Плащате на Meta директно.",
+  },
+  {
+    q: "Колко време отнема да започна?",
+    a: "Няколко минути: въвеждате сайта, свързвате Facebook и качвате видеата. Първият AI анализ е готов за 1 до 3 минути.",
+  },
+];
 
 export default async function Home() {
   if (await getUser()) redirect("/dashboard");
@@ -72,13 +102,13 @@ export default async function Home() {
     <div className="overflow-x-clip bg-white">
       <SiteHeader />
 
-      {/* ---------------- HERO ---------------- */}
+      {/* ================= HERO ================= */}
       <section className="relative pt-28 sm:pt-36">
-        <div className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-[900px] overflow-hidden">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[980px] overflow-hidden">
           <div className="absolute -left-[10%] top-[-12%] h-[620px] w-[620px] animate-drift-a rounded-full bg-[#c9f5d6] opacity-70 blur-[110px]" />
           <div className="absolute right-[-8%] top-[-6%] h-[560px] w-[560px] animate-drift-b rounded-full bg-[#cfe2ff] opacity-80 blur-[110px]" />
-          <div className="absolute left-[35%] top-[28%] h-[480px] w-[480px] animate-drift-c rounded-full bg-[#ffe1ea] opacity-60 blur-[120px]" />
-          <div className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-b from-transparent to-white" />
+          <div className="absolute left-[35%] top-[30%] h-[480px] w-[480px] animate-drift-c rounded-full bg-[#ffe1ea] opacity-60 blur-[120px]" />
+          <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-b from-transparent to-white" />
         </div>
 
         <div className="relative mx-auto max-w-5xl px-5 text-center">
@@ -88,33 +118,32 @@ export default async function Home() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-green opacity-60" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-green" />
               </span>
-              AI маркетинг на автопилот
+              AI план за постове · Facebook и Instagram
             </span>
           </div>
           <h1
-            className="mt-7 animate-fade-up text-[44px] font-semibold leading-[1.02] tracking-[-0.045em] text-ink sm:text-[64px] lg:text-[76px]"
+            className="mt-7 animate-fade-up text-[40px] font-semibold leading-[1.04] tracking-[-0.045em] text-ink sm:text-[62px] lg:text-[76px]"
             style={{ animationDelay: "90ms" }}
           >
-            Постовете излизат сами.
+            Постове за <WordRotator words={BUSINESSES} className="text-primary" /> ви.
             <br />
-            <span className="gradient-text">Клиентите идват сами.</span>
+            <span className="gradient-text">Публикуват се сами.</span>
           </h1>
           <p
             className="mx-auto mt-7 max-w-2xl animate-fade-up text-[18px] leading-relaxed text-muted sm:text-[21px]"
             style={{ animationDelay: "180ms" }}
           >
-            Качвате видеата веднъж. Neo пише текстовете с AI, публикува ги във Facebook и Instagram по график и ги показва на хора, които още не ви следват.
+            Въведете сайта си. AI проучва бизнеса и клиентите ви, прави план с готови постове за седмици напред и ги качва сам във Facebook и Instagram.
           </p>
-          <div className="mt-9 flex animate-fade-up flex-wrap items-center justify-center gap-3" style={{ animationDelay: "270ms" }}>
-            <Link
-              href="/register"
-              className="press inline-flex items-center gap-2 rounded-full bg-primary px-7 py-3.5 text-[17px] font-medium text-white shadow-[0_10px_30px_-10px_rgb(0_113_227/0.8)] hover:bg-primary-hover"
-            >
-              Започни сега
-            </Link>
-            <a href="#how" className="press group inline-flex items-center gap-1 rounded-full px-5 py-3.5 text-[17px] font-medium text-primary hover:bg-primary/[0.06]">
-              Виж как работи <IconChevron size={17} className="transition-transform duration-300 group-hover:translate-x-0.5" />
-            </a>
+          <div className="mt-9 animate-fade-up" style={{ animationDelay: "270ms" }}>
+            <SiteInput />
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13px] text-muted">
+              <span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-[#0a66ff]" /> Facebook</span>
+              <span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-[#d62976]" /> Instagram</span>
+              <span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-[#e0261b]" /> YouTube</span>
+              <span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-[#1b8fd6]" /> Telegram</span>
+              <Link href="/login" className="font-medium text-primary hover:underline">Вече имате акаунт? Вход</Link>
+            </div>
           </div>
         </div>
 
@@ -123,168 +152,130 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* ---------------- CHANNEL MARQUEE ---------------- */}
-      <section className="relative border-y border-line bg-canvas/60 py-6">
-        <div className="mask-fade-x overflow-hidden">
-          <div className="flex w-max animate-marquee gap-3">
-            {[...CHANNELS, ...CHANNELS].map(([label, Icon], i) => (
-              <span
-                key={i}
-                className="inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-4 py-2 text-[14px] font-medium text-ink-2 shadow-card ring-1 ring-black/[0.04]"
-              >
-                <Icon size={16} className="text-primary" /> {label}
-              </span>
+      {/* ================= SAMPLE POSTS ================= */}
+      <section className="relative border-y border-line bg-canvas/70 py-14">
+        <Reveal className="mx-auto mb-8 max-w-6xl px-5 text-center">
+          <p className="text-[15px] font-semibold text-primary">Примерни постове</p>
+          <h2 className="mt-2 text-[28px] font-semibold tracking-[-0.035em] text-ink sm:text-[36px]">Така изглежда един план.</h2>
+        </Reveal>
+        <PostMarquee />
+        <PostMarquee reverse posts={[...SAMPLE_POSTS].reverse()} />
+      </section>
+
+      {/* ================= HOW IT WORKS (timeline) ================= */}
+      <section id="how" className="relative scroll-mt-16 px-5 py-28 sm:py-36">
+        <Reveal className="mx-auto max-w-3xl text-center">
+          <p className="text-[15px] font-semibold text-primary">Как работи</p>
+          <h2 className="mt-3 text-[36px] font-semibold leading-[1.06] tracking-[-0.04em] text-ink sm:text-[56px]">
+            От сайт до клиенти.
+            <br />
+            <span className="text-subtle">В четири стъпки.</span>
+          </h2>
+        </Reveal>
+
+        <div className="relative mx-auto mt-20 max-w-6xl">
+          <ScrollRail className="bottom-0 left-1/2 top-0 -translate-x-1/2" />
+          <div className="relative space-y-28 sm:space-y-36">
+            {STEPS.map((s) => (
+              <div key={s.n} id={s.id} className="relative scroll-mt-24">
+                <Reveal className="relative mx-auto max-w-2xl bg-white pb-10 text-center">
+                  <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-white text-[14px] font-semibold tabular-nums text-primary shadow-card ring-1 ring-black/[0.06]">
+                    {s.n}
+                  </span>
+                  <h3 className="mt-6 text-[32px] font-semibold leading-[1.08] tracking-[-0.04em] text-ink sm:text-[46px]">{s.title}</h3>
+                  <p className="mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-muted sm:text-[19px]">{s.text}</p>
+                </Reveal>
+                <Reveal delay={120} className="relative">
+                  {s.visual}
+                </Reveal>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ---------------- HOW IT WORKS ---------------- */}
-      <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-28 sm:py-36">
-        <Reveal className="mx-auto max-w-3xl text-center">
-          <p className="text-[15px] font-semibold text-primary">Как работи</p>
-          <h2 className="mt-3 text-[36px] font-semibold leading-[1.08] tracking-[-0.04em] text-ink sm:text-[52px]">
-            Три стъпки.
+      {/* ================= NETWORKS ================= */}
+      <section className="bg-canvas py-28 sm:py-32">
+        <div className="mx-auto max-w-6xl px-5">
+          <Reveal className="mx-auto max-w-3xl text-center">
+            <h2 className="text-[34px] font-semibold leading-[1.08] tracking-[-0.04em] text-ink sm:text-[50px]">
+              Всички мрежи.
+              <br />
+              <span className="text-subtle">Една връзка.</span>
+            </h2>
+            <p className="mx-auto mt-5 max-w-xl text-[17px] text-muted">Свързвате всеки канал веднъж. После планът излиза навсякъде сам.</p>
+          </Reveal>
+          <div className="mt-14 grid grid-cols-2 gap-4 md:grid-cols-3">
+            {NETWORKS.map((n, i) => (
+              <Reveal key={n.name} delay={(i % 3) * 90}>
+                <div className="lift flex h-full items-center gap-4 rounded-[24px] bg-white p-5 shadow-card ring-1 ring-black/[0.04] sm:p-6">
+                  <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${n.tone}`}>
+                    <n.icon size={22} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[16px] font-semibold tracking-tight text-ink sm:text-[17px]">{n.name}</div>
+                    <div className="text-[13px] text-muted">{n.note}</div>
+                  </div>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ================= MORE ================= */}
+      <section id="features" className="mx-auto max-w-6xl scroll-mt-16 px-5 py-28 sm:py-32">
+        <Reveal className="max-w-3xl">
+          <p className="text-[15px] font-semibold text-primary">И още</p>
+          <h2 className="mt-3 text-[34px] font-semibold leading-[1.08] tracking-[-0.04em] text-ink sm:text-[50px]">
+            Цял маркетинг отдел.
             <br />
-            <span className="text-subtle">После всичко става само.</span>
+            <span className="text-subtle">В едно табло.</span>
           </h2>
         </Reveal>
-        <div className="mt-16 grid gap-5 md:grid-cols-3">
-          {STEPS.map((s, i) => (
-            <Reveal key={s.n} delay={i * 120}>
-              <div className="lift group relative h-full overflow-hidden rounded-[28px] bg-canvas p-8">
-                <div className="flex items-center justify-between">
-                  <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-primary shadow-card">
-                    <s.icon size={22} />
-                  </span>
-                  <span className="text-[44px] font-semibold tracking-[-0.05em] text-black/[0.07] transition-colors duration-500 group-hover:text-primary/20">{s.n}</span>
-                </div>
-                <h3 className="mt-8 text-[22px] font-semibold tracking-[-0.02em] text-ink">{s.title}</h3>
-                <p className="mt-3 text-[15px] leading-relaxed text-muted">{s.text}</p>
-              </div>
+        <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {[
+            { icon: <IconSparkles size={22} />, t: "AI анализ на бизнеса", d: "Клиенти, болки, възражения, трендове, ключови думи и идеи за съдържание." },
+            { icon: <IconMessage size={22} />, t: "Готови текстове", d: "Кукичка, текст и хаштагове за всеки пост, в тона на вашия бизнес." },
+            { icon: <IconCalendar size={22} />, t: "Гъвкав график", d: "Колко пъти на ден или през колко часа, само в часовете, които изберете." },
+            { icon: <IconMegaphone size={22} />, t: "Автоматично промотиране", d: "Всяко ново видео може да тръгне като реклама към вашата ниша." },
+            { icon: <IconBroadcast size={22} />, t: "Форуми и общности", d: "AI намира къде клиентите ви обсъждат темите от нишата." },
+            { icon: <IconChart size={22} />, t: "Статистика", d: "Гледания, харесвания и коментари за всяко видео и всеки канал." },
+          ].map((f, i) => (
+            <Reveal key={f.t} delay={(i % 3) * 90}>
+              <Feature icon={f.icon} title={f.t} text={f.d} />
             </Reveal>
           ))}
         </div>
       </section>
 
-      {/* ---------------- FEATURES (BENTO) ---------------- */}
-      <section id="features" className="scroll-mt-20 bg-canvas py-28 sm:py-36">
-        <div className="mx-auto max-w-6xl px-5">
-          <Reveal className="max-w-3xl">
-            <p className="text-[15px] font-semibold text-primary">Възможности</p>
-            <h2 className="mt-3 text-[36px] font-semibold leading-[1.08] tracking-[-0.04em] text-ink sm:text-[52px]">
-              Цял маркетинг отдел.
-              <br />
-              <span className="text-subtle">В едно табло.</span>
-            </h2>
+      {/* ================= FAQ ================= */}
+      <section id="faq" className="scroll-mt-16 border-t border-line bg-white px-5 py-28 sm:py-32">
+        <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-[1fr_1.4fr]">
+          <Reveal>
+            <p className="text-[15px] font-semibold text-primary">Въпроси</p>
+            <h2 className="mt-3 text-[34px] font-semibold leading-[1.08] tracking-[-0.04em] text-ink sm:text-[46px]">Честите въпроси.</h2>
+            <p className="mt-4 max-w-sm text-[17px] text-muted">Не намирате отговора? Започнете и вижте таблото сами, отнема минути.</p>
           </Reveal>
-
-          <div className="mt-14 grid gap-5 lg:grid-cols-6">
-            {/* Big: FB + IG on autopilot */}
-            <Reveal className="lg:col-span-4">
-              <Tile
-                icon={<IconReel size={22} />}
-                title="Facebook и Instagram на автопилот"
-                text="Видеата излизат като Reels във Facebook страницата и в Instagram, точно в часа, който сте задали. Без телефон, без ръчно качване."
-              >
-                <PublishLanes />
-              </Tile>
-            </Reveal>
-            <Reveal className="lg:col-span-2" delay={100}>
-              <Tile
-                icon={<IconSparkles size={22} />}
-                title="AI анализ на сайта"
-                text="Разбира клиентите ви, болките им и какво е актуално в нишата днес."
-              >
-                <div className="mt-6 flex flex-wrap gap-2">
-                  {["Клиенти", "Проблеми", "Възражения", "Трендове", "Ключови думи", "Идеи"].map((c, i) => (
-                    <span
-                      key={c}
-                      className="animate-pop-in rounded-full bg-canvas px-3 py-1.5 text-[13px] font-medium text-ink-2"
-                      style={{ animationDelay: `${300 + i * 90}ms` }}
-                    >
-                      {c}
+          <Reveal delay={100}>
+            <div className="divide-y divide-line rounded-[28px] bg-canvas/60 px-2 ring-1 ring-black/[0.04]">
+              {FAQ.map((f) => (
+                <details key={f.q} className="faq group px-4 sm:px-6">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-[16px] font-semibold text-ink sm:text-[17px] [&::-webkit-details-marker]:hidden">
+                    {f.q}
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-ink-2 shadow-card transition-transform duration-500 ease-out-expo group-open:rotate-90">
+                      <IconChevron size={16} />
                     </span>
-                  ))}
-                </div>
-              </Tile>
-            </Reveal>
-
-            <Reveal className="lg:col-span-2">
-              <Tile icon={<IconCalendar size={22} />} title="Автоматичен график" text="За всяко видео: колко пъти на ден или през колко часа, и в какви часове.">
-                <ScheduleClock />
-              </Tile>
-            </Reveal>
-            <Reveal className="lg:col-span-2" delay={100}>
-              <Tile
-                icon={<IconMegaphone size={22} />}
-                title="Автоматично промотиране"
-                text="Всяко ново видео може да тръгне като реклама към вашата ниша: държава, възраст и интереси от AI анализа."
-              >
-                <ReachRings />
-              </Tile>
-            </Reveal>
-            <Reveal className="lg:col-span-2" delay={200}>
-              <Tile icon={<IconMessage size={22} />} title="Готови постове" text="AI пише текстовете и надписите към видеата, според анализа и трендовете.">
-                <div className="mt-6 space-y-2">
-                  {[92, 78, 64].map((w, i) => (
-                    <div key={w} className="h-2.5 overflow-hidden rounded-full bg-canvas">
-                      <div className="h-full origin-left animate-fade-up rounded-full bg-gradient-to-r from-[#30d158] via-[#00c7be] to-[#0a84ff]" style={{ width: `${w}%`, animationDelay: `${400 + i * 160}ms` }} />
-                    </div>
-                  ))}
-                </div>
-              </Tile>
-            </Reveal>
-
-            <Reveal className="lg:col-span-2">
-              <Tile small icon={<IconUsers size={20} />} title="Форуми и общности" text="AI намира къде клиентите ви обсъждат темите от нишата." />
-            </Reveal>
-            <Reveal className="lg:col-span-2" delay={100}>
-              <Tile small icon={<IconMail size={20} />} title="Имейл бюлетин" text="Всяка седмица AI пише имейл с новите видеа и го праща през вашия Gmail." />
-            </Reveal>
-            <Reveal className="lg:col-span-2" delay={200}>
-              <Tile small icon={<IconChart size={20} />} title="Статистика" text="Гледания, харесвания и коментари за всяко видео и всеки канал." />
-            </Reveal>
-          </div>
+                  </summary>
+                  <p className="pb-6 pr-10 text-[15px] leading-relaxed text-muted">{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </Reveal>
         </div>
       </section>
 
-      {/* ---------------- GROWTH FLOW ---------------- */}
-      <section id="growth" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-28 sm:py-36">
-        <Reveal className="mx-auto max-w-3xl text-center">
-          <h2 className="text-[36px] font-semibold leading-[1.08] tracking-[-0.04em] text-ink sm:text-[56px]">
-            Повече последователи.
-            <br />
-            <span className="gradient-text">Повече клиенти.</span>
-          </h2>
-          <p className="mx-auto mt-6 max-w-xl text-[18px] leading-relaxed text-muted">
-            Reels се показват и на хора, които още не ви познават. Всеки пост завършва с покана, а новите хора стигат до вас сами.
-          </p>
-        </Reveal>
-
-        <Reveal className="mt-16" delay={120}>
-          <div className="relative">
-            <div className="absolute left-[10%] right-[10%] top-8 hidden h-[2px] overflow-hidden rounded-full bg-line md:block">
-              <span className="absolute inset-y-0 left-0 w-24 animate-slide-track rounded-full bg-gradient-to-r from-transparent via-primary to-transparent [--track:900%]" />
-            </div>
-            <ol className="relative grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-5">
-              {FUNNEL.map(([label, Icon], i) => (
-                <li key={label} className="flex flex-col items-center text-center">
-                  <span
-                    className="grid h-16 w-16 animate-pop-in place-items-center rounded-[22px] bg-white text-primary shadow-float ring-1 ring-black/[0.05]"
-                    style={{ animationDelay: `${i * 140}ms` }}
-                  >
-                    <Icon size={26} />
-                  </span>
-                  <span className="mt-4 max-w-[10rem] text-[15px] font-semibold leading-snug text-ink">{label}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </Reveal>
-      </section>
-
-      {/* ---------------- CTA ---------------- */}
+      {/* ================= CTA ================= */}
       <section className="px-5 pb-24">
         <Reveal>
           <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[36px] bg-canvas px-6 py-20 text-center sm:py-28">
@@ -293,22 +284,14 @@ export default async function Home() {
               <div className="absolute -right-10 bottom-0 h-80 w-80 animate-drift-b rounded-full bg-[#cfe2ff] opacity-90 blur-[90px]" />
             </div>
             <div className="relative">
-              <h2 className="mx-auto max-w-3xl text-[34px] font-semibold leading-[1.08] tracking-[-0.04em] text-ink sm:text-[52px]">
-                Пуснете маркетинга
+              <h2 className="mx-auto max-w-3xl text-[34px] font-semibold leading-[1.06] tracking-[-0.04em] text-ink sm:text-[54px]">
+                Следващият ви клиент
                 <br />
-                на автопилот още днес.
+                <span className="gradient-text">е на един пост разстояние.</span>
               </h2>
-              <p className="mx-auto mt-5 max-w-lg text-[18px] text-muted">Въведете сайта си. Първият анализ е готов за няколко минути.</p>
-              <div className="mt-9 flex flex-wrap justify-center gap-3">
-                <Link
-                  href="/register"
-                  className="press group inline-flex items-center gap-2 rounded-full bg-ink px-7 py-3.5 text-[17px] font-medium text-white shadow-[0_14px_34px_-12px_rgb(0_0_0/0.5)] hover:bg-black"
-                >
-                  Създай акаунт <IconArrowRight size={18} className="transition-transform duration-300 group-hover:translate-x-1" />
-                </Link>
-                <Link href="/login" className="press inline-flex items-center rounded-full bg-white px-7 py-3.5 text-[17px] font-medium text-ink ring-1 ring-line-strong hover:bg-white/70">
-                  Вход
-                </Link>
+              <p className="mx-auto mt-5 max-w-lg text-[18px] text-muted">Въведете сайта си и вижте плана си след минути.</p>
+              <div className="mt-9">
+                <SiteInput size="md" dark />
               </div>
             </div>
           </div>
@@ -319,9 +302,10 @@ export default async function Home() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-[13px] text-muted">
           <Brand />
           <div className="flex gap-6">
+            <a href="#how" className="hover:text-ink">Как работи</a>
+            <a href="#faq" className="hover:text-ink">Въпроси</a>
             <Link href="/privacy" className="hover:text-ink">Поверителност</Link>
             <Link href="/terms" className="hover:text-ink">Условия</Link>
-            <Link href="/login" className="hover:text-ink">Вход</Link>
           </div>
           <span>© {new Date().getFullYear()} Neo Organic Marketing</span>
         </div>
@@ -330,74 +314,12 @@ export default async function Home() {
   );
 }
 
-function Tile({ icon, title, text, children, small = false }: { icon: ReactNode; title: string; text: string; children?: ReactNode; small?: boolean }) {
+function Feature({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
   return (
-    <div className={`lift relative h-full overflow-hidden rounded-[28px] bg-white shadow-card ring-1 ring-black/[0.04] ${small ? "p-7" : "p-8"}`}>
-      <span className={`grid place-items-center rounded-2xl bg-canvas text-primary ${small ? "h-11 w-11" : "h-12 w-12"}`}>{icon}</span>
-      <h3 className={`mt-6 font-semibold tracking-[-0.02em] text-ink ${small ? "text-[19px]" : "text-[24px]"}`}>{title}</h3>
-      <p className="mt-2.5 max-w-xl text-[15px] leading-relaxed text-muted">{text}</p>
-      {children}
-    </div>
-  );
-}
-
-function PublishLanes() {
-  const lanes = [
-    { label: "Facebook страница", icon: IconPage, delay: "0s", color: "#0a84ff" },
-    { label: "Instagram Reels", icon: IconReel, delay: "-1.6s", color: "#ff375f" },
-    { label: "Facebook Reels", icon: IconReel, delay: "-3.2s", color: "#00c7be" },
-  ];
-  return (
-    <div className="mt-8 space-y-3">
-      {lanes.map((l) => (
-        <div key={l.label} className="flex items-center gap-3">
-          <span className="flex w-44 shrink-0 items-center gap-2 text-[13px] font-semibold text-ink-2">
-            <l.icon size={16} style={{ color: l.color }} /> {l.label}
-          </span>
-          <div className="@container relative h-11 flex-1 overflow-hidden rounded-full bg-canvas">
-            <span
-              className="absolute left-1 top-1 h-9 w-24 animate-slide-track rounded-full shadow-pop [--track:calc(100cqw_-_7rem)]"
-              style={{ animationDelay: l.delay, background: `linear-gradient(120deg, #ffffff, ${l.color}22)` }}
-            >
-              <span className="flex h-full items-center justify-center gap-1.5 text-[11px] font-semibold text-ink-2">
-                <span className="h-1.5 w-1.5 rounded-full" style={{ background: l.color }} /> пост
-              </span>
-            </span>
-            <span className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full bg-success text-white">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M5 12.5l4.2 4.2L19 7" />
-              </svg>
-            </span>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ScheduleClock() {
-  const slots = ["09:00", "13:00", "18:30", "21:00"];
-  return (
-    <div className="mt-6 grid grid-cols-4 gap-2">
-      {slots.map((s, i) => (
-        <div key={s} className="animate-pop-in rounded-2xl bg-canvas py-3 text-center" style={{ animationDelay: `${300 + i * 120}ms` }}>
-          <div className="text-[15px] font-semibold tabular-nums text-ink">{s}</div>
-          <div className="mx-auto mt-2 h-1.5 w-1.5 animate-blink rounded-full bg-primary" style={{ animationDelay: `${i * 0.4}s` }} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ReachRings() {
-  return (
-    <div className="relative mt-6 grid h-32 place-items-center">
-      {[0, 0.8, 1.6].map((d) => (
-        <span key={d} className="absolute h-16 w-16 animate-pulse-ring rounded-full border-2 border-primary/50" style={{ animationDelay: `${d}s` }} />
-      ))}
-      <span className="relative grid h-14 w-14 place-items-center rounded-full bg-primary text-white shadow-[0_10px_30px_-8px_rgb(0_113_227/0.7)]">
-        <IconTarget size={24} />
-      </span>
+    <div className="lift h-full rounded-[28px] bg-canvas p-7">
+      <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-primary shadow-card">{icon}</span>
+      <h3 className="mt-6 text-[20px] font-semibold tracking-[-0.02em] text-ink">{title}</h3>
+      <p className="mt-2 text-[15px] leading-relaxed text-muted">{text}</p>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 /** Fades, lifts and un-blurs its content the first time it scrolls into view. */
 export function Reveal({
@@ -120,6 +120,69 @@ export function Tilt({ children, className = "", max = 6 }: { children: ReactNod
       >
         {children}
       </div>
+    </div>
+  );
+}
+
+/** A counter that ticks every `ms` while the element is on screen (pauses when it scrolls away). */
+export function useInViewTick<T extends HTMLElement>(ms: number): [RefObject<T | null>, number, boolean] {
+  const ref = useRef<T>(null);
+  const [tick, setTick] = useState(0);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver((entries) => setInView(entries.some((e) => e.isIntersecting)), { threshold: 0.2 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!inView) return;
+    const id = window.setInterval(() => setTick((t) => t + 1), ms);
+    return () => window.clearInterval(id);
+  }, [inView, ms]);
+
+  return [ref, tick, inView];
+}
+
+/** Vertical rail whose gradient fill follows scroll progress through its parent. */
+export function ScrollRail({ className = "" }: { className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const fill = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const rail = ref.current;
+    const bar = fill.current;
+    if (!rail || !bar) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const r = rail.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const p = Math.min(1, Math.max(0, (vh * 0.62 - r.top) / Math.max(1, r.height)));
+      bar.style.transform = `scaleY(${p})`;
+    };
+    const on = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", on, { passive: true });
+    window.addEventListener("resize", on);
+    return () => {
+      window.removeEventListener("scroll", on);
+      window.removeEventListener("resize", on);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  return (
+    <div ref={ref} aria-hidden="true" className={`pointer-events-none absolute w-[2px] overflow-hidden rounded-full bg-black/[0.06] ${className}`}>
+      <div ref={fill} className="h-full w-full origin-top bg-gradient-to-b from-[#30d158] via-[#00c7be] to-[#0a84ff]" style={{ transform: "scaleY(0)" }} />
     </div>
   );
 }

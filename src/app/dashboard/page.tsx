@@ -3,13 +3,14 @@ import { and, asc, count, desc, eq, isNotNull, sum } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireBusiness } from "@/lib/business";
 import { CHANNEL_LABELS } from "@/lib/channel-labels";
+import { computeNextRun } from "@/lib/schedule";
 import { StatusBadge } from "@/components/status-badge";
 import { IconBroadcast, IconCalendar, IconCheck, IconChevron, IconFolder, IconPlay, IconSparkles, IconVideo } from "@/components/icons";
 import { Card, Empty, PageHeader, Stat, btnCls, fmtDate, fmtNum } from "@/components/ui";
 
 export default async function Overview() {
   const { business } = await requireBusiness();
-  const [[items], [active], [conns], [totals], upcoming, recent] = await Promise.all([
+  const [[items], [active], [conns], [totals], upcoming, recent, activeItems] = await Promise.all([
     db.select({ n: count() }).from(schema.contentItems).where(eq(schema.contentItems.businessId, business.id)),
     db.select({ n: count() }).from(schema.contentItems).where(and(eq(schema.contentItems.businessId, business.id), eq(schema.contentItems.active, true))),
     db.select({ n: count() }).from(schema.connections).where(and(eq(schema.connections.businessId, business.id), eq(schema.connections.enabled, true))),
@@ -31,7 +32,13 @@ export default async function Overview() {
       .where(eq(schema.publications.businessId, business.id))
       .orderBy(desc(schema.publications.createdAt))
       .limit(10),
+    db
+      .select()
+      .from(schema.contentItems)
+      .where(and(eq(schema.contentItems.businessId, business.id), eq(schema.contentItems.active, true))),
   ]);
+
+  const plan = buildPlan(activeItems, business.timezone);
 
   const steps = [
     { done: business.analysisStatus === "done", label: "AI анализ на сайта", href: "/dashboard/business" },
@@ -120,38 +127,17 @@ export default async function Overview() {
         )}
       </section>
 
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+
+      <PlanCard plan={plan} />
+
+      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Видеа" value={items.n} icon={<IconVideo size={17} />} />
         <Stat label="Активни по график" value={active.n} icon={<IconCalendar size={17} />} />
         <Stat label="Публикации" value={fmtNum(totals.posts)} icon={<IconBroadcast size={17} />} />
         <Stat label="Гледания" value={fmtNum(totals.views ? Number(totals.views) : 0)} icon={<IconPlay size={15} />} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Следващи публикации">
-          {upcoming.length ? (
-            <ul className="-mx-2 space-y-1">
-              {upcoming.map((i) => (
-                <li key={i.id}>
-                  <Link
-                    href={`/dashboard/content/${i.folderId}`}
-                    className="press group flex items-center justify-between gap-3 rounded-xl px-2 py-2.5 text-[14px] hover:bg-canvas"
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-info-soft text-info">
-                        <IconCalendar size={16} />
-                      </span>
-                      <span className="truncate font-medium text-ink">{i.title}</span>
-                    </span>
-                    <span className="shrink-0 text-[13px] tabular-nums text-muted">{fmtDate(i.nextRunAt, business.timezone)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty>Няма видеа с включен график.</Empty>
-          )}
-        </Card>
+      <div className="mt-6">
         <Card title="Последни публикации">
           {recent.length ? (
             <ul className="divide-y divide-line">
@@ -181,5 +167,98 @@ export default async function Overview() {
         </div>
       )}
     </>
+  );
+}
+
+type ActiveItem = typeof schema.contentItems.$inferSelect;
+type PlanDay = { key: string; weekday: string; day: string; today: boolean; runs: { id: string; folderId: string; title: string; time: string }[] };
+
+/** Expand each active item's schedule into the concrete runs of the next 7 days, grouped by local day. */
+function buildPlan(items: ActiveItem[], tz: string): { days: PlanDay[]; total: number } {
+  const now = new Date();
+  const horizon = new Date(now.getTime() + 7 * 86400_000);
+  const keyFmt = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
+  const wdFmt = new Intl.DateTimeFormat("bg-BG", { timeZone: tz, weekday: "short" });
+  const dFmt = new Intl.DateTimeFormat("bg-BG", { timeZone: tz, day: "numeric", month: "short" });
+  const tFmt = new Intl.DateTimeFormat("bg-BG", { timeZone: tz, hour: "2-digit", minute: "2-digit" });
+
+  const days: PlanDay[] = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now.getTime() + i * 86400_000);
+    return { key: keyFmt.format(d), weekday: wdFmt.format(d), day: dFmt.format(d), today: i === 0, runs: [] };
+  });
+  const byKey = new Map(days.map((d) => [d.key, d] as [string, PlanDay]));
+
+  const runs: { id: string; folderId: string; title: string; at: Date }[] = [];
+  for (const it of items) {
+    let at: Date | null = it.nextRunAt ?? computeNextRun(it, tz, now, it.lastRunAt);
+    for (let guard = 0; at && at <= horizon && guard < 60; guard++) {
+      runs.push({ id: it.id, folderId: it.folderId, title: it.title, at });
+      at = computeNextRun(it, tz, at, at);
+    }
+  }
+  runs.sort((a, b) => a.at.getTime() - b.at.getTime());
+  let total = 0;
+  for (const r of runs) {
+    const day = byKey.get(keyFmt.format(r.at < now ? now : r.at));
+    if (!day) continue;
+    day.runs.push({ id: r.id, folderId: r.folderId, title: r.title, time: tFmt.format(r.at < now ? now : r.at) });
+    total++;
+  }
+  return { days, total };
+}
+
+function PlanCard({ plan }: { plan: { days: PlanDay[]; total: number } }) {
+  return (
+    <section className="rounded-[28px] bg-white p-6 shadow-card ring-1 ring-black/[0.04] md:p-7">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="text-[13px] font-medium text-muted">Вашият план</div>
+          <h2 className="text-[22px] font-semibold tracking-[-0.03em] text-ink">Следващите 7 дни</h2>
+        </div>
+        <div className="text-right">
+          <div className="text-[34px] font-semibold leading-none tracking-[-0.05em] text-primary tabular-nums">{plan.total}</div>
+          <div className="text-[12px] font-medium text-muted">публикации по график</div>
+        </div>
+      </div>
+      {plan.total === 0 ? (
+        <div className="mt-5">
+          <Empty>
+            Още няма видеа по график.{" "}
+            <Link href="/dashboard/content" className="font-medium text-primary hover:underline">
+              Качете видеа и включете графика
+            </Link>
+            , и планът се появява тук.
+          </Empty>
+        </div>
+      ) : (
+        <div className="mask-fade-x -mx-2 mt-5 overflow-x-auto px-2 pb-1 lg:mask-none">
+          <div className="grid min-w-[760px] grid-cols-7 gap-2.5">
+            {plan.days.map((d) => (
+              <div key={d.key} className={`rounded-[18px] p-2.5 ${d.today ? "bg-info-soft/70 ring-1 ring-primary/20" : "bg-canvas"}`}>
+                <div className="flex items-baseline justify-between px-1">
+                  <span className={`text-[13px] font-semibold capitalize ${d.today ? "text-primary" : "text-ink"}`}>{d.today ? "Днес" : d.weekday}</span>
+                  <span className="text-[11px] text-subtle">{d.day}</span>
+                </div>
+                <ul className="mt-2 space-y-1.5">
+                  {d.runs.slice(0, 4).map((r, i) => (
+                    <li key={`${r.id}-${i}`}>
+                      <Link
+                        href={`/dashboard/content/${r.folderId}`}
+                        className="press block rounded-xl bg-white px-2.5 py-2 shadow-[0_1px_2px_rgb(0_0_0/0.05)] ring-1 ring-black/[0.04] hover:ring-primary/30"
+                      >
+                        <div className="text-[11px] font-semibold tabular-nums text-primary">{r.time}</div>
+                        <div className="truncate text-[12px] font-medium text-ink">{r.title}</div>
+                      </Link>
+                    </li>
+                  ))}
+                  {d.runs.length > 4 && <li className="px-1 text-[11px] font-medium text-muted">+ още {d.runs.length - 4}</li>}
+                  {d.runs.length === 0 && <li className="px-1 py-2 text-center text-[12px] text-subtle">—</li>}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

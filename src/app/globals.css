@@ -49,6 +49,8 @@
   --animate-draw: draw 2.2s var(--ease-out-expo) both;
   --animate-blink: blink 1.6s ease-in-out infinite;
   --animate-slide-track: slide-track 4.8s var(--ease-out-expo) infinite;
+  --animate-scan: scan 3.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  --animate-cell-in: cell-in 0.7s var(--ease-spring) both;
 
   @keyframes fade-up {
     from { opacity: 0; transform: translateY(18px) scale(0.985); filter: blur(6px); }
@@ -93,6 +95,14 @@
   @keyframes blink {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.35; }
+  }
+  @keyframes scan {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100%); }
+  }
+  @keyframes cell-in {
+    from { opacity: 0; transform: scale(0.6) rotate(-4deg); }
+    to { opacity: 1; transform: none; }
   }
   @keyframes slide-track {
     0% { transform: translateX(0); opacity: 0; }
@@ -208,6 +218,24 @@
 .stagger > *:nth-child(7) { animation-delay: 360ms; }
 .stagger > *:nth-child(n + 8) { animation-delay: 420ms; }
 
+/* FAQ: smooth open/close where the browser supports animating to auto height */
+:root {
+  interpolate-size: allow-keywords;
+}
+details.faq::details-content {
+  height: 0;
+  overflow: clip;
+  opacity: 0;
+  transition:
+    height 0.5s var(--ease-out-expo),
+    opacity 0.4s ease,
+    content-visibility 0.5s allow-discrete;
+}
+details.faq[open]::details-content {
+  height: auto;
+  opacity: 1;
+}
+
 /* Phone mockup post carousel */
 .post-slide {
   transition:
@@ -235,12 +263,14 @@ html {
   .animate-drift-c,
   .animate-marquee,
   .animate-slide-track,
+  .animate-scan,
   .animate-pulse-ring,
   .animate-ping {
     animation: none !important;
   }
   .animate-fade-up,
   .animate-pop-in,
+  .animate-cell-in,
   .stagger > * {
     animation-name: fade-in !important;
   }
