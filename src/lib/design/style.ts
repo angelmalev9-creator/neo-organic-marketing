@@ -151,7 +151,8 @@ export function normalizePost(
     layout,
     accent: hexOr(input.accent, "#6D5BF5"),
     kicker: clean(input.kicker, 28),
-    script: layout === "spotlight" ? clean(input.script, 18) : "",
+    // The slanted script word above the title is left out: it mostly repeated the title.
+    script: "",
     headline,
     sub: clean(input.sub, 120),
     cta: clean(input.cta, 24),

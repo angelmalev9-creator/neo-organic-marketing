@@ -437,14 +437,9 @@ function SpotlightPoster({ sp, hero }: { sp: PosterSpec; hero: string }) {
   const site = hostOf(sp.brand.website);
   let h = fit(sp.headline, { font: "d900", start: 112, min: 64, maxWidth: 940, maxLines: 3, letterSpacing: -0.02, upper: true });
   const sub = sp.sub ? fit(sp.sub, { font: "d800", start: 40, min: 26, maxWidth: 940, maxLines: 2 }) : null;
-  let script = sp.script ? fit(sp.script, { font: "d800", start: 118, min: 44, maxWidth: 800, maxLines: 1, balance: false }) : null;
-  const titlesH = () => (script ? script.size - 6 : 0) + blockHeight(h, 0.98) + (sub ? 26 + blockHeight(sub, 1.15) : 0);
-  const scriptTo = () => (script && script.size > h.size * 0.72 ? fit(sp.script, { font: "d800", start: h.size * 0.72, min: 44, maxWidth: 800, maxLines: 1, balance: false }) : script);
-  script = scriptTo();
-  for (let i = 0; i < 40 && titlesH() > H * 0.29 && h.size > 64; i++) {
+  const titlesH = () => blockHeight(h, 0.98) + (sub ? 26 + blockHeight(sub, 1.15) : 0);
+  for (let i = 0; i < 40 && titlesH() > H * 0.29 && h.size > 64; i++)
     h = fit(sp.headline, { font: "d900", start: h.size * 0.95, min: 64, maxWidth: 940, maxLines: 3, letterSpacing: -0.02, upper: true });
-    script = scriptTo();
-  }
   const titlesTop = 64 + 34 + 52;
   const titlesBottom = titlesTop + titlesH();
   const footH = (sp.cta ? 82 + 22 : 0) + (sp.brand.phone ? 56 + 22 : 0) + (site ? 26 : 0) + 66;
@@ -474,11 +469,6 @@ function SpotlightPoster({ sp, hero }: { sp: PosterSpec; hero: string }) {
         <Brand name={sp.brand.name} color="#FFFFFF" />
       </div>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "52px 70px 0" }}>
-        {script ? (
-          <div style={{ display: "flex", transform: "rotate(-6deg)", marginBottom: -6 }}>
-            <Lines f={script} o={{ font: "d800", lh: 1, color: c.accent, shadow: `0 0 22px ${c.accentGlow}` }} />
-          </div>
-        ) : null}
         <Lines f={h} o={{ font: "d900", lh: 0.98, ls: -0.02, color: "#FFFFFF", em: c.accent, align: "center", shadow: "0 6px 0 #9aa0ad" }} />
         {sub ? (
           <div style={{ display: "flex", marginTop: 26 }}>

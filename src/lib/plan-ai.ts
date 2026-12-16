@@ -172,7 +172,6 @@ const BriefSchema = z.object({
       "promo: the bold paid-social flyer — a photographed scene in the brand's own style with a person or product on one side, a big uppercase headline, 2-3 benefit points, an offer badge when the post states an offer, the button (offers, services, launches, anything that sells). spotlight: dark stage, one product or dish lit in the centre, big title, an offer badge (promotions, products, food, launches). panel: light page, the subject in a rounded brand-colour panel, number chips (services, clinics, studios, teams, apps, B2B). editorial: one full-bleed photo with the title on it (places, food, events, lifestyle, before/after). type: no photo, colour and big words (tips, announcements, quotes, numbers).",
     ),
   kicker: z.string().describe('Label of 1-3 words ("Ново", "Само този месец", "Съвет") or empty'),
-  script: z.string().describe('spotlight only: one short word written big in the brand colour above the title ("Петък", "Ново", "Лято") or empty'),
   headline: z.string().describe("The message in 2-6 words in the post's language; put *stars* around the 1-2 words to show in the brand colour"),
   sub: z.string().describe("One short line (up to 12 words) with the key detail, or empty"),
   points: z.array(z.string()).describe("promo: 2-3 concrete benefits of 2-4 words each, shown as a checklist; otherwise empty"),
