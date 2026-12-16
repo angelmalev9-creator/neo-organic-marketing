@@ -3,17 +3,16 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { getUser } from "@/lib/auth";
 import { Brand } from "@/components/brand";
-import { HeroVisual } from "@/components/landing/hero-visual";
-import { ReelsShowcase, VisualMarquee } from "@/components/landing/showcase";
+import { ReelsShowcase } from "@/components/landing/showcase";
+import { FeedMarquee, HeroHeadline } from "@/components/landing/feed";
+import { ApproveStack } from "@/components/landing/approve-stack";
 import { SiteHeader } from "@/components/landing/site-header";
 import { SiteInput } from "@/components/landing/site-input";
 import { AutopilotVisual, PlanVisual, ResultsVisual, ScanVisual } from "@/components/landing/step-visuals";
-import { WordRotator } from "@/components/landing/word-rotator";
 import { Reveal, ScrollRail } from "@/components/motion";
 import { IconBroadcast, IconCalendar, IconCheck, IconChevron, IconPage, IconReel, IconSparkles } from "@/components/icons";
 import { NetworkLogo } from "@/components/network-logo";
 
-const BUSINESSES = ["пекарната", "салона", "ресторанта", "клиниката", "магазина", "хотела", "фитнеса", "автокъщата"];
 
 const STEPS = [
   {
@@ -26,17 +25,24 @@ const STEPS = [
     n: "02",
     id: "plan",
     title: "Получавате план за месеца.",
-    text: "AI пише всеки пост и рисува визията му с вашето лого, а между тях слага Reels с глас и субтитри. Одобрявате с един клик.",
+    text: "AI пише всеки пост и рисува визията му с вашето лого, а между тях слага Reels с глас и субтитри.",
     visual: <PlanVisual />,
   },
   {
     n: "03",
+    id: "approve",
+    title: "Одобрявате с едно докосване.",
+    text: "Всеки пост: одобрявате или махате. Или одобрявате целия месец наведнъж. Пробвайте: плъзнете поста надясно.",
+    visual: <ApproveStack />,
+  },
+  {
+    n: "04",
     title: "Публикува се само.",
     text: "Автопилотът качва всеки пост и Reel във Facebook и Instagram в точния час. Вие не правите нищо.",
     visual: <AutopilotVisual />,
   },
   {
-    n: "04",
+    n: "05",
     title: "Идват последователи и клиенти.",
     text: "Reels стигат до хора, които още не ви следват, а всеки пост ги кани да ви пишат.",
     visual: <ResultsVisual />,
@@ -116,10 +122,10 @@ export default async function Home() {
             </span>
           </div>
           <h1
-            className="mt-7 animate-fade-up text-[40px] font-semibold leading-[1.04] tracking-[-0.045em] text-ink sm:text-[62px] lg:text-[76px]"
+            className="mt-7 animate-fade-up text-[38px] font-semibold leading-[1.06] tracking-[-0.045em] text-ink sm:text-[58px] lg:text-[70px]"
             style={{ animationDelay: "90ms" }}
           >
-            Постове за <WordRotator words={BUSINESSES} className="text-primary" /> ви.
+            <HeroHeadline />
             <br />
             <span className="gradient-text">Публикуват се сами.</span>
           </h1>
@@ -127,7 +133,7 @@ export default async function Home() {
             className="mx-auto mt-7 max-w-2xl animate-fade-up text-[18px] leading-relaxed text-muted sm:text-[21px]"
             style={{ animationDelay: "180ms" }}
           >
-            Въведете сайта си. AI научава бизнеса ви, прави план за месеца с готови визии и видеа с вашето лого и ги публикува сам във Facebook и Instagram.
+            Визии и видеа по сайта ви, с вашето лого и вашия тон. План за месеца, който се публикува сам във Facebook и Instagram.
           </p>
           <div className="mt-9 animate-fade-up" style={{ animationDelay: "270ms" }}>
             <SiteInput />
@@ -141,23 +147,11 @@ export default async function Home() {
           </div>
         </div>
 
-        <div className="relative mt-14 animate-fade-up px-5 sm:mt-16" style={{ animationDelay: "380ms" }}>
-          <HeroVisual />
+        {/* What the platform makes, the way it looks in the feed */}
+        <div className="relative mt-12 animate-fade-up sm:mt-16" style={{ animationDelay: "380ms" }}>
+          <FeedMarquee />
+          <p className="mt-1 text-center text-[12px] text-subtle">Примерни бизнеси и техните постове, направени от платформата. Вашите са с вашето лого, цветове и продукти.</p>
         </div>
-      </section>
-
-      {/* ================= REAL VISUALS ================= */}
-      <section className="relative border-y border-line bg-canvas/70 py-16 sm:py-20">
-        <Reveal className="mx-auto mb-10 max-w-3xl px-5 text-center">
-          <p className="text-[15px] font-semibold text-primary">Направени от платформата</p>
-          <h2 className="mt-2 text-[32px] font-semibold leading-[1.08] tracking-[-0.04em] text-ink sm:text-[46px]">Визии като от рекламна агенция.</h2>
-          <p className="mx-auto mt-4 max-w-2xl text-[17px] leading-relaxed text-muted">
-            Всяка е нарисувана от AI за конкретен пост: снимката, думите, цветовете на бранда. Без шаблони, кирилицата винаги е изписана правилно.
-          </p>
-        </Reveal>
-        <VisualMarquee />
-        <VisualMarquee reverse offset={5} />
-        <p className="mt-6 text-center text-[12px] text-subtle">Примерни бизнеси. Вашите визии са с вашето лого, цветове и продукти.</p>
       </section>
 
       {/* ================= REELS ================= */}
@@ -182,7 +176,7 @@ export default async function Home() {
           <h2 className="mt-3 text-[36px] font-semibold leading-[1.06] tracking-[-0.04em] text-ink sm:text-[56px]">
             От сайт до клиенти.
             <br />
-            <span className="text-subtle">В четири стъпки.</span>
+            <span className="text-subtle">В пет стъпки.</span>
           </h2>
         </Reveal>
 

@@ -4,8 +4,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 const useIso = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /** Cycles through words with a soft vertical slide; the box eases to each word's width. */
-export function WordRotator({ words, interval = 2200, className = "" }: { words: string[]; interval?: number; className?: string }) {
-  const [i, setI] = useState(0);
+export function WordRotator({ words, interval = 2200, className = "", index }: { words: string[]; interval?: number; className?: string; index?: number }) {
+  const [own, setI] = useState(0);
+  // A parent can drive it (to change a picture together with the word).
+  const i = index ?? own;
   const [widths, setWidths] = useState<number[]>([]);
   const measure = useRef<HTMLSpanElement>(null);
 
@@ -21,9 +23,10 @@ export function WordRotator({ words, interval = 2200, className = "" }: { words:
   }, [words]);
 
   useEffect(() => {
+    if (index !== undefined) return;
     const id = window.setInterval(() => setI((n) => (n + 1) % words.length), interval);
     return () => window.clearInterval(id);
-  }, [words.length, interval]);
+  }, [words.length, interval, index]);
 
   const w = widths[i];
   return (
