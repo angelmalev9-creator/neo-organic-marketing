@@ -5,6 +5,8 @@ import { posterBrief, reviewHero } from "@/lib/plan-ai";
 import { guessPalette, scanSite } from "@/lib/site-scan";
 import { findLogo, logoFromUpload } from "@/lib/design/logo";
 import { put } from "@vercel/blob";
+import { and, asc, count, eq, ne } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
 import { buildReelAssets, renderReel, type ReelAssets } from "@/lib/video/reel";
 
 const blobUpload = async (pathname: string, data: Buffer, contentType: string) => (await put(pathname, data, { access: "public", contentType, addRandomSuffix: true })).url;
@@ -78,6 +80,17 @@ async function aiDemo(q: URLSearchParams) {
 export async function GET(request: Request) {
   if (process.env.VERCEL_ENV === "production") return new Response("Not found", { status: 404 });
   const q = new URL(request.url).searchParams;
+  if (q.get("queue")) {
+    // Which visuals of a business are still to be made, and where they stand (preview only).
+    const rows = await db
+      .select({ id: schema.planPosts.id, at: schema.planPosts.scheduledAt, format: schema.planPosts.format, status: schema.planPosts.status, visual: schema.planPosts.visualStatus, attempts: schema.planPosts.visualAttempts, started: schema.planPosts.visualStartedAt, error: schema.planPosts.visualError, updated: schema.planPosts.updatedAt, design: schema.planPosts.design })
+      .from(schema.planPosts)
+      .where(and(eq(schema.planPosts.businessId, q.get("queue") ?? ""), ne(schema.planPosts.visualStatus, "done")))
+      .orderBy(asc(schema.planPosts.scheduledAt));
+    const [biz] = await db.select({ planStatus: schema.businesses.planStatus, planError: schema.businesses.planError }).from(schema.businesses).where(eq(schema.businesses.id, q.get("queue") ?? ""));
+    const [{ total }] = await db.select({ total: count() }).from(schema.planPosts).where(eq(schema.planPosts.businessId, q.get("queue") ?? ""));
+    return Response.json({ now: new Date().toISOString(), total, biz, open: rows.map(({ design, ...r }) => ({ ...r, hasScenes: !!(design as { video?: { scenes?: unknown[] } } | null)?.video?.scenes?.length })) });
+  }
   if (q.get("scan") === "1") {
     // Which image the logo finder takes from a site, and why.
     try {
