@@ -1,7 +1,10 @@
 import { renderPoster, type HeroImage } from "@/lib/design/render";
-import { normalizePost, POST_LOOKS, isLayout, type Layout } from "@/lib/design/style";
+import { heroAspect, heroPrompt, keepStated, normalizePost, pickLook, POST_LOOKS, isLayout, type Layout } from "@/lib/design/style";
+import { geminiImage } from "@/lib/gemini";
+import { posterBrief, reviewHero } from "@/lib/plan-ai";
+import { guessPalette, scanSite } from "@/lib/site-scan";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 // Sample posters for checking the design engine on preview deployments. Off in production.
 const SAMPLES: Record<Layout, Record<string, unknown>> = {
@@ -12,9 +15,42 @@ const SAMPLES: Record<Layout, Record<string, unknown>> = {
   type: { kicker: "Съвет", headline: "3 грешки, които *оскъпяват* ремонта", sub: "Какво да проверите, преди да изберете майстор.", chips: [{ value: "3", label: "проверки" }, { value: "10 г.", label: "опит" }], cta: "Прочети" },
 };
 
+/** The whole NEO visual pipeline for one sample post: site colours, art director, Gemini hero, check, poster. */
+async function aiDemo(q: URLSearchParams) {
+  const site = q.get("site") ?? "https://zlatnozarno.bg";
+  const caption = q.get("caption") ?? "";
+  const scan = await scanSite(site).catch(() => null);
+  const accent = q.get("accent") || (scan ? guessPalette(scan).accent : "") || "#2f6fed";
+  const brief = keepStated(await posterBrief({ brandName: q.get("brand") ?? scan?.title ?? "", industry: q.get("industry") ?? "", website: site, phone: scan?.phones[0] ?? "", post: { caption, imageIdea: q.get("idea") ?? "" } }), caption);
+  const layout: Layout = isLayout(q.get("layout")) ? (q.get("layout") as Layout) : isLayout(brief.layout) ? brief.layout : "panel";
+  let hero: HeroImage | null = null;
+  let review: unknown = null;
+  let heroError = "";
+  if (layout !== "type") {
+    try {
+      const img = await geminiImage({ prompt: heroPrompt({ layout, hero: brief.hero ?? "", accent: accent || "", business: q.get("industry") ?? "" }), aspectRatio: heroAspect(layout) });
+      review = await reviewHero({ caption }, brief.hero ?? "", img);
+      hero = { data: img.data, mime: img.mime };
+    } catch (e) {
+      heroError = e instanceof Error ? e.message : String(e);
+    }
+  }
+  const spec = normalizePost({ ...brief, layout, accent: accent || "#2f6fed" }, { hasHero: !!hero, brand: { name: q.get("brand") ?? "", website: site, phone: scan?.phones[0] ?? "" }, look: pickLook(hero ? layout : "type") });
+  const jpg = await renderPoster(spec, hero);
+  const debug = JSON.stringify({ accent, colours: scan?.colours.slice(0, 6), brief, review, heroError }).replace(/[^\x20-\x7e]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+  return new Response(new Uint8Array(jpg), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Neo-Debug": debug.slice(0, 7000) } });
+}
+
 export async function GET(request: Request) {
   if (process.env.VERCEL_ENV === "production") return new Response("Not found", { status: 404 });
   const q = new URL(request.url).searchParams;
+  if (q.get("ai") === "1") {
+    try {
+      return await aiDemo(q);
+    } catch (e) {
+      return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    }
+  }
   const layout: Layout = isLayout(q.get("layout")) ? (q.get("layout") as Layout) : "type";
   const L = POST_LOOKS[layout];
   const look = { scene: q.get("scene") ?? L.scene[0], tone: q.get("tone") ?? L.tone[0], flip: q.get("flip") === "1" };
