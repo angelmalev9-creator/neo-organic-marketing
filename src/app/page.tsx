@@ -41,6 +41,10 @@ export default async function Home() {
           </div>
         ))}
       </section>
+      <footer className="mt-20 flex gap-6 border-t border-white/10 pt-6 text-sm text-zinc-500">
+        <Link href="/privacy">Поверителност</Link>
+        <Link href="/terms">Условия</Link>
+      </footer>
     </main>
   );
 }
