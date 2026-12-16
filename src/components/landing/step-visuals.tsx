@@ -2,6 +2,7 @@
 import { CountUp, useInViewTick } from "@/components/motion";
 import { IconBubble, IconCheck, IconHeart, IconMessage, IconReel, IconPage, IconSparkles, IconTarget, IconUsers } from "@/components/icons";
 import { SAMPLE_POSTS } from "./sample-posts";
+import { SAMPLE_VISUALS } from "./showcase";
 
 /* ------------------------------------------------------------------ */
 /* 01 · The site gets read and a brand profile appears                  */
@@ -193,6 +194,7 @@ export function PlanVisual() {
           const r = rank.get(c);
           const has = r !== undefined && r < filled;
           const p = SAMPLE_POSTS[(r ?? c) % SAMPLE_POSTS.length];
+          const v = SAMPLE_VISUALS[(r ?? c) % SAMPLE_VISUALS.length];
           const past = c < TODAY;
           const today = c === TODAY;
           return (
@@ -201,17 +203,9 @@ export function PlanVisual() {
               className={`relative aspect-square rounded-[10px] sm:aspect-[6/5] sm:rounded-[14px] ${today ? "ring-2 ring-primary ring-offset-2" : ""} ${has ? "" : "bg-canvas"}`}
             >
               {has && (
-                <div key={`${c}-${Math.floor(tick / cycle)}`} className="absolute inset-0 animate-cell-in overflow-hidden rounded-[10px] p-1.5 shadow-card sm:rounded-[14px] sm:p-2" style={{ background: p.bg }}>
-                  <div className="h-1 w-3/5 rounded-full sm:hidden" style={{ background: p.ink, opacity: 0.25 }} />
-                  <div className="mt-1 h-1 w-2/5 rounded-full sm:hidden" style={{ background: p.ink, opacity: 0.25 }} />
-                  <div className="hidden text-[10px] font-semibold uppercase tracking-[0.06em] opacity-60 sm:block" style={{ color: p.ink }}>
-                    {p.network === "Reel" ? "Reel" : p.network}
-                  </div>
-                  <div className="mt-0.5 hidden whitespace-pre-line text-[12px] font-semibold leading-[1.1] tracking-[-0.02em] sm:block md:text-[13px]" style={{ color: p.ink }}>
-                    {p.title}
-                  </div>
+                <div key={`${c}-${Math.floor(tick / cycle)}`} className="absolute inset-0 animate-cell-in overflow-hidden rounded-[10px] bg-cover bg-top shadow-card ring-1 ring-black/[0.05] sm:rounded-[14px]" style={{ backgroundImage: `url(${v.src})` }}>
                   <span
-                    className="absolute bottom-1.5 left-1.5 h-1.5 w-1.5 rounded-full sm:bottom-2 sm:left-2 sm:h-2 sm:w-2"
+                    className="absolute bottom-1.5 left-1.5 h-1.5 w-1.5 rounded-full ring-2 ring-white sm:bottom-2 sm:left-2 sm:h-2 sm:w-2"
                     style={{ background: p.network === "Facebook" ? "#0a66ff" : p.network === "Instagram" ? "#d62976" : "#0a84ff" }}
                   />
                   {past && (
@@ -277,7 +271,7 @@ export function AutopilotVisual() {
         </div>
         <ul className="mt-4 space-y-2">
           {QUEUE.map((q, i) => {
-            const p = SAMPLE_POSTS[q.p];
+            const v = SAMPLE_VISUALS[q.p % SAMPLE_VISUALS.length];
             const status = i < step ? "done" : i === step ? (publishing ? "now" : "done") : "wait";
             return (
               <li
@@ -286,9 +280,9 @@ export function AutopilotVisual() {
                   i === step ? "bg-canvas ring-1 ring-black/[0.04]" : ""
                 }`}
               >
-                <span className="h-12 w-10 shrink-0 rounded-xl ring-1 ring-black/[0.05]" style={{ background: p.bg }} />
+                <span className="h-12 w-10 shrink-0 rounded-xl bg-cover bg-center ring-1 ring-black/[0.05]" style={{ backgroundImage: `url(${v.src})` }} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[14px] font-semibold text-ink">{p.title.replace("\n", " ")}</div>
+                  <div className="truncate text-[14px] font-semibold text-ink">{v.biz}</div>
                   <div className="flex items-center gap-1.5 text-[12px] text-muted">
                     {q.net === "Facebook" ? <IconPage size={13} /> : <IconReel size={13} />}
                     {q.net === "Reel" ? "Facebook + Instagram Reel" : q.net} · {q.time}
