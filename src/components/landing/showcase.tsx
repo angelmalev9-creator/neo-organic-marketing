@@ -22,6 +22,35 @@ export const SAMPLE_REELS = [
   { biz: "Фитнес", video: `${B}/reel/samples/reel-fitness2-rM0BaHWxRm9FzuX137rXkqSltxmYgr.mp4`, cover: `${B}/reel/samples/reel-fitness2-cover-RUBTwUBsGW3210TeO5cVk6ajPzuoHv.jpg` },
 ];
 
+// A month of posts for the "how it works" calendar: every one different (made by the platform
+// for example businesses), the Reels shown by their cover.
+const CAL = (name: string) => `${B}/samples/${name}.jpg`;
+export const PLAN_VISUALS: { src: string; net: "facebook" | "instagram" | "reel" }[] = [
+  { src: SAMPLE_VISUALS[0].src, net: "instagram" },
+  { src: CAL("cal-yoga-oes5oOTGCXDc34DfaJU3LgEWpKPPZO"), net: "facebook" },
+  { src: SAMPLE_VISUALS[1].src, net: "facebook" },
+  { src: SAMPLE_REELS[1].cover, net: "reel" },
+  { src: CAL("cal-pizza-wNtMSBWKPUGTcQ2nmqnSeTZPulbNE5"), net: "instagram" },
+  { src: SAMPLE_VISUALS[3].src, net: "facebook" },
+  { src: CAL("cal-carwash-NOG6apaOSvkZY8kf6tpxQna6hdoThC"), net: "instagram" },
+  { src: SAMPLE_VISUALS[6].src, net: "instagram" },
+  { src: CAL("cal-language-Jsx2O2ipH5HKnroZfOVpvhzc4tmZdE"), net: "facebook" },
+  { src: SAMPLE_VISUALS[9].src, net: "instagram" },
+  { src: CAL("cal-vet-FuOOvpJBXBQ3boOfHYhyrK7gpuijzC"), net: "facebook" },
+  { src: SAMPLE_REELS[2].cover, net: "reel" },
+  { src: SAMPLE_VISUALS[5].src, net: "facebook" },
+  { src: CAL("cal-flowers-8TzLzfRneW0n7ccrzI2X6swXjU24PY"), net: "instagram" },
+  { src: SAMPLE_VISUALS[8].src, net: "facebook" },
+  { src: CAL("cal-shoes-D84KyUPvl4nbiYFXRUELyQQNRp5Xwr"), net: "instagram" },
+  { src: SAMPLE_VISUALS[2].src, net: "instagram" },
+  { src: CAL("cal-renovation-AajDv7sX8bDSIOUfFdW1mm2R2Fk8UG"), net: "facebook" },
+  { src: SAMPLE_REELS[0].cover, net: "reel" },
+  { src: CAL("cal-cakes-Wrsfz7Z0bRKdG5OB8KXEmcxmVGeXSA"), net: "instagram" },
+  { src: SAMPLE_VISUALS[4].src, net: "facebook" },
+  { src: CAL("cal-barber-gdj5SlvwDYhQUM1hI1aHCA6EPSfck8"), net: "instagram" },
+  { src: SAMPLE_VISUALS[7].src, net: "facebook" },
+];
+
 /** A strip of real visuals that moves slowly (stops on hover). */
 export function VisualMarquee({ reverse = false, offset = 0 }: { reverse?: boolean; offset?: number }) {
   const list = [...SAMPLE_VISUALS.slice(offset), ...SAMPLE_VISUALS.slice(0, offset)];

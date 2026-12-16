@@ -1,8 +1,7 @@
 "use client";
 import { CountUp, useInViewTick } from "@/components/motion";
 import { IconBubble, IconCheck, IconHeart, IconMessage, IconReel, IconPage, IconSparkles, IconTarget, IconUsers } from "@/components/icons";
-import { SAMPLE_POSTS } from "./sample-posts";
-import { SAMPLE_VISUALS } from "./showcase";
+import { PLAN_VISUALS, SAMPLE_VISUALS } from "./showcase";
 
 /* ------------------------------------------------------------------ */
 /* 01 · The site gets read and a brand profile appears                  */
@@ -161,8 +160,8 @@ export function ScanVisual() {
 /* ------------------------------------------------------------------ */
 
 const DAYS = ["Пон", "Вт", "Ср", "Чет", "Пет", "Съб", "Нед"];
-// cells (0..27) that get a post, in the order they appear
-const ORDER = [0, 2, 4, 5, 7, 9, 10, 12, 13, 15, 16, 18, 19, 21, 22, 23, 25, 26, 27, 1, 8, 17, 24, 3];
+// cells (0..27) that get a post, in the order they appear (one different visual each)
+const ORDER = [0, 2, 4, 5, 7, 9, 10, 12, 13, 15, 16, 18, 19, 21, 22, 23, 25, 26, 27, 1, 8, 17, 24].slice(0, PLAN_VISUALS.length);
 const TODAY = 9;
 
 export function PlanVisual() {
@@ -193,20 +192,27 @@ export function PlanVisual() {
         {Array.from({ length: 28 }, (_, c) => {
           const r = rank.get(c);
           const has = r !== undefined && r < filled;
-          const p = SAMPLE_POSTS[(r ?? c) % SAMPLE_POSTS.length];
-          const v = SAMPLE_VISUALS[(r ?? c) % SAMPLE_VISUALS.length];
+          const v = r !== undefined ? PLAN_VISUALS[r] : null;
           const past = c < TODAY;
           const today = c === TODAY;
           return (
             <div
               key={c}
-              className={`relative aspect-square rounded-[10px] sm:aspect-[6/5] sm:rounded-[14px] ${today ? "ring-2 ring-primary ring-offset-2" : ""} ${has ? "" : "bg-canvas"}`}
+              // The posts' own 4:5 shape, so every visual shows whole at any width.
+              className={`relative aspect-[4/5] rounded-[8px] sm:rounded-[14px] ${today ? "ring-2 ring-primary ring-offset-2" : ""} ${has ? "" : "bg-canvas"}`}
             >
-              {has && (
-                <div key={`${c}-${Math.floor(tick / cycle)}`} className="absolute inset-0 animate-cell-in overflow-hidden rounded-[10px] bg-cover bg-top shadow-card ring-1 ring-black/[0.05] sm:rounded-[14px]" style={{ backgroundImage: `url(${v.src})` }}>
+              {has && v && (
+                <div key={`${c}-${Math.floor(tick / cycle)}`} className="absolute inset-0 animate-cell-in overflow-hidden rounded-[8px] bg-cover bg-center shadow-card ring-1 ring-black/[0.05] sm:rounded-[14px]" style={{ backgroundImage: `url(${v.src})` }}>
+                  {v.net === "reel" ? (
+                    <span className="absolute left-1 top-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-black/55 text-white backdrop-blur sm:left-1.5 sm:top-1.5 sm:h-5 sm:w-5">
+                      <svg width="8" height="8" viewBox="0 0 24 24" fill="currentColor" aria-hidden className="translate-x-[0.5px] sm:h-2.5 sm:w-2.5">
+                        <path d="M7 4.5v15l13-7.5z" />
+                      </svg>
+                    </span>
+                  ) : null}
                   <span
-                    className="absolute bottom-1.5 left-1.5 h-1.5 w-1.5 rounded-full ring-2 ring-white sm:bottom-2 sm:left-2 sm:h-2 sm:w-2"
-                    style={{ background: p.network === "Facebook" ? "#0a66ff" : p.network === "Instagram" ? "#d62976" : "#0a84ff" }}
+                    className="absolute bottom-1 left-1 h-1.5 w-1.5 rounded-full ring-2 ring-white sm:bottom-2 sm:left-2 sm:h-2 sm:w-2"
+                    style={{ background: v.net === "facebook" ? "#0a66ff" : v.net === "instagram" ? "#d62976" : "#7d4cff" }}
                   />
                   {past && (
                     <span className="absolute bottom-1 right-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-success text-white sm:bottom-1.5 sm:right-1.5 sm:h-5 sm:w-5">
@@ -226,7 +232,7 @@ export function PlanVisual() {
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] font-medium text-muted">
         <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#0a66ff]" /> Facebook</span>
         <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#d62976]" /> Instagram</span>
-        <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#0a84ff]" /> Reels</span>
+        <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#7d4cff]" /> Reels</span>
         <span className="flex items-center gap-1.5">
           <span className="grid h-4 w-4 place-items-center rounded-full bg-success text-white"><IconCheck size={9} strokeWidth={3.2} /></span> публикувано
         </span>
