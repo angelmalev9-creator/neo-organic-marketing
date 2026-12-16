@@ -1,36 +1,57 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Neo Organic Marketing
 
-## Getting Started
+AI органичен маркетинг и автоматично публикуване на видеа по график.
 
-First, run the development server:
+- **AI анализ на сайта** (Claude + уеб търсене): клиенти, проблеми, възражения, трендове в нишата, ключови думи.
+- **Готови постове** и AI текстове към всяко видео.
+- **Форуми и общности**: AI намира къде са клиентите, с бутон за регистрация; Discourse форумите се свързват и публикуват автоматично.
+- **Съдържание**: папки с видеа, за всеки файл „N пъти на ден“ или „на всеки X часа“ в часови прозорец.
+- **Канали**: Facebook страница (Reels), Instagram Reels, YouTube, Telegram, Discourse.
+- **Автоматично промотиране**: всяко ново видео във Facebook може да се пусне като реклама към нишата (Meta Marketing API).
+- **Статистика**: гледания, харесвания, коментари по видео и по канал.
+
+## Стек
+
+Next.js 16 (App Router), Postgres + Drizzle, Vercel Blob, Anthropic SDK.
+
+## Настройка във Vercel
+
+1. Импортирайте репото във Vercel.
+2. Storage → добавете **Neon Postgres** (дава `DATABASE_URL`) и **Blob** (дава `BLOB_READ_WRITE_TOKEN`).
+3. Environment Variables: `AUTH_SECRET`, `CRON_SECRET` (дълги случайни низове), `APP_URL`, `ANTHROPIC_API_KEY`, `META_APP_ID`, `META_APP_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Виж `.env.example`.
+4. Миграциите на базата се пускат автоматично при всеки build (`scripts/migrate.mjs`).
+5. Планировчикът: GitHub Actions (`.github/workflows/scheduler.yml`) вика `/api/cron/publish` на всеки 10 минути. Добавете в репото secrets `APP_URL` и `CRON_SECRET`. (Vercel Cron в `vercel.json` е веднъж дневно, защото Hobby планът не позволява по-често.)
+
+### Meta (Facebook + Instagram + реклами)
+
+1. [developers.facebook.com](https://developers.facebook.com) → Create App → тип Business.
+2. Добавете продуктите **Facebook Login for Business**, **Instagram Graph API**, **Marketing API**.
+3. Valid OAuth Redirect URI: `https://<домейн>/api/oauth/meta/callback`.
+4. Права: `pages_show_list, pages_read_engagement, pages_manage_posts, read_insights, business_management, instagram_basic, instagram_content_publish, instagram_manage_insights, ads_management, ads_read`.
+5. Докато приложението е в Development режим, работи за администраторите и тестерите му. За клиенти е нужен App Review.
+6. Instagram профилът трябва да е Business/Creator и свързан с Facebook страницата.
+
+### Google (YouTube)
+
+1. Google Cloud Console → нов проект → включете **YouTube Data API v3**.
+2. OAuth consent screen + OAuth Client ID (Web). Redirect URI: `https://<домейн>/api/oauth/google/callback`.
+3. Видеата, качени от непроверено (unverified) приложение, остават частни, докато Google не одобри приложението (API audit).
+
+### Telegram
+
+Създайте бот през @BotFather и го направете администратор в канала/групата. В таблото въведете токена и `@канала`.
+
+### Discourse форуми
+
+В „Канали“ или „Форуми и общности“ → „Свържи профила“: отваря се форумът, натискате Authorize, копирате показания код обратно в таблото.
+
+## Локално
 
 ```bash
+cp .env.example .env.local   # попълнете DATABASE_URL, AUTH_SECRET, CRON_SECRET
+npm install
+npm run db:migrate
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Без `BLOB_READ_WRITE_TOKEN` качването използва локалната папка `public/uploads` (само в dev).
