@@ -379,8 +379,11 @@ function rankLogos(pages: { html: string; url: string }[], brandWords: string[])
     all.set(key, e);
   }
   return [...all.values()]
-    .map((e) => ({ ...e.r, score: e.best + 2 * (e.pages.size - 1) + (e.header && e.footer ? 3 : 0) }))
-    .filter((r) => r.score > 4);
+    .map((e) => ({ ...e.r, score: e.best + 2 * (e.pages.size - 1) + (e.header && e.footer ? 3 : 0), best: e.best }))
+    // A photo near the top is never taken for the logo: it needs a logo's signs (the header's
+    // first image, the link home, "logo" in its name or the brand's name).
+    .filter((r) => r.best >= 8)
+    .map(({ best: _best, ...r }) => r);
 }
 
 /** Where the header and footer are (as ranges of the HTML), and where the top of the page ends. */
