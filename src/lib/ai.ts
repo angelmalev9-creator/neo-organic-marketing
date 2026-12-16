@@ -146,3 +146,28 @@ ${analysis ? `Business context: ${analysis.summary}\nKeywords: ${analysis.keywor
   );
   return out.forums;
 }
+
+const NewsletterSchema = z.object({
+  subject: z.string(),
+  preheader: z.string(),
+  intro: z.string(),
+  sections: z.array(z.object({ title: z.string(), text: z.string() })),
+  closing: z.string(),
+});
+
+export async function writeNewsletter(
+  analysis: Analysis | null,
+  name: string,
+  language: string,
+  videos: { title: string; caption: string; url: string }[],
+) {
+  return structure(
+    NewsletterSchema,
+    `Write this week's short email newsletter for subscribers of the business "${name}", in the language with code "${language}".
+Tone: helpful expert, warm, no hype, no fake urgency. Subject under 60 characters. Preheader under 90.
+Intro: 2-3 sentences. Then 2-3 short sections of practical value for customers (answer a common problem or objection, or explain a current trend from the analysis), 2-4 sentences each.
+Closing: one sentence inviting them to watch this week's videos and reply with questions.
+Do not include links or video titles; they are added separately.`,
+    JSON.stringify({ analysis, videosThisWeek: videos.map((v) => ({ title: v.title, caption: v.caption.slice(0, 300) })) }),
+  );
+}

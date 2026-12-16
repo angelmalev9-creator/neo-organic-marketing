@@ -1,11 +1,11 @@
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireBusiness } from "@/lib/business";
-import { addTelegram, deleteConnection, updateBoost, updateConnection } from "@/app/actions/app";
+import { addTelegram, deleteConnection, updateBoost, updateConnection, updateGroup } from "@/app/actions/app";
 import { CHANNEL_LABELS } from "@/lib/channel-labels";
 import { ActionForm } from "@/components/action-form";
 import { DiscourseConnect } from "@/components/discourse-connect";
-import { Badge, Card, Empty, PageHeader, btnCls, btnDangerCls, fmtDate, inputCls } from "@/components/ui";
+import { Badge, Card, Empty, PageHeader, btnCls, btnDangerCls, btnGhostCls, fmtDate, inputCls } from "@/components/ui";
 
 export default async function ChannelsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { business } = await requireBusiness();
@@ -25,7 +25,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
       <div className="mb-8 grid gap-4 md:grid-cols-2">
         <Card title="Facebook страница + Instagram">
           <p className="mb-4 text-sm text-zinc-400">
-            Свързва всички ваши Facebook страници и Instagram бизнес профилите към тях. Видеата излизат като видео в страницата и като Reel в Instagram.
+            Свързва всички ваши Facebook страници и Instagram бизнес профилите към тях. Видеата излизат като Reels и в двете, а Reels се показват и на хора, които още не ви следват.
           </p>
           <a href="/api/oauth/meta/start" className={btnCls}>Свържи с Facebook</a>
         </Card>
@@ -48,6 +48,29 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
           <DiscourseConnect businessId={business.id} compact />
         </Card>
       </div>
+
+      <Card title="Вашата Facebook група" className="mb-8">
+        <p className="mb-4 text-sm text-zinc-400">
+          Facebook не позволява на програми да публикуват в групи. Затова групата расте от видеата: всеки Reel, пост и видео в YouTube и Telegram завършва с покана и линк към нея, а рекламите могат да водят директно в групата.
+        </p>
+        <ActionForm action={updateGroup} submit="Запази" className="space-y-3" buttonClass={btnGhostCls}>
+          <input type="hidden" name="businessId" value={business.id} />
+          <input name="groupUrl" defaultValue={business.groupUrl} placeholder="https://www.facebook.com/groups/…" className={inputCls} />
+          <input name="ctaText" defaultValue={business.ctaText} className={inputCls} />
+          <div className="flex flex-wrap items-center gap-4 text-sm text-zinc-300">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" name="appendCta" defaultChecked={business.appendCta} /> добавяй поканата към всеки пост
+            </label>
+            <label className="flex items-center gap-2">
+              рекламите водят към
+              <select name="adLinkTarget" defaultValue={business.adLinkTarget} className="rounded-lg border border-white/10 bg-black/30 px-2 py-1.5">
+                <option value="site">сайта</option>
+                <option value="group">групата</option>
+              </select>
+            </label>
+          </div>
+        </ActionForm>
+      </Card>
 
       <Card title="Автоматично промотиране във Facebook и Instagram" className="mb-8">
         <p className="mb-4 text-sm text-zinc-400">
@@ -117,7 +140,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
                   </a>
                   {c.lastError && <p className="mt-1 text-xs text-red-400">Последна грешка: {c.lastError}</p>}
                 </div>
-                <form action={updateConnection} className="flex flex-wrap items-center gap-2 text-sm">
+                {c.kind !== "gmail" && <form action={updateConnection} className="flex flex-wrap items-center gap-2 text-sm">
                   <input type="hidden" name="connectionId" value={c.id} />
                   <label className="flex items-center gap-1 text-zinc-300">
                     <input type="checkbox" name="enabled" defaultChecked={c.enabled} /> активен
@@ -135,7 +158,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
                     <input name="categoryId" defaultValue={String(c.meta?.categoryId ?? "")} placeholder="категория ID" className="w-28 rounded-lg border border-white/10 bg-black/30 px-2 py-1.5" />
                   )}
                   <button className="rounded-lg border border-white/15 px-3 py-1.5 text-zinc-200 hover:bg-white/5">Запази</button>
-                </form>
+                </form>}
                 <form action={deleteConnection}>
                   <input type="hidden" name="connectionId" value={c.id} />
                   <button className={btnDangerCls}>Премахни</button>

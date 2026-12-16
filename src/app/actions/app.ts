@@ -18,7 +18,7 @@ import {
   discourseWhoAmI,
   normalizeForumUrl,
 } from "@/lib/channels/discourse";
-import { DEFAULT_COOLDOWN } from "@/lib/channel-labels";
+import { DEFAULT_COOLDOWN, PUBLISH_KINDS } from "@/lib/channel-labels";
 import type { FormState } from "./auth";
 
 function msg(e: unknown) {
@@ -192,7 +192,7 @@ export async function registerUpload(input: {
   const conns = await db
     .select({ id: schema.connections.id })
     .from(schema.connections)
-    .where(and(eq(schema.connections.businessId, business.id), eq(schema.connections.enabled, true)));
+    .where(and(eq(schema.connections.businessId, business.id), eq(schema.connections.enabled, true), inArray(schema.connections.kind, PUBLISH_KINDS)));
   if (conns.length) await db.insert(schema.itemTargets).values(conns.map((c) => ({ itemId: item.id, connectionId: c.id })));
   revalidatePath(`/dashboard/content/${folder.id}`);
   return item.id;
@@ -448,4 +448,93 @@ export async function updateBoost(_: FormState, form: FormData): Promise<FormSta
     .where(eq(schema.businesses.id, b.id));
   revalidatePath("/dashboard/channels");
   return { ok: "Записано." };
+}
+
+// ---------- own group ----------
+
+export async function updateGroup(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const b = await ownedBusiness(user.id, String(form.get("businessId")));
+  const groupUrl = String(form.get("groupUrl") ?? "").trim();
+  if (groupUrl && !/^https:\/\/(www\.|m\.)?(facebook\.com|fb\.com)\/groups\//.test(groupUrl))
+    return { error: "Поставете линк към Facebook група: https://www.facebook.com/groups/…" };
+  await db
+    .update(schema.businesses)
+    .set({
+      groupUrl,
+      ctaText: String(form.get("ctaText") ?? "").trim() || "👉 Влез в нашата група:",
+      appendCta: form.get("appendCta") === "on",
+      adLinkTarget: form.get("adLinkTarget") === "group" ? "group" : "site",
+    })
+    .where(eq(schema.businesses.id, b.id));
+  revalidatePath("/dashboard/channels");
+  return { ok: "Записано." };
+}
+
+// ---------- newsletter ----------
+
+export async function updateNewsletterSettings(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const b = await ownedBusiness(user.id, String(form.get("businessId")));
+  const weekday = Number(form.get("newsletterWeekday"));
+  const hour = Number(form.get("newsletterHour"));
+  if (!(weekday >= 0 && weekday <= 6 && hour >= 0 && hour <= 23)) return { error: "Невалиден ден или час." };
+  await db
+    .update(schema.businesses)
+    .set({ newsletterEnabled: form.get("newsletterEnabled") === "on", newsletterWeekday: weekday, newsletterHour: hour })
+    .where(eq(schema.businesses.id, b.id));
+  revalidatePath("/dashboard/email");
+  return { ok: "Записано." };
+}
+
+export async function importContacts(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const b = await ownedBusiness(user.id, String(form.get("businessId")));
+  if (form.get("consent") !== "on") return { error: "Потвърдете, че тези хора са се съгласили да получават имейли от вас." };
+  const { randomBytes } = await import("node:crypto");
+  const rows = String(form.get("list") ?? "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const [email, ...rest] = l.split(/[,;\t]/).map((x) => x.trim());
+      return { email: email.toLowerCase(), name: rest.join(" ").trim() };
+    })
+    .filter((r) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email));
+  if (!rows.length) return { error: "Не са намерени валидни имейли." };
+  const inserted = await db
+    .insert(schema.contacts)
+    .values(rows.map((r) => ({ ...r, businessId: b.id, source: "import", unsubscribeToken: randomBytes(18).toString("base64url") })))
+    .onConflictDoNothing()
+    .returning({ id: schema.contacts.id });
+  revalidatePath("/dashboard/email");
+  return { ok: `Добавени: ${inserted.length} (дубликатите са пропуснати).` };
+}
+
+export async function deleteContact(form: FormData) {
+  const user = await requireUser();
+  const [c] = await db.select().from(schema.contacts).where(eq(schema.contacts.id, String(form.get("contactId"))));
+  if (!c) return;
+  await ownedBusiness(user.id, c.businessId);
+  await db.delete(schema.contacts).where(eq(schema.contacts.id, c.id));
+  revalidatePath("/dashboard/email");
+}
+
+export async function sendNewsletterNow(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const b = await ownedBusiness(user.id, String(form.get("businessId")));
+  const { composeNewsletter, sendBatch } = await import("@/lib/newsletter");
+  const [gmail] = await db
+    .select({ id: schema.connections.id })
+    .from(schema.connections)
+    .where(and(eq(schema.connections.businessId, b.id), eq(schema.connections.kind, "gmail")));
+  if (!gmail) return { error: "Първо свържете Gmail." };
+  try {
+    const nl = await composeNewsletter(b);
+    const sent = await sendBatch(nl, 80);
+    revalidatePath("/dashboard/email");
+    return { ok: `Бюлетинът „${nl.subject}“ е създаден. Изпратени досега: ${sent}. Останалите тръгват автоматично.` };
+  } catch (e) {
+    return { error: msg(e) };
+  }
 }

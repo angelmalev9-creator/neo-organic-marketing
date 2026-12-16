@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { continueProcessing, refreshStats, runDue } from "@/lib/publisher";
+import { createDueNewsletters, sendNewsletterBatches } from "@/lib/newsletter";
 
 export const maxDuration = 300;
 
@@ -16,8 +17,12 @@ export async function GET(request: Request) {
   const started = Date.now();
   const processing = await continueProcessing();
   const run = await runDue(new Date(), 200_000);
-  const stats = Date.now() - started < 240_000 ? await refreshStats(30) : 0;
-  return NextResponse.json({ ok: true, run, processing, stats, ms: Date.now() - started });
+  const stats = Date.now() - started < 220_000 ? await refreshStats(30) : 0;
+  let newsletters = { created: 0, sent: 0 };
+  if (Date.now() - started < 200_000) {
+    newsletters = { created: await createDueNewsletters(), sent: await sendNewsletterBatches(80) };
+  }
+  return NextResponse.json({ ok: true, run, processing, stats, newsletters, ms: Date.now() - started });
 }
 
 export const POST = GET;

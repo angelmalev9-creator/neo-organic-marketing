@@ -10,6 +10,7 @@ import {
   bigint,
   primaryKey,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
@@ -53,6 +54,16 @@ export const businesses = pgTable("businesses", {
   boostCountry: text("boost_country").notNull().default("BG"),
   boostAgeMin: integer("boost_age_min").notNull().default(21),
   boostAgeMax: integer("boost_age_max").notNull().default(60),
+  // own community group promoted from every post
+  groupUrl: text("group_url").notNull().default(""),
+  ctaText: text("cta_text").notNull().default("👉 Влез в нашата група:"),
+  appendCta: boolean("append_cta").notNull().default(true),
+  adLinkTarget: text("ad_link_target").notNull().default("site"), // site | group
+  // email newsletter
+  newsletterEnabled: boolean("newsletter_enabled").notNull().default(false),
+  newsletterWeekday: integer("newsletter_weekday").notNull().default(2), // 0=Sun … 6=Sat
+  newsletterHour: integer("newsletter_hour").notNull().default(10),
+  lastNewsletterAt: timestamp("last_newsletter_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -166,9 +177,39 @@ export const forumSuggestions = pgTable("forum_suggestions", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    name: text("name").notNull().default(""),
+    source: text("source").notNull().default("import"), // import | signup
+    subscribed: boolean("subscribed").notNull().default(true),
+    unsubscribeToken: text("unsubscribe_token").notNull(),
+    lastNewsletterId: uuid("last_newsletter_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("contacts_business_email_idx").on(t.businessId, t.email)],
+);
+
+export const newsletters = pgTable("newsletters", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
+  subject: text("subject").notNull(),
+  html: text("html").notNull(),
+  status: text("status").notNull().default("sending"), // sending | sent | failed
+  sentCount: integer("sent_count").notNull().default(0),
+  error: text("error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+});
+
 export type User = typeof users.$inferSelect;
 export type Business = typeof businesses.$inferSelect;
 export type Folder = typeof folders.$inferSelect;
 export type ContentItem = typeof contentItems.$inferSelect;
 export type Connection = typeof connections.$inferSelect;
 export type Publication = typeof publications.$inferSelect;
+export type Contact = typeof contacts.$inferSelect;
+export type Newsletter = typeof newsletters.$inferSelect;

@@ -13,7 +13,7 @@ import {
   renameFolder,
   updateItem,
 } from "@/app/actions/app";
-import { CHANNEL_LABELS } from "@/lib/channel-labels";
+import { CHANNEL_LABELS, PUBLISH_KINDS } from "@/lib/channel-labels";
 import { describeSchedule } from "@/lib/schedule";
 import { ActionForm } from "@/components/action-form";
 import { ScheduleFields } from "@/components/schedule-fields";
@@ -34,7 +34,11 @@ export default async function FolderPage({ params }: { params: Promise<{ folderI
 
   const [items, conns, posts] = await Promise.all([
     db.select().from(schema.contentItems).where(eq(schema.contentItems.folderId, folder.id)).orderBy(asc(schema.contentItems.createdAt)),
-    db.select().from(schema.connections).where(eq(schema.connections.businessId, business.id)).orderBy(asc(schema.connections.kind)),
+    db
+      .select()
+      .from(schema.connections)
+      .where(and(eq(schema.connections.businessId, business.id), inArray(schema.connections.kind, PUBLISH_KINDS)))
+      .orderBy(asc(schema.connections.kind)),
     db.select().from(schema.generatedPosts).where(eq(schema.generatedPosts.businessId, business.id)).orderBy(desc(schema.generatedPosts.createdAt)).limit(30),
   ]);
   const ids = items.map((i) => i.id);

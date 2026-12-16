@@ -4,17 +4,18 @@ import { db, schema } from "./db";
 import type { Business, Connection, ContentItem, Publication } from "./db/schema";
 import { decrypt, encrypt } from "./crypto";
 import { CHANNELS } from "./channels";
+import { PUBLISH_KINDS } from "./channel-labels";
 import { googleToken } from "./channels/youtube";
 import { computeNextRun } from "./schedule";
 import { captionForVideo } from "./ai";
 import { boostVideo } from "./channels/meta";
 
-async function tokenFor(conn: Connection): Promise<string> {
-  if (conn.kind === "youtube") {
+export async function tokenFor(conn: Connection): Promise<string> {
+  if (conn.kind === "youtube" || conn.kind === "gmail") {
     const fresh = conn.tokenExpiresAt && conn.tokenExpiresAt.getTime() > Date.now() + 120_000;
     if (fresh && conn.accessTokenEnc) return decrypt(conn.accessTokenEnc);
     const refresh = decrypt(conn.refreshTokenEnc);
-    if (!refresh) throw new Error("YouTube връзката изтече. Свържете канала отново.");
+    if (!refresh) throw new Error("Връзката с Google изтече. Свържете профила отново.");
     const t = await googleToken({ grant_type: "refresh_token", refresh_token: refresh });
     await db
       .update(schema.connections)
@@ -61,8 +62,14 @@ async function cooldownAllows(item: ContentItem, conn: Connection, now: Date) {
   return now.getTime() - last.createdAt.getTime() >= conn.repeatCooldownHours * 3600_000;
 }
 
+/** Adds the "join our group" call to action, except on forums where self-promotion links are often not welcome. */
+export function withCta(caption: string, biz: Business, kind: string) {
+  if (!biz.appendCta || !biz.groupUrl || kind === "discourse" || caption.includes(biz.groupUrl)) return caption;
+  return `${caption.trim()}\n\n${biz.ctaText.trim()} ${biz.groupUrl}`;
+}
+
 export async function publishTo(item: ContentItem, conn: Connection, biz: Business): Promise<Publication> {
-  const caption = await ensureCaption(item, biz);
+  const caption = withCta(await ensureCaption(item, biz), biz, conn.kind);
   const [pub] = await db
     .insert(schema.publications)
     .values({ itemId: item.id, connectionId: conn.id, businessId: biz.id, status: "processing", caption })
@@ -102,7 +109,7 @@ async function targetsFor(itemId: string) {
     .select({ conn: schema.connections })
     .from(schema.itemTargets)
     .innerJoin(schema.connections, eq(schema.itemTargets.connectionId, schema.connections.id))
-    .where(and(eq(schema.itemTargets.itemId, itemId), eq(schema.connections.enabled, true)));
+    .where(and(eq(schema.itemTargets.itemId, itemId), eq(schema.connections.enabled, true), inArray(schema.connections.kind, PUBLISH_KINDS)));
   return rows.map((r) => r.conn);
 }
 
@@ -173,7 +180,7 @@ export async function maybeBoost(pub: Publication, conn: Connection) {
       ageMin: biz.boostAgeMin,
       ageMax: biz.boostAgeMax,
       keywords: biz.analysis?.keywords ?? [],
-      link: biz.websiteUrl,
+      link: biz.adLinkTarget === "group" && biz.groupUrl ? biz.groupUrl : biz.websiteUrl,
     });
     boost.at = new Date().toISOString();
   } catch (e) {

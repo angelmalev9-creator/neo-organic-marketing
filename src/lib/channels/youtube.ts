@@ -7,12 +7,14 @@ export const GOOGLE_SCOPES = [
   "https://www.googleapis.com/auth/youtube.readonly",
 ].join(" ");
 
-export function googleAuthUrl(redirectUri: string, state: string) {
+export const GMAIL_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/gmail.send"].join(" ");
+
+export function googleAuthUrl(redirectUri: string, state: string, scope = GOOGLE_SCOPES) {
   const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   u.searchParams.set("client_id", process.env.GOOGLE_CLIENT_ID ?? "");
   u.searchParams.set("redirect_uri", redirectUri);
   u.searchParams.set("response_type", "code");
-  u.searchParams.set("scope", GOOGLE_SCOPES);
+  u.searchParams.set("scope", scope);
   u.searchParams.set("access_type", "offline");
   u.searchParams.set("prompt", "consent");
   u.searchParams.set("state", state);

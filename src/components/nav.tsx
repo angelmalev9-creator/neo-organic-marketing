@@ -8,6 +8,7 @@ const items = [
   ["/dashboard/content", "Съдържание"],
   ["/dashboard/channels", "Канали"],
   ["/dashboard/communities", "Форуми и общности"],
+  ["/dashboard/email", "Имейл бюлетин"],
   ["/dashboard/stats", "Статистика"],
 ] as const;
 
