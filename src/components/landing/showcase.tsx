@@ -98,10 +98,16 @@ function ReelPhone({ video, cover, biz, big = false }: { video: string; cover: s
 /** Three phones playing Reels the engine made: voice-over, captions, cuts and transitions. */
 export function ReelsShowcase() {
   return (
-    <div className="flex items-end justify-center gap-4 overflow-x-auto px-5 pb-4 sm:gap-8 [scrollbar-width:none]">
-      <ReelPhone {...SAMPLE_REELS[1]} />
-      <ReelPhone {...SAMPLE_REELS[0]} big />
-      <ReelPhone {...SAMPLE_REELS[2]} />
+    <div className="flex snap-x snap-mandatory items-end justify-start gap-4 overflow-x-auto scroll-px-5 px-5 pb-4 [scrollbar-width:none] sm:justify-center sm:gap-8">
+      <div className="order-2 snap-center sm:order-1">
+        <ReelPhone {...SAMPLE_REELS[1]} />
+      </div>
+      <div className="order-1 snap-center sm:order-2">
+        <ReelPhone {...SAMPLE_REELS[0]} big />
+      </div>
+      <div className="order-3 snap-center">
+        <ReelPhone {...SAMPLE_REELS[2]} />
+      </div>
     </div>
   );
 }

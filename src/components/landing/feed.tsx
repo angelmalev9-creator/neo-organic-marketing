@@ -69,7 +69,11 @@ export function FeedCard({ p, playing = true, className = "" }: { p: FeedPost; p
         </div>
         <span className="ml-auto text-[15px] leading-none tracking-wider text-subtle">···</span>
       </header>
-      {!ig && <p className="line-clamp-2 px-3.5 pb-2.5 text-[12.5px] leading-snug text-ink-2">{p.caption}</p>}
+      {!ig && (
+        <div className="px-3.5 pb-2.5">
+          <p className="line-clamp-2 text-[12.5px] leading-[1.4] text-ink-2">{p.caption}</p>
+        </div>
+      )}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={p.img} alt={`Примерен пост: ${p.biz}`} loading="lazy" draggable={false} className="aspect-[4/5] w-full select-none object-cover" />
       {ig ? (
@@ -82,9 +86,11 @@ export function FeedCard({ p, playing = true, className = "" }: { p: FeedPost; p
               <Ic d={SAVE} />
             </span>
           </div>
-          <p className="line-clamp-2 px-3.5 pb-3 pt-1.5 text-[12.5px] leading-snug text-ink-2">
-            <b className="font-semibold text-ink">{p.biz.toLowerCase().replace(/\s+/g, "")}</b> {p.caption}
-          </p>
+          <div className="px-3.5 pb-3 pt-1.5">
+            <p className="line-clamp-2 text-[12.5px] leading-[1.4] text-ink-2">
+              <b className="font-semibold text-ink">{p.biz.toLowerCase().replace(/\s+/g, "")}</b> {p.caption}
+            </p>
+          </div>
         </>
       ) : (
         <div className="grid grid-cols-3 border-t border-line py-2 text-[11.5px] font-medium text-muted">
@@ -112,7 +118,7 @@ function ReelCard({ p, playing, className = "" }: { p: FeedPost; playing: boolea
     return () => io.disconnect();
   }, [playing]);
   return (
-    <article className={`relative flex w-[260px] shrink-0 flex-col self-stretch overflow-hidden rounded-[22px] bg-black shadow-[0_1px_2px_rgb(0_0_0/0.1),0_18px_40px_-20px_rgb(0_0_0/0.6)] ${className}`}>
+    <article className={`relative flex h-[476px] w-[260px] shrink-0 flex-col overflow-hidden rounded-[22px] bg-black shadow-[0_1px_2px_rgb(0_0_0/0.1),0_18px_40px_-20px_rgb(0_0_0/0.6)] ${className}`}>
       <video ref={ref} src={p.video} poster={p.img} muted loop playsInline preload="none" className="absolute inset-0 h-full w-full object-cover" />
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.45)_0%,transparent_22%,transparent_58%,rgba(0,0,0,.75)_100%)]" />
       <header className="relative flex items-center gap-2.5 px-3.5 pt-3 text-white">
@@ -124,7 +130,9 @@ function ReelCard({ p, playing, className = "" }: { p: FeedPost; playing: boolea
         <span className="ml-auto rounded-full bg-white/20 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide backdrop-blur">Reel</span>
       </header>
       <div className="relative mt-auto flex items-end gap-3 p-3.5 text-white">
-        <p className="line-clamp-2 flex-1 text-[12.5px] font-medium leading-snug">{p.caption}</p>
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-[12.5px] font-medium leading-[1.4]">{p.caption}</p>
+        </div>
         <div className="flex flex-col items-center gap-3 pb-0.5">
           <Ic d={HEART} />
           <Ic d={BUBBLE} />
@@ -146,9 +154,9 @@ export function FeedMarquee() {
   const loop = [...FEED, ...FEED];
   return (
     <div className="mask-fade-x group overflow-hidden py-6">
-      <div className="flex w-max animate-marquee items-stretch gap-5 group-hover:[animation-play-state:paused]" style={{ animationDuration: "90s" }}>
+      <div className="flex w-max animate-marquee items-start gap-4 group-hover:[animation-play-state:paused] sm:gap-5" style={{ animationDuration: "90s" }}>
         {loop.map((p, i) => (
-          <FeedCard key={i} p={p} className="lift" />
+          <FeedCard key={i} p={p} className="lift h-[476px]" />
         ))}
       </div>
     </div>

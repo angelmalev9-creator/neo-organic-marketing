@@ -22,7 +22,7 @@ export function ScanVisual() {
   const done = stage > PROFILE.length;
 
   return (
-    <div ref={ref} className="relative mx-auto grid max-w-5xl items-center gap-6 md:grid-cols-[1.3fr_1fr]">
+    <div ref={ref} className="relative mx-auto grid grid-cols-[minmax(0,1fr)] max-w-5xl items-center gap-6 md:grid-cols-[1.3fr_1fr]">
       {/* browser */}
       <div className="relative overflow-hidden rounded-[22px] bg-white shadow-float ring-1 ring-black/[0.06]">
         <div className="flex items-center gap-3 border-b border-line px-4 py-3">
@@ -255,7 +255,7 @@ export function AutopilotVisual() {
   const publishing = t % 2 === 0;
 
   return (
-    <div ref={ref} className="mx-auto grid max-w-4xl gap-5 md:grid-cols-[1fr_260px]">
+    <div ref={ref} className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-4xl gap-5 md:grid-cols-[1fr_260px]">
       <div className="rounded-[28px] bg-white p-5 shadow-float ring-1 ring-black/[0.06] sm:p-6">
         <div className="flex items-center justify-between">
           <div>

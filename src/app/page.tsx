@@ -118,7 +118,7 @@ export default async function Home() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-green opacity-60" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-green" />
               </span>
-              AI план за месеца · визии и видеа · Facebook и Instagram
+              AI план за месеца<span className="hidden sm:inline"> · визии и видеа · Facebook и Instagram</span><span className="sm:hidden"> · визии и видеа</span>
             </span>
           </div>
           <h1
