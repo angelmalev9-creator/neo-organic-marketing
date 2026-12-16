@@ -11,7 +11,7 @@ export default function NewBusinessPage() {
           <input name="name" placeholder="Име на бизнеса" className={inputCls} required />
           <input name="websiteUrl" placeholder="https://вашият-сайт.bg" className={inputCls} required />
           <div className="grid grid-cols-2 gap-3">
-            <label className="space-y-1 text-sm text-zinc-400">
+            <label className="space-y-1 text-sm text-muted">
               Език на съдържанието
               <select name="language" defaultValue="bg" className={inputCls}>
                 <option value="bg">Български</option>
@@ -21,7 +21,7 @@ export default function NewBusinessPage() {
                 <option value="el">Ελληνικά</option>
               </select>
             </label>
-            <label className="space-y-1 text-sm text-zinc-400">
+            <label className="space-y-1 text-sm text-muted">
               Часова зона
               <select name="timezone" defaultValue="Europe/Sofia" className={inputCls}>
                 <option>Europe/Sofia</option>

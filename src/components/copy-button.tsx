@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { btnSmCls } from "./ui";
 
 export function CopyButton({ text, label = "Копирай" }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
@@ -11,7 +12,7 @@ export function CopyButton({ text, label = "Копирай" }: { text: string; l
         setDone(true);
         setTimeout(() => setDone(false), 1500);
       }}
-      className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/5"
+      className={`${btnSmCls} shrink-0 ${done ? "text-success! ring-success/30!" : ""}`}
     >
       {done ? "Копирано ✓" : label}
     </button>

@@ -2,17 +2,13 @@ import { redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import { login } from "@/app/actions/auth";
 import { AuthForm } from "@/components/auth-form";
-import { Brand } from "@/components/brand";
+import { AuthShell } from "@/components/auth-shell";
 
 export default async function LoginPage() {
   if (await getUser()) redirect("/dashboard");
   return (
-    <main className="grid min-h-screen place-items-center p-6">
-      <div className="w-full max-w-sm space-y-6 rounded-2xl border border-white/10 bg-white/[0.03] p-8">
-        <Brand size="lg" />
-        <h1 className="text-lg text-zinc-300">Вход в таблото</h1>
-        <AuthForm mode="login" action={login} />
-      </div>
-    </main>
+    <AuthShell title="Добре дошли отново" subtitle="Влезте, за да видите какво е публикувано днес.">
+      <AuthForm mode="login" action={login} />
+    </AuthShell>
   );
 }

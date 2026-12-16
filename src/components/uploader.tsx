@@ -3,6 +3,8 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
 import { registerUpload } from "@/app/actions/app";
+import { IconUpload } from "./icons";
+import { btnCls, btnGhostCls } from "./ui";
 
 type Row = { name: string; pct: number; error?: string; done?: boolean };
 
@@ -61,47 +63,47 @@ export function Uploader({ folderId, blobEnabled }: { folderId: string; blobEnab
         setDrag(false);
         send(Array.from(e.dataTransfer.files));
       }}
-      className={`rounded-2xl border-2 border-dashed p-8 text-center transition ${drag ? "border-emerald-400 bg-emerald-500/5" : "border-white/15"}`}
+      className={`relative overflow-hidden rounded-[22px] border-2 border-dashed p-8 text-center transition-all duration-500 ease-out-expo ${
+        drag ? "scale-[1.01] border-primary bg-info-soft" : "border-line-strong bg-surface shadow-card"
+      }`}
     >
-      <input
-        ref={input}
-        type="file"
-        accept="video/*"
-        multiple
-        hidden
-        onChange={(e) => send(Array.from(e.target.files ?? []))}
-      />
-      <input
-        id="dir-input"
-        type="file"
-        hidden
-        webkitdirectory=""
-        onChange={(e) => send(Array.from(e.target.files ?? []))}
-      />
-      <p className="text-zinc-300">Пуснете видеа или цяла папка тук</p>
-      <div className="mt-4 flex justify-center gap-2">
-        <button type="button" disabled={busy} onClick={() => input.current?.click()} className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-black disabled:opacity-50">
+      <input ref={input} type="file" accept="video/*" multiple hidden onChange={(e) => send(Array.from(e.target.files ?? []))} />
+      <input id="dir-input" type="file" hidden webkitdirectory="" onChange={(e) => send(Array.from(e.target.files ?? []))} />
+      <span
+        className={`mx-auto grid h-14 w-14 place-items-center rounded-2xl transition-all duration-500 ease-out-expo ${
+          drag ? "-translate-y-1 bg-primary text-white" : "bg-canvas text-primary"
+        }`}
+      >
+        <IconUpload size={24} />
+      </span>
+      <p className="mt-4 text-[15px] font-semibold text-ink">Пуснете видеа или цяла папка тук</p>
+      <p className="mt-1 text-[13px] text-muted">или изберете от компютъра</p>
+      <div className="mt-5 flex justify-center gap-2">
+        <button type="button" disabled={busy} onClick={() => input.current?.click()} className={btnCls}>
           Избери видеа
         </button>
-        <button type="button" disabled={busy} onClick={() => document.getElementById("dir-input")?.click()} className="rounded-lg border border-white/15 px-4 py-2 text-sm text-zinc-200 disabled:opacity-50">
+        <button type="button" disabled={busy} onClick={() => document.getElementById("dir-input")?.click()} className={btnGhostCls}>
           Избери папка
         </button>
       </div>
       {rows.length > 0 && (
-        <ul className="mx-auto mt-5 max-w-lg space-y-2 text-left text-sm">
+        <ul className="mx-auto mt-6 max-w-lg space-y-3 text-left text-sm">
           {rows.map((r) => (
-            <li key={r.name}>
-              <div className="flex justify-between text-zinc-300">
+            <li key={r.name} className="animate-pop-in">
+              <div className="flex justify-between gap-3 text-ink-2">
                 <span className="truncate">{r.name}</span>
-                <span className={r.error ? "text-red-400" : r.done ? "text-emerald-400" : "text-zinc-500"}>
-                  {r.error ? "грешка" : r.done ? "готово" : `${r.pct}%`}
+                <span className={`shrink-0 font-medium ${r.error ? "text-danger" : r.done ? "text-success" : "tabular-nums text-subtle"}`}>
+                  {r.error ? "грешка" : r.done ? "готово ✓" : `${r.pct}%`}
                 </span>
               </div>
               {r.error ? (
-                <div className="text-xs text-red-400">{r.error}</div>
+                <div className="text-xs text-danger">{r.error}</div>
               ) : (
-                <div className="mt-1 h-1 rounded bg-white/10">
-                  <div className="h-1 rounded bg-emerald-400" style={{ width: `${r.pct}%` }} />
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-black/[0.06]">
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-500 ease-out-expo ${r.done ? "bg-success" : "bg-primary"}`}
+                    style={{ width: `${r.pct}%` }}
+                  />
                 </div>
               )}
             </li>

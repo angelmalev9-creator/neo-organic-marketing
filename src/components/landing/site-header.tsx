@@ -1,0 +1,44 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Brand } from "@/components/brand";
+
+export function SiteHeader() {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 8);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+
+  return (
+    <header
+      className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ease-out-expo ${
+        scrolled ? "glass border-b border-line" : "border-b border-transparent bg-transparent"
+      }`}
+    >
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5">
+        <Link href="/" className="press">
+          <Brand />
+        </Link>
+        <nav className="hidden items-center gap-7 text-[13px] text-ink-2 md:flex">
+          <a href="#how" className="transition-colors hover:text-ink">Как работи</a>
+          <a href="#features" className="transition-colors hover:text-ink">Възможности</a>
+          <a href="#growth" className="transition-colors hover:text-ink">Растеж</a>
+        </nav>
+        <div className="flex items-center gap-1.5">
+          <Link href="/login" className="press rounded-full px-3.5 py-1.5 text-[13px] font-medium text-ink-2 hover:bg-black/[0.05] hover:text-ink">
+            Вход
+          </Link>
+          <Link
+            href="/register"
+            className="press rounded-full bg-primary px-4 py-1.5 text-[13px] font-medium text-white shadow-[0_4px_14px_-6px_rgb(0_113_227/0.7)] hover:bg-primary-hover"
+          >
+            Започни
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}

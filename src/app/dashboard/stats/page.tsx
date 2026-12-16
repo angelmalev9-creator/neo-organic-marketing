@@ -3,7 +3,8 @@ import { db, schema } from "@/lib/db";
 import { requireBusiness } from "@/lib/business";
 import { refreshStatsAction } from "@/app/actions/app";
 import { CHANNEL_LABELS } from "@/lib/channel-labels";
-import { Card, Empty, PageHeader, Stat, btnGhostCls, fmtNum } from "@/components/ui";
+import { IconBroadcast, IconVideo } from "@/components/icons";
+import { Card, Empty, PageHeader, Stat, btnGhostCls, fmtNum, IconTitle } from "@/components/ui";
 
 export const maxDuration = 300;
 
@@ -53,10 +54,10 @@ export default async function StatsPage() {
         <Stat label="Коментари" value={fmtNum(total.comments)} />
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="По видео">
+        <Card title={<IconTitle tone="blue" icon={<IconVideo size={18} />}>По видео</IconTitle>}>
           {byItem.length ? <Table rows={byItem.map((r) => ({ ...r, key: r.id, name: r.title }))} /> : <Empty>Още няма данни.</Empty>}
         </Card>
-        <Card title="По канал">
+        <Card title={<IconTitle tone="green" icon={<IconBroadcast size={18} />}>По канал</IconTitle>}>
           {byChannel.length ? (
             <Table rows={byChannel.map((r) => ({ ...r, key: r.id, name: `${CHANNEL_LABELS[r.kind]} · ${r.name}` }))} />
           ) : (
@@ -72,7 +73,7 @@ function Table({ rows }: { rows: { key: string; name: string; posts: number; vie
   const max = Math.max(1, ...rows.map((r) => r.views));
   return (
     <table className="w-full text-sm">
-      <thead className="text-left text-xs uppercase tracking-wide text-zinc-500">
+      <thead className="text-left text-xs uppercase tracking-wide text-subtle">
         <tr>
           <th className="py-2 font-medium">Име</th>
           <th className="py-2 text-right font-medium">Публ.</th>
@@ -81,19 +82,19 @@ function Table({ rows }: { rows: { key: string; name: string; posts: number; vie
           <th className="py-2 text-right font-medium">💬</th>
         </tr>
       </thead>
-      <tbody className="divide-y divide-white/5">
+      <tbody className="divide-y divide-line">
         {rows.map((r) => (
           <tr key={r.key}>
             <td className="py-2 pr-3">
-              <div className="truncate text-zinc-200">{r.name}</div>
-              <div className="mt-1 h-1 rounded bg-white/5">
-                <div className="h-1 rounded bg-emerald-400/70" style={{ width: `${(r.views / max) * 100}%` }} />
+              <div className="truncate text-ink">{r.name}</div>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-black/[0.05]">
+                <div className="h-full rounded-full bg-gradient-to-r from-[#30d158] via-[#00c7be] to-[#0a84ff]" style={{ width: `${(r.views / max) * 100}%` }} />
               </div>
             </td>
-            <td className="py-2 text-right tabular-nums text-zinc-400">{fmtNum(r.posts)}</td>
-            <td className="py-2 text-right tabular-nums text-white">{fmtNum(r.views)}</td>
-            <td className="py-2 text-right tabular-nums text-zinc-400">{fmtNum(r.likes)}</td>
-            <td className="py-2 text-right tabular-nums text-zinc-400">{fmtNum(r.comments)}</td>
+            <td className="py-2 text-right tabular-nums text-muted">{fmtNum(r.posts)}</td>
+            <td className="py-2 text-right tabular-nums text-ink">{fmtNum(r.views)}</td>
+            <td className="py-2 text-right tabular-nums text-muted">{fmtNum(r.likes)}</td>
+            <td className="py-2 text-right tabular-nums text-muted">{fmtNum(r.comments)}</td>
           </tr>
         ))}
       </tbody>

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { db, schema } from "@/lib/db";
+import { btnCls, inputCls } from "@/components/ui";
 
 async function subscribe(form: FormData) {
   "use server";
@@ -32,27 +33,31 @@ export default async function JoinPage({
   const [b] = await db.select().from(schema.businesses).where(eq(schema.businesses.id, businessId));
   if (!b) notFound();
   return (
-    <main className="grid min-h-screen place-items-center p-6">
-      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.03] p-8">
-        <h1 className="text-2xl font-semibold text-white">{b.name}</h1>
+    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-white p-6">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute -left-32 -top-32 h-[480px] w-[480px] animate-drift-a rounded-full bg-[#c9f5d6] opacity-70 blur-[110px]" />
+        <div className="absolute -right-32 bottom-0 h-[480px] w-[480px] animate-drift-b rounded-full bg-[#cfe2ff] opacity-80 blur-[110px]" />
+      </div>
+      <div className="glass relative w-full max-w-md animate-fade-up rounded-[28px] p-8 shadow-float ring-1 ring-black/[0.05]">
+        <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-ink">{b.name}</h1>
         {ok ? (
-          <p className="mt-4 text-emerald-300">Готово! Ще получавате нашите съвети и нови видеа по имейл.</p>
+          <p className="mt-4 animate-pop-in rounded-2xl bg-success-soft px-4 py-3 font-medium text-success">Готово! Ще получавате нашите съвети и нови видеа по имейл.</p>
         ) : (
           <>
-            <p className="mt-2 text-zinc-400">Абонирайте се за полезни съвети и нови видеа веднъж седмично.</p>
+            <p className="mt-2 text-[15px] text-muted">Абонирайте се за полезни съвети и нови видеа веднъж седмично.</p>
             <form action={subscribe} className="mt-6 space-y-3">
               <input type="hidden" name="businessId" value={b.id} />
-              <input name="name" placeholder="Име" className="w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-white" />
-              <input name="email" type="email" required placeholder="Имейл" className="w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-white" />
-              <label className="flex items-start gap-2 text-sm text-zinc-400">
+              <input name="name" placeholder="Име" className={inputCls} />
+              <input name="email" type="email" required placeholder="Имейл" className={inputCls} />
+              <label className="flex items-start gap-2.5 text-sm text-muted">
                 <input type="checkbox" name="consent" required className="mt-1" /> Съгласен съм да получавам имейли от {b.name}. Мога да се отпиша по всяко време.
               </label>
-              <button className="w-full rounded-lg bg-emerald-500 px-4 py-2 font-medium text-black">Абонирай ме</button>
+              <button className={`${btnCls} w-full py-3!`}>Абонирай ме</button>
             </form>
           </>
         )}
         {b.groupUrl && (
-          <a href={b.groupUrl} className="mt-6 block text-center text-sm text-emerald-400">
+          <a href={b.groupUrl} className="mt-6 block text-center text-sm font-medium text-primary hover:underline">
             Влезте и в нашата Facebook група ↗
           </a>
         )}

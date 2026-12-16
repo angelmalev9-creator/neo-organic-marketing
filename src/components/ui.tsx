@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 
 export function Card({ title, actions, children, className = "" }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-white/10 bg-white/[0.03] p-5 ${className}`}>
+    <section className={`rounded-[22px] bg-surface p-6 shadow-card ring-1 ring-black/[0.04] ${className}`}>
       {(title || actions) && (
-        <div className="mb-4 flex items-center justify-between gap-3">
-          {title && <h2 className="text-base font-semibold text-white">{title}</h2>}
+        <div className="mb-5 flex items-center justify-between gap-3">
+          {title && <h2 className="text-[17px] font-semibold tracking-tight text-ink">{title}</h2>}
           {actions}
         </div>
       )}
@@ -16,10 +16,10 @@ export function Card({ title, actions, children, className = "" }: { title?: Rea
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-white">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>}
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.03em] text-ink md:text-[40px]">{title}</h1>
+        {subtitle && <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted">{subtitle}</p>}
       </div>
       {actions}
     </div>
@@ -27,36 +27,81 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 }
 
 export const inputCls =
-  "w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-emerald-400/60";
+  "w-full rounded-xl border border-transparent bg-field px-3.5 py-2.5 text-[15px] text-ink placeholder:text-subtle outline-none transition duration-300 hover:bg-[#efeff2] focus:border-primary/50 focus:bg-white focus:ring-4 focus:ring-primary/15";
+export const selectCls =
+  "rounded-xl border border-transparent bg-field px-3 py-2 text-sm text-ink outline-none transition duration-300 hover:bg-[#efeff2] focus:border-primary/50 focus:bg-white focus:ring-4 focus:ring-primary/15";
 export const btnCls =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-black hover:bg-emerald-400 disabled:opacity-50";
+  "press inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-[15px] font-medium text-white shadow-[0_1px_2px_rgb(0_0_0/0.08),0_6px_16px_-6px_rgb(0_113_227/0.55)] hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50";
+export const btnDarkCls =
+  "press inline-flex items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[15px] font-medium text-white shadow-[0_1px_2px_rgb(0_0_0/0.1),0_8px_20px_-8px_rgb(0_0_0/0.45)] hover:bg-black disabled:pointer-events-none disabled:opacity-50";
 export const btnGhostCls =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-zinc-200 hover:bg-white/5 disabled:opacity-50";
+  "press inline-flex items-center justify-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-ink ring-1 ring-line-strong hover:bg-canvas disabled:pointer-events-none disabled:opacity-50";
 export const btnDangerCls =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-red-500/30 px-3 py-2 text-sm text-red-300 hover:bg-red-500/10";
+  "press inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-danger ring-1 ring-danger/25 hover:bg-danger-soft";
+export const btnPrimarySmCls =
+  "press inline-flex items-center justify-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-white hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50";
+export const btnPrimaryMdCls =
+  "press inline-flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50";
+export const btnSmCls =
+  "press inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-ink ring-1 ring-line-strong hover:bg-canvas disabled:opacity-50";
+
+export function IconTitle({ icon, children, tone = "blue" }: { icon: ReactNode; children: ReactNode; tone?: "blue" | "green" | "pink" | "amber" | "red" | "gray" }) {
+  const tones = {
+    blue: "bg-info-soft text-info",
+    green: "bg-success-soft text-success",
+    pink: "bg-[#ffeef3] text-[#d6295f]",
+    amber: "bg-warn-soft text-warn",
+    red: "bg-danger-soft text-danger",
+    gray: "bg-canvas text-ink-2",
+  };
+  return (
+    <span className="flex items-center gap-3">
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${tones[tone]}`}>{icon}</span>
+      <span className="min-w-0">{children}</span>
+    </span>
+  );
+}
 
 export function Badge({ tone = "zinc", children }: { tone?: "zinc" | "green" | "amber" | "red" | "blue"; children: ReactNode }) {
   const tones = {
-    zinc: "bg-white/10 text-zinc-300",
-    green: "bg-emerald-500/15 text-emerald-300",
-    amber: "bg-amber-500/15 text-amber-300",
-    red: "bg-red-500/15 text-red-300",
-    blue: "bg-sky-500/15 text-sky-300",
+    zinc: "bg-black/[0.05] text-ink-2",
+    green: "bg-success-soft text-success",
+    amber: "bg-warn-soft text-warn",
+    red: "bg-danger-soft text-danger",
+    blue: "bg-info-soft text-info",
   };
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs ${tones[tone]}`}>{children}</span>;
+  return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}>{children}</span>;
+}
+
+export function Notice({ tone = "green", children }: { tone?: "green" | "red" | "amber"; children: ReactNode }) {
+  const tones = {
+    green: "bg-success-soft text-success",
+    red: "bg-danger-soft text-danger",
+    amber: "bg-warn-soft text-warn",
+  };
+  return <div className={`mb-6 animate-pop-in rounded-2xl px-4 py-3 text-sm font-medium ${tones[tone]}`}>{children}</div>;
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-zinc-400">{children}</p>;
+  return (
+    <div className="rounded-2xl border border-dashed border-line-strong bg-canvas/60 px-6 py-10 text-center text-sm text-muted">{children}</div>
+  );
 }
 
-export function Stat({ label, value }: { label: string; value: ReactNode }) {
+export function Stat({ label, value, icon }: { label: string; value: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-      <div className="text-xs uppercase tracking-wide text-zinc-500">{label}</div>
-      <div className="mt-1 text-2xl font-semibold text-white">{value}</div>
+    <div className="lift rounded-[22px] bg-surface p-5 shadow-card ring-1 ring-black/[0.04]">
+      <div className="flex items-center justify-between text-[13px] font-medium text-muted">
+        {label}
+        {icon && <span className="text-subtle">{icon}</span>}
+      </div>
+      <div className="mt-2 text-[30px] font-semibold tabular-nums tracking-[-0.03em] text-ink">{value}</div>
     </div>
   );
+}
+
+export function SectionLabel({ children }: { children: ReactNode }) {
+  return <div className="mb-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-subtle">{children}</div>;
 }
 
 export function fmtDate(d: Date | null | undefined, tz = "Europe/Sofia") {

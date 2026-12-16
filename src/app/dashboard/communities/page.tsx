@@ -4,7 +4,7 @@ import { requireBusiness } from "@/lib/business";
 import { findForumsAction } from "@/app/actions/app";
 import { ActionForm } from "@/components/action-form";
 import { DiscourseConnect } from "@/components/discourse-connect";
-import { Badge, Card, Empty, PageHeader } from "@/components/ui";
+import { Badge, Card, Empty, PageHeader, btnSmCls } from "@/components/ui";
 
 export const maxDuration = 300;
 
@@ -33,7 +33,7 @@ export default async function CommunitiesPage() {
         <ActionForm action={findForumsAction} submit={list.length ? "Търси отново" : "Намери общности"} pendingText="AI търси форуми и групи (1-2 минути)…">
           <input type="hidden" name="businessId" value={business.id} />
         </ActionForm>
-        <p className="mt-3 text-xs text-zinc-500">
+        <p className="mt-3 text-xs text-subtle">
           Форумите на Discourse се свързват и публикуват автоматично. Telegram групите се свързват през бот в „Канали“. За останалите регистрацията е налична, но публикуване по график там не се поддържа.
         </p>
       </Card>
@@ -45,20 +45,20 @@ export default async function CommunitiesPage() {
               <Card key={f.id}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <a href={f.url} target="_blank" rel="noreferrer" className="font-medium text-white hover:text-emerald-300">
+                    <a href={f.url} target="_blank" rel="noreferrer" className="font-medium text-ink hover:text-primary">
                       {f.name}
                     </a>
-                    <div className="truncate text-xs text-zinc-500">{f.url}</div>
+                    <div className="truncate text-xs text-subtle">{f.url}</div>
                   </div>
                   <Badge tone={p.tone}>{p.label}</Badge>
                 </div>
-                <p className="mt-3 text-sm text-zinc-300">{f.reason}</p>
+                <p className="mt-3 text-sm text-ink-2">{f.reason}</p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <a
                     href={f.signupUrl || f.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/5"
+                    className={btnSmCls}
                   >
                     Регистрация ↗
                   </a>
