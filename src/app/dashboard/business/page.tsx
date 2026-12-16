@@ -132,7 +132,7 @@ export default async function BusinessPage() {
               </p>
               <ActionForm action={uploadLogo} submit="Качи лого" pendingText="Чистя логото…" buttonClass={btnGhostCls} className="space-y-3">
                 <input type="hidden" name="businessId" value={b.id} />
-                <input type="file" name="logo" accept="image/png,image/svg+xml,image/jpeg" className="block w-full text-sm text-ink-2 file:mr-3 file:rounded-full file:border-0 file:bg-canvas file:px-4 file:py-2 file:text-sm file:font-medium file:text-ink" />
+                <input type="file" name="logo" accept="image/png,image/svg+xml,image/webp,image/jpeg" className="block w-full text-sm text-ink-2 file:mr-3 file:rounded-full file:border-0 file:bg-canvas file:px-4 file:py-2 file:text-sm file:font-medium file:text-ink" />
               </ActionForm>
               <div className="flex flex-wrap gap-3">
                 <ActionForm action={findLogoOnSite} submit="Намери логото от сайта" pendingText="Търся…" buttonClass={btnGhostCls}>

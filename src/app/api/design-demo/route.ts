@@ -78,6 +78,16 @@ async function aiDemo(q: URLSearchParams) {
 export async function GET(request: Request) {
   if (process.env.VERCEL_ENV === "production") return new Response("Not found", { status: 404 });
   const q = new URL(request.url).searchParams;
+  if (q.get("scan") === "1") {
+    // Which image the logo finder takes from a site, and why.
+    try {
+      const scan = await scanSite(q.get("site") ?? "");
+      const found = await findLogo(scan.logos);
+      return Response.json({ ranks: scan.logoRanks, chosen: found ? { kind: found.info.kind, aspect: found.info.aspect, single: found.info.single } : null, chosenFrom: scan.logos.slice(0, 3) .map((l) => l.url ?? "inline svg") });
+    } catch (e) {
+      return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    }
+  }
   if (q.get("video")) {
     try {
       return await videoDemo(q);

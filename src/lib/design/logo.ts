@@ -1,5 +1,6 @@
 import "server-only";
 import { decodePng, encodePng, isJpeg, isPng, type Pixels } from "./png";
+import { isAvif, isWebp, toPng } from "./webp";
 import { contrast, lum, toHsl } from "./style";
 
 // The brand's own logo on every poster, as NEO does it (neo-workflows engine.js logoCrop and
@@ -240,7 +241,8 @@ export function recolourPng(png: Buffer, colour: string) {
 
 // ------------------------------------------------------------------ finding the logo
 async function download(url: string, max = 3_000_000) {
-  const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; NeoOrganicMarketing/1.0)" }, redirect: "follow", signal: AbortSignal.timeout(12_000) });
+  // PNG or SVG when the server can choose (many send WebP to browsers that accept it).
+  const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; NeoOrganicMarketing/1.0)", Accept: "image/svg+xml,image/png,image/jpeg;q=0.9,image/*;q=0.5" }, redirect: "follow", signal: AbortSignal.timeout(12_000) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const buf = Buffer.from(await r.arrayBuffer());
   if (buf.length > max) throw new Error("too big");
@@ -290,9 +292,25 @@ export function logoFromUpload(buf: Buffer, type = ""): LogoAsset | null {
   return null;
 }
 
-/** The first candidate (inline SVG or URL) that gives a clean logo. */
+/** Any logo file, WebP and AVIF included (turned into PNG first). */
+export async function logoFromFile(buf: Buffer, type = ""): Promise<LogoAsset | null> {
+  if (isWebp(buf) || isAvif(buf)) {
+    const png = await toPng(buf);
+    return png ? logoFromBytes(png, "image/png") : null;
+  }
+  return logoFromBytes(buf, type);
+}
+
+/** A raster logo this small is an icon, not the logo people see on the site. */
+function tooSmall(buf: Buffer) {
+  if (isPng(buf) && buf.length > 24) return Math.max(buf.readUInt32BE(16), buf.readUInt32BE(20)) < 64;
+  return false;
+}
+
+/** The best candidate (they come ranked: inline SVG or URL) that gives a clean logo. */
 export async function findLogo(candidates: { url?: string; svg?: string }[]): Promise<LogoAsset | null> {
-  for (const c of candidates.slice(0, 6)) {
+  let small: LogoAsset | null = null;
+  for (const c of candidates.slice(0, 8)) {
     try {
       if (c.svg) {
         const a = logoFromBytes(Buffer.from(c.svg, "utf8"), "image/svg+xml");
@@ -301,9 +319,10 @@ export async function findLogo(candidates: { url?: string; svg?: string }[]): Pr
       }
       if (!c.url) continue;
       const { buf, type } = await download(c.url);
-      const a = logoFromBytes(buf, type);
-      if (a) return a;
+      const a = await logoFromFile(buf, type);
+      if (a && tooSmall(a.data)) small ??= a;
+      else if (a) return a;
     } catch {}
   }
-  return null;
+  return small;
 }

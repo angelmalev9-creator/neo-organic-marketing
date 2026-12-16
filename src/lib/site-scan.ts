@@ -15,6 +15,8 @@ export type SiteScan = {
   colours: MeasuredColour[];
   logo: string;
   logos: { url?: string; svg?: string }[];
+  /** How the logo candidates ranked (for checking the logo choice). */
+  logoRanks: { url?: string; svg?: boolean; score: number }[];
   images: string[];
   text: string;
 };
@@ -31,9 +33,9 @@ function publicUrl(url: string) {
   return u.href;
 }
 
-async function get(url: string, max = 900_000): Promise<string> {
+async function get(url: string, max = 900_000, timeout = 12_000): Promise<string> {
   url = publicUrl(url);
-  const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "text/html,text/css,*/*" }, redirect: "follow", signal: AbortSignal.timeout(12_000) });
+  const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "text/html,text/css,*/*" }, redirect: "follow", signal: AbortSignal.timeout(timeout) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const text = await r.text();
   return text.slice(0, max);
@@ -180,17 +182,20 @@ export async function scanSite(url: string): Promise<SiteScan> {
 
   const imgs = html.match(/<img\b[^>]*>/gi) ?? [];
   const imgSrc = (t: string) => attr(t, "src") || attr(t, "data-src") || (attr(t, "srcset").split(",")[0] ?? "").trim().split(" ")[0];
-  const logoTag = imgs.find((t) => /logo/i.test(attr(t, "class") + " " + attr(t, "alt") + " " + attr(t, "src") + " " + attr(t, "id")));
-  const icon = (html.match(/<link\b[^>]*rel\s*=\s*["'][^"']*apple-touch-icon[^"']*["'][^>]*>/i) ?? [])[0];
-  const logo = abs(logoTag ? imgSrc(logoTag) : icon ? attr(icon, "href") : "", base);
+  const logoTag = imgs.find((t) => /logo|лого/i.test(attr(t, "class") + " " + attr(t, "alt") + " " + attr(t, "src") + " " + attr(t, "id")));
 
-  // The brand's logo, best source first: what the site declares (schema.org), the header logo
-  // image, an inline SVG logo, an image inside the logo link, the touch icon.
-  const logos: { url?: string; svg?: string }[] = [];
-  const pushUrl = (u: string) => {
-    const a = abs(u, base);
-    if (a && !a.startsWith("data:") && !logos.some((l) => l.url === a)) logos.push({ url: a });
-  };
+  // The brand's logo the way a person would copy it: the image that stands at the top left of
+  // the header (or in the footer) on the site's pages, links home and says "logo"; never the
+  // favicon. A few more pages are read to see which image repeats.
+  const more = await Promise.all(
+    internalLinks(html, base)
+      .slice(0, 3)
+      .map((u) => get(u, 400_000, 6_000).then((h) => ({ html: h, url: u })).catch(() => null)),
+  );
+  const pages = [{ html, url: base }, ...more.filter((p): p is { html: string; url: string } => !!p)];
+  const brandWords = brandWordsOf(base, title);
+  const ranked = rankLogos(pages, brandWords);
+  const declared: { url: string; score: number }[] = [];
   for (const block of html.match(/<script[^>]*application\/ld\+json[^>]*>[\s\S]*?<\/script>/gi) ?? []) {
     try {
       const found: string[] = [];
@@ -208,22 +213,27 @@ export async function scanSite(url: string): Promise<SiteScan> {
         }
       };
       walk(JSON.parse(block.replace(/^<script[^>]*>/i, "").replace(/<\/script>$/i, "")));
-      found.forEach(pushUrl);
+      for (const f of found) declared.push({ url: abs(f, base), score: /favicon|cropped-|site-?icon/i.test(f) ? 1 : 6 });
     } catch {}
   }
-  if (logoTag) pushUrl(imgSrc(logoTag));
-  const svgLogo = html.match(/(class|id)\s*=\s*["'][^"']*logo[^"']*["'][^>]*>[\s\S]{0,500}?(<svg[\s\S]*?<\/svg>)/i);
-  if (svgLogo && svgLogo[2].length < 200_000) logos.push({ svg: svgLogo[2] });
-  for (const a of (html.match(/<a\b[^>]*(class|id)\s*=\s*["'][^"']*(logo|brand)[^"']*["'][^>]*>[\s\S]{0,800}?<\/a>/gi) ?? []).slice(0, 3)) {
-    const t = a.match(/<img\b[^>]*>/i)?.[0];
-    if (t) pushUrl(imgSrc(t));
+  if (meta("og:logo")) declared.push({ url: abs(meta("og:logo"), base), score: 5 });
+  const ogImage = meta("og:image");
+  if (ogImage && /logo|лого/i.test(safeDecode(ogImage))) declared.push({ url: abs(ogImage, base), score: 4 });
+  const icon = (html.match(/<link\b[^>]*rel\s*=\s*["'][^"']*apple-touch-icon[^"']*["'][^>]*>/i) ?? [])[0];
+  if (icon) declared.push({ url: abs(attr(icon, "href"), base), score: 0.5 });
+  for (const d of declared) {
+    if (!d.url || d.url.startsWith("data:")) continue;
+    const have = ranked.find((r) => r.url === d.url);
+    if (have) have.score += 2;
+    else ranked.push({ url: d.url, score: d.score });
   }
-  pushUrl(meta("og:logo"));
-  if (icon) pushUrl(attr(icon, "href"));
+  ranked.sort((a, b) => b.score - a.score);
+  const logos: { url?: string; svg?: string }[] = ranked.slice(0, 8).map((r) => (r.svg ? { svg: r.svg } : { url: r.url }));
+  const logo = ranked.find((r) => r.url)?.url ?? "";
   const images = [
     abs(meta("og:image"), base),
     ...imgs
-      .filter((t) => t !== logoTag && !/logo|icon|avatar|sprite|pixel|tracking|\.svg/i.test(t))
+      .filter((t) => t !== logoTag && !/logo|лого|icon|avatar|sprite|pixel|tracking|\.svg/i.test(t))
       .map((t) => abs(imgSrc(t), base)),
   ]
     .filter((u) => u && !u.startsWith("data:"))
@@ -240,6 +250,7 @@ export async function scanSite(url: string): Promise<SiteScan> {
     colours: [...colours.values()].sort((a, b) => b.weight - a.weight).slice(0, 14),
     logo,
     logos,
+    logoRanks: ranked.slice(0, 12).map((r) => ({ url: r.url, svg: !!r.svg, score: Math.round(r.score * 10) / 10 })),
     images,
     text: textOf(html).slice(0, 6000),
   };
@@ -272,4 +283,160 @@ export function guessPalette(scan: Pick<SiteScan, "colours">) {
   const dark = cols.filter((c) => lumOf(c.hex) < 0.08).sort((a, b) => b.weight - a.weight)[0];
   const light = cols.filter((c) => lumOf(c.hex) > 0.85).sort((a, b) => b.weight - a.weight)[0];
   return { primary: pick?.hex || "", accent: pick?.hex || "", dark: dark?.hex || "", light: light?.hex || "" };
+}
+
+// ------------------------------------------------------------------ logo
+/** Same-site pages linked from the home page's menu (a few, to see which image repeats). */
+function internalLinks(html: string, base: string) {
+  const host = new URL(base).hostname.replace(/^www\./, "");
+  const out: string[] = [];
+  for (const m of html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"'#]+)["']/gi)) {
+    const u = abs(decode(m[1]), base);
+    if (!u) continue;
+    const x = new URL(u);
+    if (x.hostname.replace(/^www\./, "") !== host || x.pathname === "/" || x.pathname === new URL(base).pathname) continue;
+    if (/\.(pdf|jpe?g|png|webp|gif|svg|zip|docx?|xlsx?)$/i.test(x.pathname) || /cart|basket|checkout|account|login|wp-admin|wp-json|feed|количка|вход/i.test(x.pathname)) continue;
+    const clean = x.origin + x.pathname;
+    if (!out.includes(clean)) out.push(clean);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+/** Words the brand goes by: the site's own name (kickbox from kickbox.bg) and the title's first word. */
+function brandWordsOf(base: string, title: string) {
+  const host = new URL(base).hostname.replace(/^www\./, "").split(".")[0];
+  const words = [host, ...host.split(/[-_]/), (title.split(/[\s|–—:-]+/)[0] ?? "")].map((w) => w.toLowerCase()).filter((w) => w.length >= 3);
+  return [...new Set(words)];
+}
+
+type Ranked = { url?: string; svg?: string; score: number };
+const BAD = /favicon|apple-touch|site-?icon|cropped-|sprite|flag|\blang|payment|visa|master-?card|maestro|paypal|stripe|epay|borica|cart|basket|search|avatar|user|profile|facebook|instagram|youtube|tiktok|linkedin|twitter|pinterest|viber|whatsapp|telegram|messenger|google|badge|seal|trust|arrow|close|menu|burger|hamburger|loader|spinner|placeholder|pixel|banner|slider|hero|award|partner|sponsor|app-?store|google-?play|qr/i;
+const LOGOISH = /logo|лого|brand|site-title|custom-logo|navbar-brand/i;
+
+/**
+ * Ranks the images that could be the logo: in the header (or the footer), the first one at the
+ * top left, inside the link home, called "logo", named after the brand, and on page after page.
+ */
+function rankLogos(pages: { html: string; url: string }[], brandWords: string[]): Ranked[] {
+  const all = new Map<string, { r: Ranked; pages: Set<number>; best: number; header: boolean; footer: boolean }>();
+  pages.forEach((page, pi) => {
+    const { html, url } = page;
+    const home = new URL(url).origin;
+    const zones = zonesOf(html);
+    const imgs = [...html.matchAll(/<img\b[^>]*>/gi)];
+    let firstInHeader = true;
+    for (const m of imgs) {
+      const tag = m[0];
+      const at = m.index ?? 0;
+      const zone = zones.header.some(([a, b]) => at >= a && at <= b) ? "header" : zones.footer.some(([a, b]) => at >= a && at <= b) ? "footer" : at < zones.top ? "top" : "";
+      if (!zone) continue;
+      const src = bestSrc(tag, url);
+      if (!src) continue;
+      const before = html.slice(Math.max(0, at - 600), at);
+      const link = openLink(before);
+      const href = link ? abs(attr(link, "href"), url) : "";
+      const homeLink = !!href && (href.replace(/\/(index\.\w+)?$/, "").replace(/\/$/, "") === home || /^\/?$|^\/(bg|en)\/?$/.test(new URL(href).pathname));
+      // The image's own words, and the classes of the boxes right around it.
+      const near = before.slice(-250);
+      const words = `${attr(tag, "class")} ${attr(tag, "id")} ${attr(tag, "alt")} ${safeDecode(src.split("/").pop() ?? "")} ${(near.match(/class\s*=\s*["'][^"']*["']/gi) ?? []).slice(-2).join(" ")} ${attr(link, "class")}`;
+      const logoish = LOGOISH.test(words);
+      let score = zone === "header" ? 6 : zone === "footer" ? 4 : 2;
+      if (homeLink) score += 5;
+      if (logoish) score += 5;
+      if (brandWords.some((w) => words.toLowerCase().includes(w))) score += 3;
+      if (zone === "header" && firstInHeader) score += 2;
+      if (!logoish && BAD.test(words)) score -= 8;
+      else if (/favicon|apple-touch|site-?icon/i.test(words)) score -= 8;
+      const w = Number(attr(tag, "width")) || 0,
+        h = Number(attr(tag, "height")) || 0;
+      if (w && h && Math.max(w, h) <= 40) score -= 6;
+      if (zone === "header") firstInHeader = false;
+      add(src.startsWith("data:image/svg") ? { svg: svgOfDataUri(src), score } : { url: src, score }, pi, score, zone);
+    }
+    // An inline SVG logo: inside the link home or a "logo" box in the header or footer.
+    for (const m of html.matchAll(/<svg\b[\s\S]*?<\/svg>/gi)) {
+      const at = m.index ?? 0;
+      const zone = zones.header.some(([a, b]) => at >= a && at <= b) ? "header" : zones.footer.some(([a, b]) => at >= a && at <= b) ? "footer" : "";
+      if (!zone || m[0].length > 200_000 || m[0].length < 200) continue;
+      const before = html.slice(Math.max(0, at - 600), at);
+      const link = openLink(before);
+      const href = link ? abs(attr(link, "href"), url) : "";
+      const homeLink = !!href && href.replace(/\/$/, "") === home;
+      const logoish = LOGOISH.test((before.match(/(class|id)\s*=\s*["'][^"']*["']/gi) ?? []).slice(-3).join(" "));
+      if (!homeLink && !logoish) continue;
+      const score = (zone === "header" ? 6 : 4) + (homeLink ? 5 : 0) + (logoish ? 5 : 0);
+      add({ svg: m[0], score }, pi, score, zone);
+    }
+  });
+  function add(r: Ranked, page: number, score: number, zone: string) {
+    const key = r.url ?? `svg:${(r.svg ?? "").replace(/\s+/g, " ").slice(0, 400)}`;
+    const e = all.get(key) ?? { r, pages: new Set<number>(), best: -99, header: false, footer: false };
+    e.pages.add(page);
+    e.best = Math.max(e.best, score);
+    if (zone === "header") e.header = true;
+    if (zone === "footer") e.footer = true;
+    all.set(key, e);
+  }
+  return [...all.values()]
+    .map((e) => ({ ...e.r, score: e.best + 2 * (e.pages.size - 1) + (e.header && e.footer ? 3 : 0) }))
+    .filter((r) => r.score > 4);
+}
+
+/** Where the header and footer are (as ranges of the HTML), and where the top of the page ends. */
+function zonesOf(html: string) {
+  const header: [number, number][] = [];
+  const footer: [number, number][] = [];
+  for (const m of html.matchAll(/<header\b[\s\S]*?<\/header>/gi)) header.push([m.index ?? 0, (m.index ?? 0) + m[0].length]);
+  for (const m of html.matchAll(/<(?:div|section|nav)\b[^>]*(?:class|id)\s*=\s*["'][^"']*\b(?:site-header|header|masthead|navbar|top-?bar|main-nav|elementor-location-header|ast-header|nav-bar)\b[^"']*["']/gi))
+    header.push([m.index ?? 0, (m.index ?? 0) + 20_000]);
+  for (const m of html.matchAll(/<footer\b[\s\S]*?<\/footer>/gi)) footer.push([m.index ?? 0, (m.index ?? 0) + m[0].length]);
+  for (const m of html.matchAll(/<(?:div|section)\b[^>]*(?:class|id)\s*=\s*["'][^"']*\b(?:site-footer|footer|elementor-location-footer|colophon)\b[^"']*["']/gi))
+    footer.push([m.index ?? 0, (m.index ?? 0) + 40_000]);
+  const body = html.search(/<body\b/i);
+  return { header, footer, top: Math.max(0, body) + Math.round((html.length - Math.max(0, body)) * 0.12) };
+}
+
+/** The link an image sits in, when its <a> is still open just before it. */
+function openLink(before: string) {
+  const i = before.toLowerCase().lastIndexOf("<a ");
+  if (i < 0 || before.toLowerCase().indexOf("</a>", i) >= 0) return "";
+  return before.slice(i).match(/^<a\b[^>]*>/i)?.[0] ?? "";
+}
+
+/** The largest version of an image: the widest in its srcset, else its (lazy-loaded) source. */
+function bestSrc(tag: string, base: string) {
+  let best = "",
+    bestW = 0;
+  for (const set of [attr(tag, "srcset"), attr(tag, "data-srcset"), attr(tag, "data-lazy-srcset")]) {
+    for (const part of set.split(",")) {
+      const [u, d = ""] = part.trim().split(/\s+/);
+      const w = parseFloat(d) * (d.endsWith("x") ? 1000 : 1) || 1;
+      if (u && w > bestW) {
+        best = u;
+        bestW = w;
+      }
+    }
+  }
+  const src = best || attr(tag, "data-src") || attr(tag, "data-lazy-src") || attr(tag, "data-original") || attr(tag, "src");
+  if (src.startsWith("data:image/svg")) return src;
+  if (src.startsWith("data:")) return "";
+  return abs(src, base);
+}
+
+function safeDecode(s: string) {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
+function svgOfDataUri(uri: string) {
+  const [head, body = ""] = uri.split(",", 2);
+  try {
+    return /;base64/i.test(head) ? Buffer.from(body, "base64").toString("utf8") : decodeURIComponent(body);
+  } catch {
+    return "";
+  }
 }

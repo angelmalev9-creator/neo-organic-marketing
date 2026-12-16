@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
     "/**/*": ["./src/assets/fonts/**/*"],
     // Reels are put together with ffmpeg on the server.
     "/api/**/*": ["./src/assets/fonts/**/*", "./node_modules/ffmpeg-static/ffmpeg"],
+    // Logos served as WebP are turned into PNG with the same ffmpeg (find or upload a logo).
+    "/dashboard/business": ["./src/assets/fonts/**/*", "./node_modules/ffmpeg-static/ffmpeg"],
   },
   serverExternalPackages: ["ffmpeg-static"],
   experimental: {

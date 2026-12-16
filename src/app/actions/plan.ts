@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { ownedBusiness } from "@/lib/business";
 import { redrawPostVisual, redrawUpcoming, storeLogo } from "@/lib/plan";
 import { findLogo, logoFromUpload } from "@/lib/design/logo";
+import { isAvif, isWebp, toPng } from "@/lib/design/webp";
 import { scanSite } from "@/lib/site-scan";
 import { zonedInstant } from "@/lib/schedule";
 import type { FormState } from "./auth";
@@ -123,8 +124,10 @@ export async function uploadLogo(_: FormState, form: FormData): Promise<FormStat
   const file = form.get("logo");
   if (!(file instanceof File) || !file.size) return { error: "Изберете файл с логото." };
   if (file.size > 3_000_000) return { error: "Файлът е над 3 MB." };
-  const asset = logoFromUpload(Buffer.from(await file.arrayBuffer()), file.type);
-  if (!asset) return { error: "Качете логото като PNG, SVG или JPG." };
+  let buf = Buffer.from(await file.arrayBuffer());
+  if (isWebp(buf) || isAvif(buf)) buf = (await toPng(buf)) ?? buf;
+  const asset = logoFromUpload(buf, file.type);
+  if (!asset) return { error: "Качете логото като PNG, SVG, WebP или JPG." };
   try {
     const info = await storeLogo(b.id, asset, true);
     await db.update(schema.businesses).set({ brand: { ...b.brand, logoInfo: info, logoChecked: new Date().toISOString() } }).where(eq(schema.businesses.id, b.id));
