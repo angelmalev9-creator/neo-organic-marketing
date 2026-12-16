@@ -124,7 +124,7 @@ export async function uploadLogo(_: FormState, form: FormData): Promise<FormStat
   const file = form.get("logo");
   if (!(file instanceof File) || !file.size) return { error: "Изберете файл с логото." };
   if (file.size > 3_000_000) return { error: "Файлът е над 3 MB." };
-  let buf = Buffer.from(await file.arrayBuffer());
+  let buf: Buffer = Buffer.from(await file.arrayBuffer());
   if (isWebp(buf) || isAvif(buf)) buf = (await toPng(buf)) ?? buf;
   const asset = logoFromUpload(buf, file.type);
   if (!asset) return { error: "Качете логото като PNG, SVG, WebP или JPG." };
