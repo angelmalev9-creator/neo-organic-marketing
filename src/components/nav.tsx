@@ -10,9 +10,25 @@ const items = [
   ["/dashboard/channels", "Канали", IconBroadcast],
 ] as const;
 
-export function Nav({ variant = "side" }: { variant?: "side" | "bar" }) {
+export function Nav({ variant = "side" }: { variant?: "side" | "bar" | "tabs" }) {
   const path = usePathname();
   const bar = variant === "bar";
+  if (variant === "tabs")
+    return (
+      <nav className="glass fixed inset-x-0 bottom-0 z-40 border-t border-line pb-[env(safe-area-inset-bottom)] md:hidden">
+        <div className="mx-auto flex max-w-md items-stretch justify-around px-2">
+          {items.map(([href, label, Icon]) => {
+            const active = href === "/dashboard" ? path === href || path.startsWith("/dashboard/plan") : path.startsWith(href);
+            return (
+              <Link key={href} href={href} className={`press flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${active ? "text-primary" : "text-subtle"}`}>
+                <Icon size={23} />
+                {label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    );
   return (
     <nav className={bar ? "mask-fade-x -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" : "flex flex-col gap-0.5"}>
       {items.map(([href, label, Icon]) => {

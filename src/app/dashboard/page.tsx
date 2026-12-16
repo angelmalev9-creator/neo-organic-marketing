@@ -11,6 +11,8 @@ import { PlanRunner } from "@/components/plan/plan-runner";
 import { VisualWorker } from "@/components/plan/visual-worker";
 import { PlanStatus } from "@/components/plan/plan-status";
 import { NetworkLogo } from "@/components/network-logo";
+import { PhonePreview } from "@/components/plan/phone-preview";
+import { MonthCalendar } from "@/components/plan/month-calendar";
 import { IconBroadcast, IconCalendar, IconCheck, IconSparkles } from "@/components/icons";
 import { Card, IconTitle, Notice, PageHeader, btnCls, btnGhostCls, inputCls, selectCls } from "@/components/ui";
 
@@ -44,6 +46,8 @@ export default async function PlanHome() {
   const withVisual = posts.filter((p) => ["draft", "approved"].includes(p.status)).length;
   const published = posts.filter((p) => p.status === "published").length;
   const next = posts.find((p) => p.status === "approved" && p.scheduledAt > new Date());
+  const preview = next ?? posts.find((p) => ["draft", "approved"].includes(p.status) && p.scheduledAt > new Date()) ?? posts[0];
+  const previewWhen = new Intl.DateTimeFormat("bg-BG", { timeZone: b.timezone, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(preview.scheduledAt);
   const metaConns = conns.filter((c) => PLAN_KINDS.includes(c.kind));
 
   return (
@@ -71,36 +75,60 @@ export default async function PlanHome() {
         }
       />
 
-      <PlanStatus
-        active={b.planActive}
-        drafts={drafts}
-        next={next ? { at: next.scheduledAt.toISOString(), topic: next.topic } : null}
-        timezone={b.timezone}
-        published={published}
-        total={plan.length}
-        targets={targets.map((t) => ({ kind: t.kind, name: t.name }))}
-        brand={b.brand ? { industry: b.brand.industry, accent: b.brand.accent, city: b.brand.city } : null}
-      />
-
-      {!targets.length && (
-        <div className="mb-6">
-          <Notice tone="amber">
-            Свържете Facebook страницата си (и Instagram към нея), за да излизат публикациите.{" "}
-            <Link href="/dashboard/channels" className="font-medium underline underline-offset-2">
-              Свържи канали
-            </Link>
-          </Notice>
+      <div className="mb-12 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0">
+          <PlanStatus
+            active={b.planActive}
+            drafts={drafts}
+            next={next ? { at: next.scheduledAt.toISOString(), topic: next.topic } : null}
+            timezone={b.timezone}
+            published={published}
+            total={plan.length}
+            targets={targets.map((t) => ({ kind: t.kind, name: t.name }))}
+            brand={b.brand ? { industry: b.brand.industry, accent: b.brand.accent, city: b.brand.city } : null}
+          />
+          {!targets.length && (
+            <div className="mb-6">
+              <Notice tone="amber">
+                Свържете Facebook страницата си (и Instagram към нея), за да излизат публикациите.{" "}
+                <Link href="/dashboard/channels" className="font-medium underline underline-offset-2">
+                  Свържи канали
+                </Link>
+              </Notice>
+            </div>
+          )}
+          {drafts > 0 && b.planActive && (
+            <div className="mb-6">
+              <Notice tone="amber">Публикациите „Чака одобрение“ няма да излязат, докато не ги одобрите. Натиснете „Одобри плана“ горе.</Notice>
+            </div>
+          )}
+          <VisualWorker businessId={b.id} pending={pending} total={withVisual} />
         </div>
-      )}
-      {drafts > 0 && b.planActive && (
-        <div className="mb-6">
-          <Notice tone="amber">Публикациите със статус „Чака одобрение“ няма да излязат, докато не ги одобрите. Натиснете „Одобри плана“ горе.</Notice>
+        <div className="lg:sticky lg:top-10">
+          <Link href={`/dashboard/plan/${preview.id}`} className="block transition-transform duration-500 ease-out-expo hover:-translate-y-1">
+            <PhonePreview name={b.name} logoUrl={b.brand?.logoInfo?.url} accent={b.brand?.accent} imageUrl={preview.imageUrl} caption={preview.caption} when={previewWhen} />
+          </Link>
+          <p className="mt-4 text-center text-[13px] text-muted">{next ? "Така ще изглежда следващата публикация" : "Така ще изглежда публикацията в Instagram"}</p>
         </div>
-      )}
+      </div>
 
-      <VisualWorker businessId={b.id} pending={pending} total={withVisual} />
-
-      <PlanGrid posts={plan} timezone={b.timezone} />
+      <div className="mb-4 flex items-end justify-between gap-3">
+        <h2 className="text-[22px] font-semibold tracking-tight text-ink">Календар</h2>
+        <span className="text-[13px] text-muted">{plan.length} публикации</span>
+      </div>
+      <div className="mb-12 hidden md:block">
+        <MonthCalendar posts={plan} timezone={b.timezone} />
+      </div>
+      <h2 className="mb-4 text-[22px] font-semibold tracking-tight text-ink md:hidden">Публикациите</h2>
+      <div className="md:hidden">
+        <PlanGrid posts={plan} timezone={b.timezone} />
+      </div>
+      <details className="group mt-2 hidden md:block">
+        <summary className="press inline-flex cursor-pointer list-none items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-ink ring-1 ring-line-strong">Всички публикации като списък</summary>
+        <div className="mt-6">
+          <PlanGrid posts={plan} timezone={b.timezone} />
+        </div>
+      </details>
 
       <div className="mt-10 grid gap-6 lg:grid-cols-2">
         <PlanSettings b={b} conns={metaConns} />
@@ -116,29 +144,42 @@ export default async function PlanHome() {
 }
 
 // ------------------------------------------------------------------ stages
+function StageCard({ eyebrow, title, text, accent, children }: { eyebrow: string; title: string; text: string; accent?: string; children: React.ReactNode }) {
+  return (
+    <div className="relative mx-auto mt-4 max-w-3xl overflow-hidden rounded-[32px] bg-surface p-8 shadow-float ring-1 ring-black/[0.04] md:p-12">
+      <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 animate-drift-a rounded-full opacity-50 blur-3xl" style={{ background: accent ?? "#0a84ff" }} />
+      <div className="pointer-events-none absolute -bottom-32 -left-20 h-72 w-72 animate-drift-b rounded-full bg-brand-teal opacity-30 blur-3xl" />
+      <div className="relative">
+        <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-canvas px-3 py-1 text-[12px] font-semibold text-ink-2">
+          <IconSparkles size={14} className="text-primary" />
+          {eyebrow}
+        </div>
+        <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.03em] text-ink md:text-[44px]">{title}</h1>
+        <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-muted">{text}</p>
+        <div className="mt-8">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 function LearnStage({ b }: { b: Business }) {
   const failed = b.analysisStatus === "failed";
+  const host = b.websiteUrl.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
   return (
-    <>
-      <PageHeader title="AI научава бизнеса ви" subtitle={`Чете ${b.websiteUrl.replace(/^https?:\/\//, "")}, проучва клиентите и нишата и взима цветовете и стила на бранда. После прави плана за месеца.`} />
-      <Card className="max-w-2xl">
-        {failed && b.analysisError && <p className="mb-4 text-sm text-danger">{b.analysisError}</p>}
-        <PlanRunner businessId={b.id} steps={["learn", "create"]} autoStart={!failed} label={failed ? "Опитай пак" : "Започни"} />
-      </Card>
-    </>
+    <StageCard eyebrow={host} title="AI научава бизнеса ви" text="Чете сайта, проучва клиентите и нишата и взима цветовете, логото и стила на бранда. После прави плана за месеца.">
+      {failed && b.analysisError && <p className="mb-4 text-sm text-danger">{b.analysisError}</p>}
+      <PlanRunner businessId={b.id} steps={["learn", "create"]} autoStart={!failed} label={failed ? "Опитай пак" : "Започни"} />
+    </StageCard>
   );
 }
 
 function CreateStage({ b }: { b: Business }) {
   const failed = b.planStatus === "failed";
   return (
-    <>
-      <PageHeader title="Правим плана за месеца" subtitle="AI пише публикациите в тона на бранда ви и им слага дати. После рисува визия за всяка." />
-      <Card className="max-w-2xl">
-        {failed && b.planError && <p className="mb-4 text-sm text-danger">{b.planError}</p>}
-        <PlanRunner businessId={b.id} steps={["create"]} autoStart={!failed} label={failed ? "Опитай пак" : "Направи плана"} />
-      </Card>
-    </>
+    <StageCard eyebrow="План за месеца" title="Пишем публикациите ви" text="AI пише всяка публикация в тона на бранда и ѝ слага дата и час. После рисува визия за всяка." accent={b.brand?.accent}>
+      {failed && b.planError && <p className="mb-4 text-sm text-danger">{b.planError}</p>}
+      <PlanRunner businessId={b.id} steps={["create"]} autoStart={!failed} label={failed ? "Опитай пак" : "Направи плана"} />
+    </StageCard>
   );
 }
 

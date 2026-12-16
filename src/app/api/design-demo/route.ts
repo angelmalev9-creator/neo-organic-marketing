@@ -4,6 +4,7 @@ import { geminiImage } from "@/lib/gemini";
 import { posterBrief, reviewHero } from "@/lib/plan-ai";
 import { guessPalette, scanSite } from "@/lib/site-scan";
 import { findLogo, logoFromUpload } from "@/lib/design/logo";
+import { put } from "@vercel/blob";
 
 async function demoLogo(url: string | null) {
   if (!url) return null;
@@ -26,9 +27,9 @@ const SAMPLES: Record<Layout, Record<string, unknown>> = {
 
 /** The whole NEO visual pipeline for one sample post: site colours, art director, Gemini hero, check, poster. */
 async function aiDemo(q: URLSearchParams) {
-  const site = q.get("site") ?? "https://zlatnozarno.bg";
+  const site = q.get("site") ?? "";
   const caption = q.get("caption") ?? "";
-  const scan = await scanSite(site).catch(() => null);
+  const scan = site ? await scanSite(site).catch(() => null) : null;
   const accent = q.get("accent") || (scan ? guessPalette(scan).accent : "") || "#2f6fed";
   const brief = keepStated(await posterBrief({ brandName: q.get("brand") ?? scan?.title ?? "", industry: q.get("industry") ?? "", website: site, phone: scan?.phones[0] ?? "", post: { caption, imageIdea: q.get("idea") ?? "" } }), caption);
   const layout: Layout = isLayout(q.get("layout")) ? (q.get("layout") as Layout) : isLayout(brief.layout) ? brief.layout : "panel";
@@ -44,11 +45,17 @@ async function aiDemo(q: URLSearchParams) {
       heroError = e instanceof Error ? e.message : String(e);
     }
   }
-  const spec = normalizePost({ ...brief, layout, accent: accent || "#2f6fed" }, { hasHero: !!hero, brand: { name: q.get("brand") ?? "", website: site, phone: scan?.phones[0] ?? "" }, look: pickLook(hero ? layout : "type") });
+  const spec = normalizePost({ ...brief, layout, accent: accent || "#2f6fed" }, { hasHero: !!hero, brand: { name: q.get("brand") ?? "", website: q.get("web") ?? site, phone: q.get("phone") ?? scan?.phones[0] ?? "" }, look: pickLook(hero ? layout : "type") });
   const found = scan ? await findLogo(scan.logos).catch(() => null) : null;
   const logo = (await demoLogo(q.get("logo"))) ?? (found ? { data: found.data, info: found.info } : null);
   const { jpeg: jpg } = await renderPoster(spec, hero, logo);
   const debug = JSON.stringify({ accent, colours: scan?.colours.slice(0, 6), logos: scan?.logos.map((l) => l.url ?? "inline svg"), logo: logo?.info, brief, review, heroError }).replace(/[^\x20-\x7e]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+  if (q.get("save")) {
+    // Sample visuals for the landing page, kept in Blob storage.
+    const slug = (q.get("save") ?? "sample").replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "sample";
+    const r = await put(`samples/${slug}.jpg`, jpg, { access: "public", contentType: "image/jpeg", addRandomSuffix: true });
+    return Response.json({ url: r.url, layout: spec.layout, headline: spec.headline, heroError });
+  }
   return new Response(new Uint8Array(jpg), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Neo-Debug": debug.slice(0, 7000) } });
 }
 
