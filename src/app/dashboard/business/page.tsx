@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { requireBusiness } from "@/lib/business";
 import { logoPixels } from "@/lib/design/render";
-import { outline, outlineReads, plateFor, READS, relLum } from "@/lib/design/legible";
+import { chooseLogo, relLum } from "@/lib/design/legible";
+import { encodePng } from "@/lib/design/png";
 import type { BrandKit } from "@/lib/db/schema";
 import { updateBusiness } from "@/app/actions/app";
 import { findLogoOnSite, redrawAllVisuals, uploadLogo } from "@/app/actions/plan";
@@ -311,17 +312,15 @@ export default async function BusinessPage() {
       {/* ---------------- the logo ---------------- */}
       {k && (
         <section id="logo" className="mb-5 scroll-mt-20 rounded-[24px] bg-white p-6 shadow-card ring-1 ring-black/[0.04]">
-          <BlockHead tone="pink" icon={<IconSparkles size={20} />} title="Логото върху визиите" hint="Взима се от хедъра или футъра на сайта, никога favicon-а" />
+          <BlockHead tone="pink" icon={<IconSparkles size={20} />} title="Логото върху визиите" hint="От хедъра или футъра на сайта, без собствен фон" />
           <div className="grid gap-6 md:grid-cols-[minmax(0,340px)_1fr]">
             <div className="grid grid-cols-2 gap-3">
               {(await logoPreviews(k.logoInfo)).map((p) => (
                 <div key={p.label} className="text-center">
                   <div className={`grid aspect-[4/3] place-items-center rounded-2xl p-4 ring-1 ring-black/[0.06] ${p.bg}`}>
                     {k.logoInfo?.url ? (
-                      <span className={`grid max-h-full max-w-full place-items-center ${p.plate ? `rounded-xl p-2.5 shadow-card ${p.plate === "light" ? "bg-white" : "bg-[#121318] ring-1 ring-white/15"}` : ""}`}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={k.logoInfo.url} alt="Лого" className="max-h-[88px] max-w-full object-contain" style={p.filter ? { filter: p.filter } : undefined} />
-                      </span>
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.src} alt="Лого" className={`max-h-[88px] max-w-full object-contain ${p.plate ? "rounded-xl bg-white p-2.5 shadow-card" : ""}`} />
                     ) : (
                       <span className="text-xs text-subtle">няма лого</span>
                     )}
@@ -333,7 +332,7 @@ export default async function BusinessPage() {
             <div className="space-y-4 text-sm">
               <p className="text-muted">
                 {k.logoInfo?.url
-                  ? `Оригиналното лого стои горе на всяка визия и винаги се чете: системата проверява фона точно под него. Ако се слива, сменя тона на визията${k.logoInfo.single ? ", показва логото в бяло или черно" : ""} или го слага на светла или тъмна плочка.`
+                  ? `Логото стои горе на всяка визия без собствен фон: приема фона на визията и винаги се чете. Системата проверява пикселите точно под него. Ако се слива, сменя тона на визията или обръща черното и бялото в логото${k.logoInfo.single ? " (едноцветното лого става бяло или черно)" : ", а цветовете на бранда остават"}.`
                   : "AI не намери лого на сайта. Качете го като PNG, SVG или WebP (най-добре с прозрачен фон)."}
               </p>
               <ActionForm action={uploadLogo} submit="Качи лого" pendingText="Чистя логото…" buttonClass={btnGhostCls} className="space-y-3">
@@ -458,26 +457,26 @@ function splitPrice(offer: string) {
 }
 
 /**
- * How the logo shows on a light and on a dark poster, by the same check the visuals use: as it
- * is, in white or black (a one-colour logo), or on a plate.
+ * How the logo shows on a light and on a dark poster, by the same rule the visuals use: no box
+ * behind it; as it is, or adapted (black and white swapped, or all white or black).
  */
 async function logoPreviews(info: BrandKit["logoInfo"] | undefined) {
   const bases = [
-    { bg: "bg-[repeating-conic-gradient(#f2f2f5_0_25%,#ffffff_0_50%)] bg-[length:18px_18px]", rgb: [255, 255, 255], dark: false, label: "на светло" },
-    { bg: "bg-[#111214]", rgb: [17, 18, 20], dark: true, label: "на тъмно" },
+    { bg: "bg-[repeating-conic-gradient(#f2f2f5_0_25%,#ffffff_0_50%)] bg-[length:18px_18px]", rgb: [255, 255, 255], label: "на светло" },
+    { bg: "bg-[#111214]", rgb: [17, 18, 20], label: "на тъмно" },
   ];
-  type Preview = (typeof bases)[number] & { plate: "light" | "dark" | null; filter: string };
-  if (!info?.url) return bases.map((p): Preview => ({ ...p, plate: null, filter: "" }));
-  if (info.plate || info.kind === "jpeg") return bases.map((p): Preview => ({ ...p, plate: "light", filter: "", label: `${p.label} · на бяла плочка` }));
-  const size = info.aspect >= 1 ? { w: 240, h: Math.max(20, Math.round(240 / info.aspect)) } : { w: Math.max(20, Math.round(240 * info.aspect)), h: 240 };
+  type Preview = (typeof bases)[number] & { src: string; plate: boolean };
+  if (!info?.url) return bases.map((p): Preview => ({ ...p, src: "", plate: false }));
+  // A logo that could not be separated from its own background keeps it.
+  if (info.plate || info.kind === "jpeg") return bases.map((p): Preview => ({ ...p, src: info.url, plate: true, label: `${p.label} · със собствен фон` }));
+  const size = info.aspect >= 1 ? { w: 320, h: Math.max(24, Math.round(320 / info.aspect)) } : { w: Math.max(24, Math.round(320 * info.aspect)), h: 320 };
   const px = await logoPixels(info.url, size.w, size.h).catch(() => null);
-  if (!px) return bases.map((p): Preview => ({ ...p, plate: null, filter: "" }));
-  const edge = outline(px);
+  if (!px) return bases.map((p): Preview => ({ ...p, src: info.url, plate: false }));
+  const NAMES = { original: "", inverted: " · обърнати черно и бяло", white: " · в бяло", black: " · в черно" } as const;
   return bases.map((p): Preview => {
     const l = relLum(p.rgb[0], p.rgb[1], p.rgb[2]);
-    if (outlineReads(px, edge, () => l) >= READS) return { ...p, plate: null, filter: "" };
-    if (info.single) return { ...p, plate: null, filter: p.dark ? "brightness(0) invert(1)" : "brightness(0)", label: `${p.label} · в ${p.dark ? "бяло" : "черно"}` };
-    const tone = plateFor(px, edge).tone;
-    return { ...p, plate: tone, filter: "", label: `${p.label} · на ${tone === "light" ? "бяла" : "тъмна"} плочка` };
+    const pick = chooseLogo(px, () => l, info.single);
+    if (pick.mode === "original") return { ...p, src: info.url, plate: false };
+    return { ...p, src: `data:image/png;base64,${encodePng(pick.px).toString("base64")}`, plate: false, label: `${p.label}${NAMES[pick.mode]}` };
   });
 }

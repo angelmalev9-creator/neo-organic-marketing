@@ -73,15 +73,15 @@ const ctaWidth = (text: string, size = 30) => (text ? measure(text, "d800", size
 
 /** The brand's own logo as it will be drawn (already cleaned, sized and, when needed, recoloured). */
 /** probe: a magenta frame in the logo's place, drawn once to measure what lies under the logo. */
-export type LogoDraw = { src: string; w: number; h: number; plate: boolean; plateTone?: "light" | "dark"; probe?: boolean };
-const topH = (logo?: LogoDraw | null) => (logo ? logo.h + (logo.plate ? 28 : 0) : 34);
+export type LogoDraw = { src: string; w: number; h: number; plate: boolean; plateTone?: "light" | "dark"; probe?: boolean; inset?: number };
+const topH = (logo?: LogoDraw | null) => (logo ? logo.h - 2 * (logo.inset ?? 0) + (logo.plate ? 28 : 0) : 34);
 
 function Brand({ name, color, size = 30, logo }: { name: string; color: string; size?: number; logo?: LogoDraw | null }) {
   if (logo) {
     if (logo.probe) return <div style={{ display: "flex", width: logo.w, height: logo.h, border: "4px solid #FF00FF" }} />;
     // eslint-disable-next-line @next/next/no-img-element
     const img = <img src={logo.src} width={logo.w} height={logo.h} alt="" style={{ width: logo.w, height: logo.h }} />;
-    if (!logo.plate) return <div style={{ display: "flex" }}>{img}</div>;
+    if (!logo.plate) return <div style={{ display: "flex", margin: logo.inset ? -logo.inset : 0 }}>{img}</div>;
     const dark = logo.plateTone === "dark";
     return (
       <div style={{ display: "flex", padding: 14, borderRadius: 18, backgroundColor: dark ? "rgba(18,19,24,.94)" : "rgba(255,255,255,.96)", border: dark ? "1.5px solid rgba(255,255,255,.14)" : "1.5px solid rgba(0,0,0,.06)", boxShadow: "0 12px 30px -14px rgba(0,0,0,.45)" }}>

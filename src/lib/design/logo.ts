@@ -1,6 +1,6 @@
 import "server-only";
 import { decodePng, encodePng, isJpeg, isPng, type Pixels } from "./png";
-import { isAvif, isWebp, toPng } from "./webp";
+import { isAvif, isJpegFile, isWebp, toPng } from "./webp";
 import { contrast, lum, toHsl } from "./style";
 
 // The brand's own logo on every poster, as NEO does it (neo-workflows engine.js logoCrop and
@@ -297,6 +297,12 @@ export async function logoFromFile(buf: Buffer, type = ""): Promise<LogoAsset | 
   if (isWebp(buf) || isAvif(buf)) {
     const png = await toPng(buf);
     return png ? logoFromBytes(png, "image/png") : null;
+  }
+  // A JPEG logo usually sits on a plain colour: as a PNG its background can be taken away.
+  if (isJpegFile(buf)) {
+    const png = await toPng(buf);
+    const clean = png ? logoFromBytes(png, "image/png") : null;
+    if (clean) return clean;
   }
   return logoFromBytes(buf, type);
 }

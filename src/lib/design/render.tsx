@@ -6,8 +6,8 @@ import { ImageResponse } from "next/og";
 import { Poster, type LogoDraw } from "./poster";
 import { POST_H, POST_LOOKS, POST_W, colours, contrast, lum, sceneColours, toHsl, type PosterSpec } from "./style";
 import { lowShare, recolourPng, recolourSvg, type LogoInfo } from "./logo";
-import { averageColour, decodePng, isJpeg, isPng, type Pixels } from "./png";
-import { findProbe, lumUnder, matte, outline, outlineReads, plateFor, READS } from "./legible";
+import { averageColour, decodePng, encodePng, isJpeg, isPng, type Pixels } from "./png";
+import { chooseLogo, findProbe, lumUnder, matte, outline, plateFor, READS, withHalo, type LogoMode } from "./legible";
 import { encodeJpeg } from "./jpeg";
 
 const FONT_FILES: { file: string; name: string; weight: 500 | 600 | 700 | 800 | 900 }[] = [
@@ -153,57 +153,70 @@ export async function plateToneFor(src: string, w: number, h: number) {
  * allows), a one-colour logo turns white or black, and as a last resort the logo stands on a
  * plate, white or dark, whichever it reads on.
  */
-async function legibleLogo(hero: string, heroAvg: string, logo: LogoImage, first: { spec: PosterSpec; draw: LogoDraw }): Promise<{ spec: PosterSpec; draw: LogoDraw; reads?: number }> {
+// The logo is adapted from its pixels at twice its drawn size, so it stays sharp.
+const SCALE = 2;
+const HALO = 8;
+
+/**
+ * Makes sure the logo reads where it stands, with no box behind it: it takes the poster's
+ * background. Its outline and ink are checked against the real pixels under it; when it melts
+ * in, the poster's tone changes (where the layout allows) so the logo keeps its own colours,
+ * else the logo adapts: its black and white swap (brand colours kept), or a one-colour logo
+ * turns white or black. Only over a busy photo does it get a soft shadow hugging its shape.
+ */
+async function legibleLogo(hero: string, heroAvg: string, logo: LogoImage, first: { spec: PosterSpec; draw: LogoDraw }): Promise<{ spec: PosterSpec; draw: LogoDraw; reads?: number; mode?: LogoMode }> {
   const info = logo.info;
   const original = dataUri(logo.data, mimeOf(info));
-  const onPlate = async (sp: PosterSpec) => {
-    const size = logoSize(info.aspect, sp.layout, true);
-    const tone = await plateToneFor(original, size.w, size.h);
-    return { spec: sp, draw: { src: original, ...size, plate: true, plateTone: tone } };
-  };
-  // A logo that could not be cleaned (a photo-like JPEG) always stands on a plate; any other is
-  // tried first as it is, whatever the colour guess said.
-  if (info.kind === "jpeg" || info.plate) return onPlate(first.spec);
-  const draw0: LogoDraw = first.draw.plate ? { src: original, ...logoSize(info.aspect, first.spec.layout, false), plate: false } : first.draw;
-
-  const under = async (sp: PosterSpec, draw: LogoDraw) => {
-    const probe = await drawPx(<Poster sp={sp} hero={hero} heroAvg={heroAvg} logo={{ ...draw, probe: true }} />, POST_W, POST_H);
-    const box = findProbe(probe);
-    return box ? lumUnder(probe, box, draw.w, draw.h) : null;
-  };
-  const px = await logoPixels(draw0.src, draw0.w, draw0.h);
+  // A logo that could not be separated from its own background (a photo-like file) keeps it.
+  if (info.kind === "jpeg" || info.plate) {
+    const size = logoSize(info.aspect, first.spec.layout, true);
+    return { spec: first.spec, draw: { src: original, ...size, plate: true, plateTone: await plateToneFor(original, size.w, size.h) } };
+  }
+  const size = logoSize(info.aspect, first.spec.layout, false);
+  const draw0: LogoDraw = { src: original, ...size, plate: false };
+  const W = size.w * SCALE,
+    H = size.h * SCALE;
+  const px = await logoPixels(original, W, H);
   const edge = outline(px);
-  const bg = await under(first.spec, draw0);
-  if (!bg) return first;
-  const asIs = outlineReads(px, edge, bg);
-  if (asIs >= READS) return { spec: first.spec, draw: draw0, reads: asIs };
+  const under = async (sp: PosterSpec) => {
+    const probe = await drawPx(<Poster sp={sp} hero={hero} heroAvg={heroAvg} logo={{ ...draw0, probe: true }} />, POST_W, POST_H);
+    const box = findProbe(probe);
+    return box ? lumUnder(probe, box, W, H, 6) : null;
+  };
 
-  // Another tone of the same layout, where the brand's colours allow it.
-  const tones = POST_LOOKS[first.spec.layout]?.tone ?? [];
-  if (tones.length > 1 && first.spec.layout !== "editorial" && first.spec.layout !== "promo" && !info.single) {
-    for (const t of tones.filter((x) => x !== first.spec.look.tone).slice(0, 3)) {
-      const sp = { ...first.spec, look: { ...first.spec.look, tone: t } };
-      const b = await under(sp, draw0);
-      const r = b ? outlineReads(px, edge, b) : 0;
-      if (r >= READS) return { spec: sp, draw: draw0, reads: r };
+  let sp = first.spec;
+  const bg = await under(sp);
+  if (!bg) return { spec: sp, draw: draw0 };
+  let pick = chooseLogo(px, bg, info.single, edge);
+
+  // Another tone of the same layout where the logo reads in its own colours.
+  const tones = POST_LOOKS[sp.layout]?.tone ?? [];
+  if (pick.mode !== "original" && tones.length > 1 && sp.layout !== "editorial" && sp.layout !== "promo") {
+    for (const t of tones.filter((x) => x !== sp.look.tone).slice(0, 3)) {
+      const other = { ...sp, look: { ...sp.look, tone: t } };
+      const b = await under(other);
+      const c = b ? chooseLogo(px, b, info.single, edge) : null;
+      if (c && c.mode === "original" && c.reads >= READS) {
+        sp = other;
+        pick = c;
+        break;
+      }
     }
   }
 
-  // A one-colour logo in white or black, the way brands show a word mark on a photo.
-  if (info.single && (info.kind === "svg" || info.kind === "png")) {
-    const white = outlineReads(px, edge, bg, [255, 255, 255]);
-    const black = outlineReads(px, edge, bg, [18, 19, 24]);
-    const best = white >= black ? { hex: "#FFFFFF", reads: white } : { hex: "#121318", reads: black };
-    if (best.reads >= READS) {
-      const data = info.kind === "svg" ? Buffer.from(recolourSvg(logo.data.toString("utf8"), best.hex), "utf8") : recolourPng(logo.data, best.hex);
-      return { spec: first.spec, draw: { ...draw0, src: dataUri(data, mimeOf(info)), plate: false }, reads: best.reads };
-    }
-  }
-  return onPlate(first.spec);
+  if (pick.mode === "original" && pick.reads >= READS) return { spec: sp, draw: draw0, reads: pick.reads, mode: "original" };
+  const halo = pick.reads < READS;
+  const out = halo ? withHalo(pick.px, HALO * SCALE) : pick.px;
+  return {
+    spec: sp,
+    draw: { src: dataUri(encodePng(out), "image/png"), w: Math.round(out.width / SCALE), h: Math.round(out.height / SCALE), plate: false, inset: halo ? HALO : 0 },
+    reads: pick.reads,
+    mode: pick.mode,
+  };
 }
 
 /** Draws the poster (PNG through Satori) and returns it as a JPEG for Facebook and Instagram, with the spec as drawn. */
-export type LogoPlaced = { plate: boolean; plateTone?: "light" | "dark"; reads?: number; recoloured: boolean };
+export type LogoPlaced = { plate: boolean; plateTone?: "light" | "dark"; reads?: number; mode?: LogoMode; halo: boolean };
 export async function renderPoster(spec: PosterSpec, hero: HeroImage | null, logo: LogoImage | null = null, quality = 90): Promise<{ jpeg: Buffer; spec: PosterSpec; logo: LogoPlaced | null }> {
   const mime = hero ? (isPng(hero.data) ? "image/png" : isJpeg(hero.data) ? "image/jpeg" : hero.mime) : "";
   const src = hero ? `data:${mime};base64,${hero.data.toString("base64")}` : "";
@@ -219,7 +232,7 @@ export async function renderPoster(spec: PosterSpec, hero: HeroImage | null, log
     });
     sp = placed.spec;
     draw = placed.draw;
-    placedInfo = { plate: draw.plate, plateTone: draw.plateTone, reads: "reads" in placed ? placed.reads : undefined, recoloured: !draw.plate && draw.src !== dataUri(logo.data, mimeOf(logo.info)) };
+    placedInfo = { plate: draw.plate, plateTone: draw.plateTone, reads: "reads" in placed ? placed.reads : undefined, mode: "mode" in placed ? placed.mode : undefined, halo: !!draw.inset };
   }
   const res = new ImageResponse(<Poster sp={sp} hero={src} heroAvg={heroAvg} logo={draw} />, {
     width: POST_W,

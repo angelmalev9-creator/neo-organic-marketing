@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { ownedBusiness } from "@/lib/business";
 import { redrawPostVisual, redrawUpcoming, storeLogo } from "@/lib/plan";
 import { findLogo, logoFromUpload } from "@/lib/design/logo";
-import { isAvif, isWebp, toPng } from "@/lib/design/webp";
+import { isAvif, isJpegFile, isWebp, toPng } from "@/lib/design/webp";
 import { scanSite } from "@/lib/site-scan";
 import { zonedInstant } from "@/lib/schedule";
 import type { FormState } from "./auth";
@@ -125,7 +125,8 @@ export async function uploadLogo(_: FormState, form: FormData): Promise<FormStat
   if (!(file instanceof File) || !file.size) return { error: "Изберете файл с логото." };
   if (file.size > 3_000_000) return { error: "Файлът е над 3 MB." };
   let buf: Buffer = Buffer.from(await file.arrayBuffer());
-  if (isWebp(buf) || isAvif(buf)) buf = (await toPng(buf)) ?? buf;
+  // WebP, AVIF and JPEG become PNG first, so their background can be taken away.
+  if (isWebp(buf) || isAvif(buf) || isJpegFile(buf)) buf = (await toPng(buf)) ?? buf;
   const asset = logoFromUpload(buf, file.type);
   if (!asset) return { error: "Качете логото като PNG, SVG, WebP или JPG." };
   try {

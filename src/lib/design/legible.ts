@@ -105,3 +105,151 @@ export function plateFor(logo: Pixels, edge = outline(logo)): { tone: "light" | 
   const dark = outlineReads(logo, edge, () => PLATE_LUM.dark);
   return dark > light + 0.08 ? { tone: "dark", reads: dark } : { tone: "light", reads: light };
 }
+
+// ------------------------------------------------------------------ adapting a logo
+// A logo never gets a box behind it: it takes the poster's background, and where it would melt
+// in, its own colours adapt (the way brands keep a dark and a light version of their mark).
+
+export type LogoMode = "original" | "inverted" | "white" | "black";
+
+/**
+ * The logo for a dark or a light background: "inverted" swaps its black and white (and greys)
+ * and keeps its brand colours; "white" and "black" are the one-colour versions.
+ */
+export function recolour(logo: Pixels, mode: LogoMode): Pixels {
+  if (mode === "original") return logo;
+  const out = new Uint8Array(logo.data);
+  for (let i = 0; i < out.length; i += 4) {
+    if (!out[i + 3]) continue;
+    if (mode === "white" || mode === "black") {
+      const v = mode === "white" ? [255, 255, 255] : [18, 19, 24];
+      out[i] = v[0];
+      out[i + 1] = v[1];
+      out[i + 2] = v[2];
+      continue;
+    }
+    const r = out[i],
+      g = out[i + 1],
+      b = out[i + 2];
+    const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+    // Neutral pixels (black, white, grey) swap; coloured ones keep their colour, with a soft edge between.
+    const keep = Math.max(0, Math.min(1, (chroma - 28) / 34));
+    out[i] = Math.round((255 - r) * (1 - keep) + r * keep);
+    out[i + 1] = Math.round((255 - g) * (1 - keep) + g * keep);
+    out[i + 2] = Math.round((255 - b) * (1 - keep) + b * keep);
+  }
+  return { width: logo.width, height: logo.height, data: out };
+}
+
+/** Whether the logo is mostly light (its solid pixels' average luminance). */
+export function logoIsLight(logo: Pixels) {
+  let sum = 0,
+    n = 0;
+  for (let i = 0; i < logo.data.length; i += 4)
+    if (logo.data[i + 3] > 128) {
+      sum += relLum(logo.data[i], logo.data[i + 1], logo.data[i + 2]);
+      n++;
+    }
+  return n ? sum / n > 0.4 : false;
+}
+
+/**
+ * The version of the logo that reads on this background: as it is when it can, else its
+ * inverted version (brand colours kept), else white or black. A one-colour logo goes straight
+ * to white or black. reads is the share of its outline that stands out.
+ */
+export function chooseLogo(logo: Pixels, bgLum: (x: number, y: number) => number, single: boolean, edge = outline(logo)): { mode: LogoMode; px: Pixels; reads: number } {
+  const score = (mode: LogoMode) => {
+    const px = recolour(logo, mode);
+    const out = outlineReads(px, edge, bgLum);
+    const ink = inkReads(px, bgLum);
+    // It reads when its outline stands out, or when nearly all of it does (a thin light stroke
+    // around dark letters may vanish on a light poster: the letters still read).
+    return { mode, px, reads: Math.max(out, ink >= INK_READS ? Math.max(READS, ink) : (out + ink) / 2) };
+  };
+  const original = score("original");
+  if (original.reads >= READS) return original;
+  const mono = [score("white"), score("black")].sort((a, b) => b.reads - a.reads)[0];
+  if (single) return mono.reads > original.reads ? mono : original;
+  const inverted = score("inverted");
+  if (inverted.reads >= READS || inverted.reads >= mono.reads - 0.05) return inverted.reads > original.reads ? inverted : original;
+  return [original, inverted, mono].sort((a, b) => b.reads - a.reads)[0];
+}
+
+/** Nearly all of the logo stands out at this share. */
+export const INK_READS = 0.78;
+/** The share of all the logo's solid pixels that stand out from the background. */
+export function inkReads(logo: Pixels, bgLum: (x: number, y: number) => number) {
+  const w = logo.width;
+  let ok = 0,
+    n = 0;
+  for (let i = 0, p = 0; i < logo.data.length; i += 4, p++) {
+    if (logo.data[i + 3] < 128) continue;
+    n++;
+    if (ratio(relLum(logo.data[i], logo.data[i + 1], logo.data[i + 2]), bgLum(p % w, Math.floor(p / w))) >= EDGE_CONTRAST) ok++;
+  }
+  return n ? ok / n : 1;
+}
+
+/**
+ * A soft shadow that hugs the logo's shape (no box), for a busy photo behind it: dark under a
+ * light logo, light under a dark one. The canvas grows by pad on each side.
+ */
+export function withHalo(logo: Pixels, pad: number): Pixels {
+  const { width: w, height: h } = logo;
+  const W = w + pad * 2,
+    H = h + pad * 2;
+  const a = new Float32Array(W * H);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a[(y + pad) * W + x + pad] = logo.data[(y * w + x) * 4 + 3] / 255;
+  // Two box blurs, across then down, make a soft spread of the shape.
+  const blur = (src: Float32Array, r: number) => {
+    const tmp = new Float32Array(W * H),
+      out = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) {
+      let s = 0;
+      for (let x = -r; x <= r; x++) s += src[y * W + Math.max(0, Math.min(W - 1, x))];
+      for (let x = 0; x < W; x++) {
+        tmp[y * W + x] = s / (2 * r + 1);
+        s += src[y * W + Math.min(W - 1, x + r + 1)] - src[y * W + Math.max(0, x - r)];
+      }
+    }
+    for (let x = 0; x < W; x++) {
+      let s = 0;
+      for (let y = -r; y <= r; y++) s += tmp[Math.max(0, Math.min(H - 1, y)) * W + x];
+      for (let y = 0; y < H; y++) {
+        out[y * W + x] = s / (2 * r + 1);
+        s += tmp[Math.min(H - 1, y + r + 1) * W + x] - tmp[Math.max(0, y - r) * W + x];
+      }
+    }
+    return out;
+  };
+  const r = Math.max(2, Math.round(pad / 2));
+  const soft = blur(blur(a, r), r);
+  const shade = logoIsLight(logo) ? [0, 0, 0] : [255, 255, 255];
+  const out = new Uint8Array(W * H * 4);
+  for (let i = 0; i < W * H; i++) {
+    const ha = Math.min(1, soft[i] * 1.6) * 0.55;
+    const x = (i % W) - pad,
+      y = Math.floor(i / W) - pad;
+    let lr = shade[0],
+      lg = shade[1],
+      lb = shade[2],
+      la = 0;
+    if (x >= 0 && y >= 0 && x < w && y < h) {
+      const o = (y * w + x) * 4;
+      lr = logo.data[o];
+      lg = logo.data[o + 1];
+      lb = logo.data[o + 2];
+      la = logo.data[o + 3] / 255;
+    }
+    // The logo over its halo.
+    const A = la + ha * (1 - la);
+    const o = i * 4;
+    if (A <= 0) continue;
+    out[o] = Math.round((lr * la + shade[0] * ha * (1 - la)) / A);
+    out[o + 1] = Math.round((lg * la + shade[1] * ha * (1 - la)) / A);
+    out[o + 2] = Math.round((lb * la + shade[2] * ha * (1 - la)) / A);
+    out[o + 3] = Math.round(A * 255);
+  }
+  return { width: W, height: H, data: out };
+}

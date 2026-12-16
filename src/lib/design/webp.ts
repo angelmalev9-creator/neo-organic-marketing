@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 // turned into a PNG with its transparency kept, by the ffmpeg that also puts the Reels together.
 
 export const isWebp = (b: Buffer) => b.length > 12 && b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP";
+export const isJpegFile = (b: Buffer) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 export const isAvif = (b: Buffer) => b.length > 12 && b.toString("latin1", 4, 8) === "ftyp" && /avi[fs]/.test(b.toString("latin1", 8, 12));
 
 async function ffmpegBin() {
@@ -14,9 +15,9 @@ async function ffmpegBin() {
   return p;
 }
 
-/** The first frame of a WebP or AVIF image as a PNG (with alpha), or null. */
+/** The first frame of a WebP, AVIF or JPEG image as a PNG (with alpha), or null. */
 export async function toPng(buf: Buffer): Promise<Buffer | null> {
-  if (!isWebp(buf) && !isAvif(buf)) return null;
+  if (!isWebp(buf) && !isAvif(buf) && !isJpegFile(buf)) return null;
   const bin = await ffmpegBin().catch(() => null);
   if (!bin) return null;
   const input = isWebp(buf) ? ["-f", "webp_pipe"] : [];
