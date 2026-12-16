@@ -214,7 +214,9 @@ async function legibleLogo(hero: string, heroAvg: string, logo: LogoImage, first
     }
   const designDark = sum / Math.max(1, n) < 0.2;
   const bottom = here.box.y1;
-  const draw: LogoDraw = { ...draw0, ground: { colour: ground.hex, solid: bottom + 16, end: bottom + (ground.dark === designDark ? 120 : 40) } };
+  // Same kind as the words: a long soft blend. The other kind: a clean edge, like a site's header.
+  const same = ground.dark === designDark;
+  const draw: LogoDraw = { ...draw0, ground: { colour: ground.hex, solid: bottom + (same ? 16 : 30), end: bottom + (same ? 120 : 36) } };
   return { spec: sp, draw, reads: ground.reads, ground: ground.hex };
 }
 
