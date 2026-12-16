@@ -74,7 +74,7 @@ export function ScanVisual() {
 
           {/* pinned findings */}
           {[
-            { k: 1, text: "Тон", cls: "left-[8%] top-[42%]" },
+            { k: 1, text: "Тон", cls: "left-[30%] top-[27%]" },
             { k: 2, text: "Клиенти", cls: "right-[10%] top-[34%]" },
             { k: 3, text: "Продава", cls: "left-[24%] bottom-[12%]" },
           ].map((t) => (
@@ -172,12 +172,12 @@ export function PlanVisual() {
 
   return (
     <div ref={ref} className="mx-auto max-w-4xl rounded-[28px] bg-white p-5 shadow-float ring-1 ring-black/[0.06] sm:p-7">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
           <div className="text-[13px] font-medium text-muted">Вашият план</div>
-          <div className="text-[22px] font-semibold tracking-[-0.03em] text-ink sm:text-[26px]">Следващите 4 седмици</div>
+          <div className="text-[19px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-[26px]">Следващите 4 седмици</div>
         </div>
-        <div className="text-right">
+        <div className="shrink-0 text-right">
           <div className="text-[40px] font-semibold leading-none tracking-[-0.05em] text-primary tabular-nums sm:text-[52px]">{filled}</div>
           <div className="text-[12px] font-medium text-muted">готови поста</div>
         </div>
@@ -198,12 +198,18 @@ export function PlanVisual() {
           return (
             <div
               key={c}
-              className={`relative aspect-[4/5] rounded-[10px] sm:rounded-[14px] ${today ? "ring-2 ring-primary ring-offset-2" : ""} ${has ? "" : "bg-canvas"}`}
+              className={`relative aspect-square rounded-[10px] sm:aspect-[6/5] sm:rounded-[14px] ${today ? "ring-2 ring-primary ring-offset-2" : ""} ${has ? "" : "bg-canvas"}`}
             >
               {has && (
                 <div key={`${c}-${Math.floor(tick / cycle)}`} className="absolute inset-0 animate-cell-in overflow-hidden rounded-[10px] p-1.5 shadow-card sm:rounded-[14px] sm:p-2" style={{ background: p.bg }}>
-                  <div className="h-1 w-3/5 rounded-full sm:h-1.5" style={{ background: p.ink, opacity: 0.25 }} />
-                  <div className="mt-1 h-1 w-2/5 rounded-full sm:h-1.5" style={{ background: p.ink, opacity: 0.25 }} />
+                  <div className="h-1 w-3/5 rounded-full sm:hidden" style={{ background: p.ink, opacity: 0.25 }} />
+                  <div className="mt-1 h-1 w-2/5 rounded-full sm:hidden" style={{ background: p.ink, opacity: 0.25 }} />
+                  <div className="hidden text-[10px] font-semibold uppercase tracking-[0.06em] opacity-60 sm:block" style={{ color: p.ink }}>
+                    {p.network === "Reel" ? "Reel" : p.network}
+                  </div>
+                  <div className="mt-0.5 hidden whitespace-pre-line text-[12px] font-semibold leading-[1.1] tracking-[-0.02em] sm:block md:text-[13px]" style={{ color: p.ink }}>
+                    {p.title}
+                  </div>
                   <span
                     className="absolute bottom-1.5 left-1.5 h-1.5 w-1.5 rounded-full sm:bottom-2 sm:left-2 sm:h-2 sm:w-2"
                     style={{ background: p.network === "Facebook" ? "#0a66ff" : p.network === "Instagram" ? "#d62976" : "#0a84ff" }}
@@ -305,18 +311,21 @@ export function AutopilotVisual() {
         </ul>
       </div>
 
-      <div className="grid gap-4">
-        <div className="rounded-[24px] bg-white p-5 shadow-card ring-1 ring-black/[0.05]">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-1 flex-col justify-between rounded-[24px] bg-white p-5 shadow-card ring-1 ring-black/[0.05]">
           <div className="text-[13px] font-medium text-muted">Публикувани днес</div>
           <div className="mt-1 text-[40px] font-semibold leading-none tracking-[-0.05em] text-ink tabular-nums">{Math.min(step, QUEUE.length)}</div>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-canvas">
             <div className="h-full rounded-full bg-success transition-[width] duration-700 ease-out-expo" style={{ width: `${(Math.min(step, QUEUE.length) / QUEUE.length) * 100}%` }} />
           </div>
+          <div className="mt-2 text-[12px] text-muted">от {QUEUE.length} по плана</div>
         </div>
-        <div className="rounded-[24px] bg-white p-5 shadow-card ring-1 ring-black/[0.05]">
-          <div className="text-[13px] font-medium text-muted">Вие направихте</div>
-          <div className="mt-1 text-[40px] font-semibold leading-none tracking-[-0.05em] text-ink">0</div>
-          <div className="mt-1 text-[12px] text-muted">клика днес</div>
+        <div className="flex flex-1 flex-col justify-between rounded-[24px] bg-gradient-to-br from-[#e9f9ee] to-[#e6f0ff] p-5 ring-1 ring-black/[0.04]">
+          <div className="text-[13px] font-medium text-ink-2">Вие направихте</div>
+          <div>
+            <div className="mt-1 text-[40px] font-semibold leading-none tracking-[-0.05em] text-ink">0</div>
+            <div className="mt-1 text-[12px] text-ink-2">клика днес. Планът върви сам.</div>
+          </div>
         </div>
       </div>
     </div>
