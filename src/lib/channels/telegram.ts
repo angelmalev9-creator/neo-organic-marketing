@@ -56,3 +56,16 @@ export const telegram: Channel = {
     };
   },
 };
+
+/** A photo post from the monthly plan: the visual with the post text. */
+export async function telegramPhoto(token: string, chatId: string, photoUrl: string, caption: string, username?: string | null) {
+  const data = await readJson(
+    await fetch(api(token, "sendPhoto"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, photo: photoUrl, caption: caption.slice(0, 1024) }),
+    }),
+  );
+  const id = String(data.result?.message_id ?? "");
+  return { id, url: username && id ? `https://t.me/${username}/${id}` : "" };
+}

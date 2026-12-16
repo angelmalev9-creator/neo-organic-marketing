@@ -13,6 +13,8 @@ import { encrypt } from "@/lib/crypto";
 import { publishItemNow, refreshStats } from "@/lib/publisher";
 import { telegramCheck } from "@/lib/channels/telegram";
 import {
+  detectForum,
+  discourseCategories,
   discourseDecryptPayload,
   discourseKeyRequest,
   discourseWhoAmI,
@@ -348,10 +350,11 @@ export async function startDiscourse(_: FormState, form: FormData): Promise<Form
     return { error: "Невалиден адрес на форум." };
   }
   try {
-    const about = await fetch(`${site}/about.json`, { headers: { Accept: "application/json" } });
-    if (!about.ok) throw new Error();
-  } catch {
-    return { error: "Този сайт не изглежда като форум на Discourse, затова не може да се свърже автоматично." };
+    const f = await detectForum(site);
+    if (!f.discourse)
+      return { error: `${f.name} работи на ${f.engine}. Такива форуми не дават на приложения официален достъп за публикуване, затова не могат да се свържат. Свързват се форуми на Discourse.` };
+  } catch (e) {
+    return { error: msg(e) };
   }
   const req = discourseKeyRequest(site, "Neo Organic Marketing");
   (await cookies()).set(
@@ -372,6 +375,7 @@ export async function finishDiscourse(_: FormState, form: FormData): Promise<For
   try {
     const key = discourseDecryptPayload(String(form.get("payload") ?? ""), pending.pk, pending.nonce);
     const username = await discourseWhoAmI(pending.site, key);
+    const categories = await discourseCategories(pending.site, key).catch(() => []);
     await db.insert(schema.connections).values({
       businessId: b.id,
       kind: "discourse",
@@ -379,7 +383,7 @@ export async function finishDiscourse(_: FormState, form: FormData): Promise<For
       url: pending.site,
       externalId: username,
       accessTokenEnc: encrypt(key),
-      meta: { categoryId: String(form.get("categoryId") ?? "").trim() || null },
+      meta: { categoryId: String(form.get("categoryId") ?? "").trim() || (categories[0] ? String(categories[0].id) : null), categories },
       repeatCooldownHours: DEFAULT_COOLDOWN.discourse,
     });
     (await cookies()).delete(DISC_COOKIE);
@@ -535,6 +539,30 @@ export async function sendNewsletterNow(_: FormState, form: FormData): Promise<F
     const sent = await sendBatch(nl, 80);
     revalidatePath("/dashboard/email");
     return { ok: `Бюлетинът „${nl.subject}“ е създаден. Изпратени досега: ${sent}. Останалите тръгват автоматично.` };
+  } catch (e) {
+    return { error: msg(e) };
+  }
+}
+
+/** What kind of forum a site is, before connecting (Discourse can be connected; others can't). */
+export type ForumCheck = { error?: string; ok?: string; discourse?: boolean; name?: string; site?: string } | undefined;
+export async function checkForum(_: ForumCheck, form: FormData): Promise<ForumCheck> {
+  await requireUser();
+  let site: string;
+  try {
+    site = normalizeForumUrl(String(form.get("site") ?? ""));
+  } catch {
+    return { error: "Въведете адреса на форума, напр. forum.example.com" };
+  }
+  try {
+    const f = await detectForum(site);
+    if (f.discourse) return { ok: `${f.name} е форум на Discourse и може да се свърже.`, discourse: true, name: f.name, site };
+    return {
+      error: `${f.name} работи на ${f.engine}. Такива форуми не дават на приложения официален достъп за публикуване, затова не могат да се свържат автоматично: това би станало само с паролата ви и ботове, което форумите забраняват и наказват с бан. Свързват се форуми на Discourse.`,
+      discourse: false,
+      name: f.name,
+      site,
+    };
   } catch (e) {
     return { error: msg(e) };
   }

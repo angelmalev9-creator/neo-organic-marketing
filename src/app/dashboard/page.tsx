@@ -2,7 +2,7 @@ import Link from "next/link";
 import { and, asc, eq, gte } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireBusiness } from "@/lib/business";
-import { planTargets } from "@/lib/plan";
+import { PLAN_KINDS, planTargets } from "@/lib/plan";
 import { localDate } from "@/lib/schedule";
 import type { Business, Connection, PlanPost } from "@/lib/db/schema";
 import { approveAll, savePlanSettings, toggleAutopilot } from "@/app/actions/plan";
@@ -10,6 +10,7 @@ import { ActionForm } from "@/components/action-form";
 import { PlanRunner } from "@/components/plan/plan-runner";
 import { VisualWorker } from "@/components/plan/visual-worker";
 import { PlanStatus } from "@/components/plan/plan-status";
+import { NetworkLogo } from "@/components/network-logo";
 import { IconBroadcast, IconCalendar, IconCheck, IconSparkles } from "@/components/icons";
 import { Card, IconTitle, Notice, PageHeader, btnCls, btnGhostCls, inputCls, selectCls } from "@/components/ui";
 
@@ -43,7 +44,7 @@ export default async function PlanHome() {
   const withVisual = posts.filter((p) => ["draft", "approved"].includes(p.status)).length;
   const published = posts.filter((p) => p.status === "published").length;
   const next = posts.find((p) => p.status === "approved" && p.scheduledAt > new Date());
-  const metaConns = conns.filter((c) => ["facebook_page", "instagram"].includes(c.kind));
+  const metaConns = conns.filter((c) => PLAN_KINDS.includes(c.kind));
 
   return (
     <>
@@ -249,8 +250,9 @@ function PlanSettings({ b, conns }: { b: Business; conns: Connection[] }) {
             <div className="flex flex-wrap gap-2">
               {conns.map((c) => (
                 <label key={c.id} className="press flex cursor-pointer items-center gap-2 rounded-full bg-canvas px-3 py-1.5 ring-1 ring-line has-[:checked]:bg-info-soft has-[:checked]:ring-primary/40">
-                  <input type="checkbox" name="target" value={c.id} defaultChecked={!chosen.size || chosen.has(c.id)} className="accent-[var(--color-primary)]" />
-                  {c.kind === "instagram" ? "Instagram" : "Facebook"} · {c.name}
+                  <input type="checkbox" name="target" value={c.id} defaultChecked={chosen.size ? chosen.has(c.id) : ["facebook_page", "instagram"].includes(c.kind)} className="accent-[var(--color-primary)]" />
+                  <NetworkLogo kind={c.kind} size={20} />
+                  {c.name}
                 </label>
               ))}
             </div>

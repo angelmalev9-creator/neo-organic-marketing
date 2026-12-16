@@ -14,12 +14,17 @@ import { scanSite } from "./site-scan";
 import type { BrandKit } from "./db/schema";
 import { decrypt } from "./crypto";
 import { publishFacebookPhoto, publishInstagramImage } from "./channels/meta";
+import { telegramPhoto } from "./channels/telegram";
+import { discourseTopic } from "./channels/discourse";
 
 // The monthly plan: NEO learns the business, writes a month of posts, designs a 4:5 visual
 // for each one and publishes them on the business's Facebook Page and Instagram on time.
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
-export const PLAN_KINDS = ["facebook_page", "instagram"];
+export const PLAN_KINDS = ["facebook_page", "instagram", "telegram", "discourse"];
+// Without a choice the plan goes to the Facebook Pages and Instagram accounts; Telegram and
+// forums only when the owner picks them.
+const DEFAULT_KINDS = ["facebook_page", "instagram"];
 
 // Posting days for a number of posts a week (0 = Sunday).
 const DAY_SETS: Record<number, number[]> = { 1: [3], 2: [2, 4], 3: [1, 3, 5], 4: [1, 2, 4, 6], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
@@ -350,7 +355,7 @@ export async function planTargets(b: Business): Promise<Connection[]> {
     .from(schema.connections)
     .where(and(eq(schema.connections.businessId, b.id), inArray(schema.connections.kind, PLAN_KINDS), eq(schema.connections.enabled, true)));
   const chosen = (b.planNetworks ?? []).filter((id) => conns.some((c) => c.id === id));
-  return chosen.length ? conns.filter((c) => chosen.includes(c.id)) : conns;
+  return chosen.length ? conns.filter((c) => chosen.includes(c.id)) : conns.filter((c) => DEFAULT_KINDS.includes(c.kind));
 }
 
 export async function publishPlanPost(postId: string) {
@@ -369,10 +374,15 @@ export async function publishPlanPost(postId: string) {
     const at = new Date().toISOString();
     try {
       const token = decrypt(conn.accessTokenEnc);
+      const image = post.imageUrl!;
       const r =
         conn.kind === "facebook_page"
-          ? await publishFacebookPhoto(conn.externalId, token, post.imageUrl!, post.caption)
-          : await publishInstagramImage(conn.externalId, token, post.imageUrl!, post.caption);
+          ? await publishFacebookPhoto(conn.externalId, token, image, post.caption)
+          : conn.kind === "instagram"
+            ? await publishInstagramImage(conn.externalId, token, image, post.caption)
+            : conn.kind === "telegram"
+              ? await telegramPhoto(token, conn.externalId, image, post.caption, (conn.meta?.username as string | null) ?? null)
+              : await discourseTopic(conn.url, token, post.topic || post.caption.split("\n")[0], post.caption, image, (conn.meta?.categoryId as string | null) ?? null);
       results[conn.id] = { status: "published", kind: conn.kind, name: conn.name, id: r.id, url: r.url, at };
       if (conn.lastError) await db.update(schema.connections).set({ lastError: null }).where(eq(schema.connections.id, conn.id));
     } catch (e) {
@@ -387,7 +397,7 @@ export async function publishPlanPost(postId: string) {
     .set({
       status: ok ? "published" : "failed",
       results,
-      error: !targets.length ? "Няма свързана Facebook страница или Instagram профил." : failed.length ? failed.map((f) => `${f.name}: ${f.error}`).join(" · ").slice(0, 600) : null,
+      error: !targets.length ? "Няма свързан канал за плана." : failed.length ? failed.map((f) => `${f.name}: ${f.error}`).join(" · ").slice(0, 600) : null,
       publishedAt: ok ? new Date() : null,
       updatedAt: new Date(),
     })
