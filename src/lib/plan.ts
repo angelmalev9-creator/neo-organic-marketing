@@ -7,8 +7,8 @@ import { localDate, zonedInstant } from "./schedule";
 import { aiConfigured } from "./ai";
 import { geminiImage } from "./gemini";
 import { HERO_LOGIC_OK, learnBusiness, posterBrief, reviewHero, writeMonthlyPlan } from "./plan-ai";
-import { heroAspect, heroPrompt, isLayout, keepStated, layoutToAvoid, normalizePost, OTHER_LAYOUT, pickLook, type Layout, type Look, type PosterSpec } from "./design/style";
-import { renderPoster, type HeroImage, type LogoImage } from "./design/render";
+import { fitLayout, heroAspect, heroPrompt, isLayout, keepStated, layoutToAvoid, normalizePost, OTHER_LAYOUT, pickLook, tonesFor, type Layout, type Look, type PosterSpec } from "./design/style";
+import { logoGround, renderPoster, type HeroImage, type LogoImage } from "./design/render";
 import { findLogo, type LogoAsset } from "./design/logo";
 import { scanSite } from "./site-scan";
 import type { BrandKit } from "./db/schema";
@@ -271,8 +271,13 @@ export async function designPostVisual(postId: string, { variant = 0, avoid = ""
       post.caption,
     );
     const accent = brand?.accent || brief.accent || "#2f6fed";
+    // The whole visual's background suits the brand's logo: a logo made for a light header gets
+    // light visuals (the dark stage and the dark photo become their light counterparts).
+    const logo = await logoFor(b);
+    const need = await logoGround(logo).catch(() => "any" as const);
     let layout: Layout = isLayout(brief.layout) ? brief.layout : "panel";
     if (layout === layoutToAvoid(recent)) layout = OTHER_LAYOUT[layout];
+    layout = fitLayout(layout, need);
     let hero: HeroImage | null = null;
     let heroNote: Record<string, unknown> = {};
     if (layout !== "type" && aiConfigured()) {
@@ -297,8 +302,9 @@ export async function designPostVisual(postId: string, { variant = 0, avoid = ""
       }
     }
     if (!hero) layout = "type";
-    const base = normalizePost({ ...brief, layout, accent }, { hasHero: !!hero, brand: { name: b.name, website: b.websiteUrl, phone: brand?.phone ?? "" }, look: pickLook(hero ? layout : "type", recent) });
-    const { jpeg, spec } = await renderPoster(base, hero, await logoFor(b));
+    const shown: Layout = hero ? layout : "type";
+    const base = normalizePost({ ...brief, layout, accent }, { hasHero: !!hero, brand: { name: b.name, website: b.websiteUrl, phone: brand?.phone ?? "" }, look: pickLook(shown, recent, Math.random, tonesFor(shown, need)) });
+    const { jpeg, spec } = await renderPoster(base, hero, logo);
     const imageUrl = await upload(`plan/${b.id}/${post.id}.jpg`, jpeg, "image/jpeg");
     const heroUrl = hero ? await upload(`plan/${b.id}/${post.id}-hero.${extOf(hero.mime)}`, hero.data, hero.mime) : null;
     await db

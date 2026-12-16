@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { requireBusiness } from "@/lib/business";
 import { logoPixels } from "@/lib/design/render";
-import { bestGround, logoReads, outline, READS, relLum } from "@/lib/design/legible";
+import { logoReads, outline, READS, relLum } from "@/lib/design/legible";
 import type { BrandKit } from "@/lib/db/schema";
 import { updateBusiness } from "@/app/actions/app";
 import { findLogoOnSite, redrawAllVisuals, uploadLogo } from "@/app/actions/plan";
@@ -317,22 +317,24 @@ export default async function BusinessPage() {
               {(await logoPreviews(k.logoInfo)).map((p) => (
                 <div key={p.label} className="text-center">
                   <div className={`relative grid aspect-[4/3] place-items-center overflow-hidden rounded-2xl p-4 ring-1 ring-black/[0.06] ${p.bg}`}>
-                    {p.ground && <span className="absolute inset-0" style={{ background: `linear-gradient(180deg, ${p.ground} 0%, ${p.ground} 62%, transparent 92%)` }} />}
                     {k.logoInfo?.url ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.src} alt="Лого" className={`relative max-h-[88px] max-w-full object-contain ${p.plate ? "rounded-xl bg-white p-2.5 shadow-card" : ""}`} />
+                      <img src={p.src} alt="Лого" className={`relative max-h-[88px] max-w-full object-contain ${p.plate ? "rounded-xl bg-white p-2.5 shadow-card" : ""} ${p.reads === false ? "opacity-60" : ""}`} />
                     ) : (
                       <span className="text-xs text-subtle">няма лого</span>
                     )}
                   </div>
-                  <div className="mt-1.5 text-xs text-subtle">{p.label}</div>
+                  <div className={`mt-1.5 text-xs ${p.reads === false ? "text-danger" : "text-subtle"}`}>
+                    {p.reads === true ? "✓ " : p.reads === false ? "✕ " : ""}
+                    {p.label}
+                  </div>
                 </div>
               ))}
             </div>
             <div className="space-y-4 text-sm">
               <p className="text-muted">
                 {k.logoInfo?.url
-                  ? "Логото е точно както на сайта: без собствен фон и без промени в цветовете. Системата проверява пикселите под него на всяка визия. Ако се слива, променя се визията, не логото: друг тон, или горната част на визията става в цвят, на който логото се чете (като хедъра на сайт)."
+                  ? "Логото е точно както на сайта: без собствен фон и без промени в цветовете. Фонът на цялата визия се избира според логото: ако логото е за светъл фон, визиите са светли, ако е за тъмен, тъмни. На всяка визия системата проверява пикселите под логото, че се чете."
                   : "AI не намери лого на сайта. Качете го като PNG, SVG или WebP (най-добре с прозрачен фон)."}
               </p>
               <ActionForm action={uploadLogo} submit="Качи лого" pendingText="Чистя логото…" buttonClass={btnGhostCls} className="space-y-3">
@@ -457,26 +459,24 @@ function splitPrice(offer: string) {
 }
 
 /**
- * How the logo shows on a light and on a dark poster, by the same rule the visuals use: the logo
- * as it is; where it would melt in, the top of the visual takes a ground it reads on.
+ * Whether the logo, as it is, reads on a light and on a dark background. The visuals use only the
+ * backgrounds it reads on (the logo itself is never changed).
  */
 async function logoPreviews(info: BrandKit["logoInfo"] | undefined) {
   const bases = [
-    { bg: "bg-[repeating-conic-gradient(#f2f2f5_0_25%,#ffffff_0_50%)] bg-[length:18px_18px]", rgb: [255, 255, 255], label: "на светло" },
-    { bg: "bg-[#111214]", rgb: [17, 18, 20], label: "на тъмно" },
+    { bg: "bg-[repeating-conic-gradient(#f2f2f5_0_25%,#ffffff_0_50%)] bg-[length:18px_18px]", rgb: [243, 242, 238], label: "на светло" },
+    { bg: "bg-[#111214]", rgb: [16, 16, 20], label: "на тъмно" },
   ];
-  type Preview = (typeof bases)[number] & { src: string; plate: boolean; ground: string };
-  if (!info?.url) return bases.map((p): Preview => ({ ...p, src: "", plate: false, ground: "" }));
+  type Preview = (typeof bases)[number] & { src: string; plate: boolean; reads: boolean | null };
+  if (!info?.url) return bases.map((p): Preview => ({ ...p, src: "", plate: false, reads: null }));
   // A logo that could not be separated from its own background keeps it.
-  if (info.plate || info.kind === "jpeg") return bases.map((p): Preview => ({ ...p, src: info.url, plate: true, ground: "", label: `${p.label} · със собствен фон` }));
+  if (info.plate || info.kind === "jpeg") return bases.map((p): Preview => ({ ...p, src: info.url, plate: true, reads: null, label: `${p.label} · със собствен фон` }));
   const size = info.aspect >= 1 ? { w: 320, h: Math.max(24, Math.round(320 / info.aspect)) } : { w: Math.max(24, Math.round(320 * info.aspect)), h: 320 };
   const px = await logoPixels(info.url, size.w, size.h).catch(() => null);
-  if (!px) return bases.map((p): Preview => ({ ...p, src: info.url, plate: false, ground: "" }));
+  if (!px) return bases.map((p): Preview => ({ ...p, src: info.url, plate: false, reads: null }));
   const edge = outline(px);
-  const ground = bestGround(px, edge);
   return bases.map((p): Preview => {
-    const l = relLum(p.rgb[0], p.rgb[1], p.rgb[2]);
-    if (logoReads(px, () => l, edge) >= READS) return { ...p, src: info.url, plate: false, ground: "" };
-    return { ...p, src: info.url, plate: false, ground: ground.hex, label: `${p.label} · горе става ${ground.dark ? "тъмно" : "светло"}` };
+    const reads = logoReads(px, () => relLum(p.rgb[0], p.rgb[1], p.rgb[2]), edge) >= READS;
+    return { ...p, src: info.url, plate: false, reads, label: reads ? `${p.label}: чете се` : `${p.label}: слива се, визиите няма да са тъмни`.replace("тъмни", p.rgb[0] > 128 ? "светли" : "тъмни") };
   });
 }

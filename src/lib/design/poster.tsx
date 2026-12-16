@@ -8,7 +8,7 @@
 import type { ReactNode } from "react";
 import { fit, measure, blockHeight, type Fitted } from "./fit";
 import type { FontKey } from "./widths";
-import { POST_H as H, POST_W as W, cleanLook, colours, hostOf, rgba, sceneColours, type Palette, type PosterSpec } from "./style";
+import { POST_H as H, POST_W as W, cleanLook, colours, hostOf, promoForce, rgba, sceneColours, type Palette, type PosterSpec } from "./style";
 
 const FAMILY: Record<FontKey, [string, number]> = {
   d900: ["Display", 900],
@@ -73,16 +73,7 @@ const ctaWidth = (text: string, size = 30) => (text ? measure(text, "d800", size
 
 /** The brand's own logo as it will be drawn (already cleaned, sized and, when needed, recoloured). */
 /** probe: a magenta frame in the logo's place, drawn once to measure what lies under the logo. */
-/** ground: the top of the visual takes a colour the logo reads on (full width, fading out), like a site's header. */
-export type LogoDraw = { src: string; w: number; h: number; plate: boolean; plateTone?: "light" | "dark"; probe?: boolean; inset?: number; ground?: { colour: string; solid: number; end: number } };
-
-/** The visual's own top, in a colour the logo reads on: full width, fading into the rest. */
-function Ground({ logo }: { logo?: LogoDraw | null }) {
-  const g = logo?.ground;
-  if (!g || logo?.probe) return null;
-  const pct = (v: number) => `${Math.round((v / H) * 1000) / 10}%`;
-  return <Fill style={{ backgroundImage: `linear-gradient(180deg, ${rgba(g.colour, 0.97)} 0%, ${rgba(g.colour, 0.94)} ${pct(g.solid)}, ${rgba(g.colour, 0)} ${pct(g.end)})` }} />;
-}
+export type LogoDraw = { src: string; w: number; h: number; plate: boolean; plateTone?: "light" | "dark"; probe?: boolean; inset?: number };
 const topH = (logo?: LogoDraw | null) => (logo ? logo.h - 2 * (logo.inset ?? 0) + (logo.plate ? 28 : 0) : 34);
 
 function Brand({ name, color, size = 30, logo }: { name: string; color: string; size?: number; logo?: LogoDraw | null }) {
@@ -144,7 +135,6 @@ function TypePoster({ sp, logo }: { sp: PosterSpec; logo?: LogoDraw | null }) {
       <Fill style={{ backgroundImage: `radial-gradient(circle at ${flip ? 15 : 85}% 10%, ${c.accentLight} 0%, ${rgba(c.accentLight, 0)} 60%)` }} />
       <Fill style={{ backgroundImage: `radial-gradient(circle at ${flip ? 100 : 0}% 100%, ${c.accentDeep} 0%, ${rgba(c.accentDeep, 0)} 70%)` }} />
       <Scene sp={sp} c={c} />
-      <Ground logo={logo} />
       <div style={{ display: "flex", padding: "64px 72px 0", justifyContent: flip ? "flex-end" : "flex-start" }}>
         <Brand name={sp.brand.name} color={c.ink} logo={logo} />
       </div>
@@ -211,7 +201,7 @@ function Scene({ sp, c }: { sp: PosterSpec; c: Palette }) {
 
 // ------------------------------------------------------------------ promo (scene)
 function PromoPoster({ sp, hero, heroAvg, logo }: { sp: PosterSpec; hero: string; heroAvg: string; logo?: LogoDraw | null }) {
-  const c = sceneColours(heroAvg, sp.accent);
+  const c = sceneColours(heroAvg, sp.accent, promoForce(sp.look.tone));
   const site = hostOf(sp.brand.website);
   const band = !!(sp.brand.phone || site);
   const colW = 500;
@@ -237,7 +227,6 @@ function PromoPoster({ sp, hero, heroAvg, logo }: { sp: PosterSpec; hero: string
       <img src={hero} width={W} height={H} alt="" style={{ position: "absolute", left: 0, top: 0, width: W, height: H, objectFit: "cover" }} />
       <Fill style={{ backgroundImage: `linear-gradient(90deg, ${c.s1} 0%, ${c.s1} 30%, ${c.s2} 46%, ${c.s3} 66%)` }} />
       <Fill style={{ backgroundImage: `linear-gradient(180deg, ${c.s2} 0%, ${c.s3} 20%, ${c.s3} 72%, ${c.s2} 100%)` }} />
-      <Ground logo={logo} />
       <div style={{ display: "flex", padding: "58px 64px 0" }}>
         <Brand name={sp.brand.name} color={c.brandInk} logo={logo} />
       </div>
@@ -333,7 +322,6 @@ function EditorialPoster({ sp, hero, logo }: { sp: PosterSpec; hero: string; log
       <Fill style={{ backgroundImage: fade }} />
       <Fill style={{ backgroundImage: `linear-gradient(0deg, ${rgba(c.accentTint, sp.look.tone === "brand" ? 0.5 : 0.32)} 0%, ${rgba(c.accentTint, 0)} 45%)` }} />
       {sp.look.tone === "duo" ? <Fill style={{ backgroundColor: rgba(c.accent, 0.16) }} /> : null}
-      <Ground logo={logo} />
       {frame ? <div style={{ display: "flex", position: "absolute", left: 30, top: 30, width: W - 60, height: H - 60, border: "3px solid rgba(255,255,255,.72)", borderRadius: 26 }} /> : null}
       {sp.badge ? (
         <div style={{ display: "flex", position: "absolute", top: frame ? 170 : 150, ...(flip ? { left: 66 } : { right: frame ? 84 : 66 }), width: 230, height: 230, borderRadius: 230, flexDirection: "column", alignItems: "center", justifyContent: "center", backgroundColor: c.accent, color: c.onAccent, transform: `rotate(${flip ? -10 : 10}deg)`, boxShadow: "0 26px 50px -20px rgba(0,0,0,.6)" }}>
@@ -412,7 +400,6 @@ function PanelPoster({ sp, hero, logo }: { sp: PosterSpec; hero: string; logo?: 
       {grid}
       {sp.look.scene === "grid" ? <Fill style={{ backgroundImage: `linear-gradient(180deg, ${rgba(c.bg, 0)} 0%, ${rgba(c.bg, 0)} 45%, ${c.bg} 80%)` }} /> : null}
       {sp.look.scene === "waves" ? <Scene sp={{ ...sp, look: { ...sp.look, scene: "waves" } }} c={c} /> : null}
-      <Ground logo={logo} />
       <div style={{ display: "flex", padding: "70px 72px 0" }}>
         <Brand name={sp.brand.name} color={c.brandInk} size={34} logo={logo} />
       </div>
@@ -495,7 +482,6 @@ function SpotlightPoster({ sp, hero, logo }: { sp: PosterSpec; hero: string; log
       {/* The stage light lies over the picture too, so its edge never shows as a box. */}
       <Fill style={{ backgroundImage: `radial-gradient(circle at 50% 0%, ${c.beam} 0%, ${rgba(c.bg, 0)} 55%)` }} />
       <Fill style={{ backgroundImage: `radial-gradient(circle at 50% 62%, ${c.floor} 0%, ${rgba(c.bg, 0)} 55%)` }} />
-      <Ground logo={logo} />
       <div style={{ display: "flex", padding: "64px 72px 0" }}>
         <Brand name={sp.brand.name} color="#FFFFFF" logo={logo} />
       </div>

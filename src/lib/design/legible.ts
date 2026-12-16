@@ -280,3 +280,11 @@ export function bestGround(logo: Pixels, edge = outline(logo)) {
     return { hex, dark: l < 0.2, reads: logoReads(logo, () => l, edge) };
   }).sort((a, b) => b.reads - a.reads)[0];
 }
+
+/** Which background the logo, as it is, needs: light, dark, or either. */
+export function logoNeed(logo: Pixels, edge = outline(logo)): "light" | "dark" | "any" {
+  const light = logoReads(logo, () => relLum(243, 242, 238), edge);
+  const dark = logoReads(logo, () => relLum(16, 16, 20), edge);
+  if (light >= READS && dark >= READS) return "any";
+  return light >= dark ? "light" : "dark";
+}

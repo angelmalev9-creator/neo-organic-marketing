@@ -19,6 +19,36 @@ export const POST_LOOKS: Record<Layout, { scene: string[]; tone: string[]; flip:
   editorial: { scene: ["bottom", "card", "frame"], tone: ["dark", "brand", "duo"], flip: true },
 };
 
+/** Which background the logo needs: light (made for a white header), dark, or either. */
+export type LogoGround = "light" | "dark" | "any";
+
+/** The background a layout and tone give the top of the visual (where the logo stands). */
+export function toneGround(layout: Layout, tone: string): "light" | "dark" | "colour" | "photo" {
+  if (layout === "spotlight" || layout === "editorial") return "dark";
+  if (layout === "panel") return tone === "deep" ? "dark" : "light";
+  if (layout === "promo") return tone === "light" ? "light" : tone === "deep" ? "dark" : "photo";
+  return tone === "light" ? "light" : tone === "deep" ? "dark" : "colour";
+}
+
+/** The tones of a layout whose background suits the logo (all of them when it reads anywhere). */
+export function tonesFor(layout: Layout, need: LogoGround): string[] {
+  const all = POST_LOOKS[layout]?.tone ?? [];
+  if (need === "any") return all;
+  const fit = all.filter((t) => {
+    const g = toneGround(layout, t);
+    return g === need || (need === "dark" && g === "colour");
+  });
+  return fit.length ? fit : all;
+}
+
+/** A layout whose whole background can suit the logo: the dark stage and the dark photo have light counterparts. */
+export function fitLayout(layout: Layout, need: LogoGround): Layout {
+  if (need !== "light") return layout;
+  if (layout === "spotlight") return "panel";
+  if (layout === "editorial") return "promo";
+  return layout;
+}
+
 export const isLayout = (v: unknown): v is Layout => typeof v === "string" && (POST_LAYOUTS as readonly string[]).includes(v);
 
 export function cleanLook(layout: Layout, look: unknown): Look | null {
@@ -33,8 +63,9 @@ export function cleanLook(layout: Layout, look: unknown): Look | null {
  * A scene or tone used lately costs more the more recent it is; the very same look as a recent
  * post is never picked while another is free.
  */
-export function pickLook(layout: Layout, recent: { layout?: string; look?: Look | null }[] = [], random = Math.random): Look {
-  const L = POST_LOOKS[layout] ?? POST_LOOKS.panel;
+export function pickLook(layout: Layout, recent: { layout?: string; look?: Look | null }[] = [], random = Math.random, tones?: string[]): Look {
+  const base = POST_LOOKS[layout] ?? POST_LOOKS.panel;
+  const L = tones?.length ? { ...base, tone: base.tone.filter((t) => tones.includes(t)).length ? base.tone.filter((t) => tones.includes(t)) : base.tone } : base;
   const seen = recent
     .slice(0, 10)
     .map((x) => x?.look)
@@ -285,9 +316,10 @@ export function colours(layout: Layout, accent: string, tone = ""): Palette {
  * Promo scene: the colour of the words' side of the photo carries the grade under the words,
  * dark or light as the photo is; the words, highlight and button follow it.
  */
-export function sceneColours(avg: string, accent: string): Palette {
+export function sceneColours(avg: string, accent: string, force?: "light" | "dark"): Palette {
   const [h0, s0] = toHsl(hexOk(avg) ? avg : "#101014");
-  const dark = lum(hexOk(avg) ? avg : "#101014") < 0.32;
+  // The grade follows the photo, unless the brand's logo needs a light or a dark one.
+  const dark = force ? force === "dark" : lum(hexOk(avg) ? avg : "#101014") < 0.32;
   const grade = dark ? hsl(h0, Math.min(s0, 0.45), 0.075) : hsl(h0, Math.min(s0, 0.3), 0.95);
   const ink = dark ? "#FFFFFF" : "#121318";
   const acc = hexOk(accent) ? accent : "#6D5BF5";
@@ -401,3 +433,6 @@ export const hostOf = (w: string) =>
     .replace(/^https?:\/\//i, "")
     .replace(/^www\./i, "")
     .replace(/\/$/, "");
+
+/** The grade a promo forces: light and deep tones set it, the others follow the photo. */
+export const promoForce = (tone: string): "light" | "dark" | undefined => (tone === "light" ? "light" : tone === "deep" ? "dark" : undefined);

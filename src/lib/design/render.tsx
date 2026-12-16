@@ -4,10 +4,10 @@ import path from "node:path";
 import type { ReactElement } from "react";
 import { ImageResponse } from "next/og";
 import { Poster, type LogoDraw } from "./poster";
-import { POST_H, POST_LOOKS, POST_W, colours, contrast, lum, sceneColours, toHsl, type PosterSpec } from "./style";
+import { POST_H, POST_LOOKS, POST_W, colours, contrast, fitLayout, lum, normalizePost, promoForce, sceneColours, tonesFor, toHsl, type LogoGround, type PosterBrief, type PosterSpec } from "./style";
 import { lowShare, recolourPng, recolourSvg, type LogoInfo } from "./logo";
 import { averageColour, decodePng, isJpeg, isPng, type Pixels } from "./png";
-import { bestGround, findProbe, logoReads, lumUnder, matte, outline, plateFor, READS } from "./legible";
+import { findProbe, logoNeed, logoReads, lumUnder, matte, outline, plateFor, READS } from "./legible";
 import { encodeJpeg } from "./jpeg";
 
 const FONT_FILES: { file: string; name: string; weight: 500 | 600 | 700 | 800 | 900 }[] = [
@@ -54,7 +54,7 @@ const LOGO_MAX_H = 130;
 
 /** The colour right behind the logo (top left) for a spec. */
 function behindOf(sp: PosterSpec, tone: string, heroAvg: string) {
-  if (sp.layout === "promo") return sceneColours(heroAvg || "#101014", sp.accent).behind;
+  if (sp.layout === "promo") return sceneColours(heroAvg || "#101014", sp.accent, promoForce(sp.look.tone)).behind;
   if (sp.layout === "editorial") return "#1c1c1e";
   return colours(sp.layout, sp.accent, tone).bg;
 }
@@ -156,13 +156,24 @@ export async function plateToneFor(src: string, w: number, h: number) {
 // The logo is checked from its pixels at twice its drawn size.
 const SCALE = 2;
 
+/** Which background the brand's logo, as it is, needs: light, dark, or either. */
+export async function logoGround(logo: LogoImage | null): Promise<LogoGround> {
+  if (!logo || logo.info.kind === "jpeg" || logo.info.plate) return "any";
+  const a = Math.max(0.2, Math.min(8, logo.info.aspect || 1));
+  const w = Math.round(a >= 1 ? 360 : 360 * a),
+    h = Math.round(a >= 1 ? 360 / a : 360);
+  const px = await logoPixels(dataUri(logo.data, mimeOf(logo.info)), Math.max(16, w), Math.max(16, h)).catch(() => null);
+  return px ? logoNeed(px) : "any";
+}
+
 /**
- * Makes sure the brand's logo reads where it stands, and never changes it: no box behind it, no
- * other colours. It is checked against the real pixels under it; where it would melt in, the
- * visual changes around it: another tone of the same layout first, else the top of the visual
- * takes a colour the logo reads on (full width and fading out, like a site's header).
+ * Makes sure the brand's logo reads where it stands, and never changes it: the logo is as on the
+ * site, with no box and no other colours, and the whole visual's background suits it. It is
+ * checked against the real pixels under it; where it would melt in, another tone of the layout
+ * whose background suits the logo is used, else the layout's counterpart (a light panel for a
+ * dark stage, a light promo for a dark photo), with the same picture and words.
  */
-async function legibleLogo(hero: string, heroAvg: string, logo: LogoImage, first: { spec: PosterSpec; draw: LogoDraw }): Promise<{ spec: PosterSpec; draw: LogoDraw; reads?: number; ground?: string }> {
+async function legibleLogo(hero: string, heroAvg: string, logo: LogoImage, first: { spec: PosterSpec; draw: LogoDraw }): Promise<{ spec: PosterSpec; draw: LogoDraw; reads?: number }> {
   const info = logo.info;
   const original = dataUri(logo.data, mimeOf(info));
   // A logo that could not be separated from its own background (a photo-like file) keeps it.
@@ -170,58 +181,51 @@ async function legibleLogo(hero: string, heroAvg: string, logo: LogoImage, first
     const size = logoSize(info.aspect, first.spec.layout, true);
     return { spec: first.spec, draw: { src: original, ...size, plate: true, plateTone: await plateToneFor(original, size.w, size.h) } };
   }
-  const size = logoSize(info.aspect, first.spec.layout, false);
-  const draw0: LogoDraw = { src: original, ...size, plate: false };
-  const W = size.w * SCALE,
-    H = size.h * SCALE;
-  const px = await logoPixels(original, W, H);
+  const drawFor = (sp: PosterSpec): LogoDraw => ({ src: original, ...logoSize(info.aspect, sp.layout, false), plate: false });
+  const d0 = drawFor(first.spec);
+  const px = await logoPixels(original, d0.w * SCALE, d0.h * SCALE);
   const edge = outline(px);
-  const under = async (sp: PosterSpec) => {
-    const probe = await drawPx(<Poster sp={sp} hero={hero} heroAvg={heroAvg} logo={{ ...draw0, probe: true }} />, POST_W, POST_H);
+  const need = logoNeed(px, edge);
+  const score = async (sp: PosterSpec) => {
+    const d = drawFor(sp);
+    const probe = await drawPx(<Poster sp={sp} hero={hero} heroAvg={heroAvg} logo={{ ...d, probe: true }} />, POST_W, POST_H);
     const box = findProbe(probe);
-    return box ? { box, bg: lumUnder(probe, box, W, H, 6) } : null;
+    return box ? logoReads(px, lumUnder(probe, box, px.width, px.height, 6), edge) : 1;
   };
 
-  const sp = first.spec;
-  const here = await under(sp);
-  if (!here) return { spec: sp, draw: draw0 };
-  const reads = logoReads(px, here.bg, edge);
-  if (reads >= READS) return { spec: sp, draw: draw0, reads };
+  const tried: { sp: PosterSpec; reads: number }[] = [];
+  const attempt = async (sp: PosterSpec) => {
+    const reads = await score(sp);
+    tried.push({ sp, reads });
+    return reads >= READS;
+  };
+  if (await attempt(first.spec)) return { spec: first.spec, draw: drawFor(first.spec), reads: tried[0].reads };
 
-  // Another tone of the same layout, where the logo reads as it is.
-  const tones = POST_LOOKS[sp.layout]?.tone ?? [];
-  const photoTop = sp.layout === "promo" && !!hero;
-  if (tones.length > 1 && !photoTop) {
-    for (const t of tones.filter((x) => x !== sp.look.tone)) {
-      const other = { ...sp, look: { ...sp.look, tone: t } };
-      const o = await under(other);
-      const r = o ? logoReads(px, o.bg, edge) : 0;
-      if (r >= READS) return { spec: other, draw: draw0, reads: r };
+  // Another tone of the same layout, the ones whose background suits the logo first.
+  const layout = first.spec.layout;
+  const fitting = tonesFor(layout, need);
+  const order = [...fitting, ...(POST_LOOKS[layout]?.tone ?? []).filter((t) => !fitting.includes(t))].filter((t) => t !== first.spec.look.tone);
+  for (const t of order) {
+    const sp = { ...first.spec, look: { ...first.spec.look, tone: t } };
+    if (await attempt(sp)) return { spec: sp, draw: drawFor(sp), reads: tried[tried.length - 1].reads };
+  }
+
+  // The layout's counterpart whose whole background suits the logo, same picture and words.
+  const other = fitLayout(layout, need);
+  if (other !== layout && hero) {
+    for (const t of tonesFor(other, need)) {
+      const sp = normalizePost({ ...(first.spec as unknown as PosterBrief), layout: other }, { hasHero: true, brand: first.spec.brand, look: { scene: POST_LOOKS[other].scene[0], tone: t, flip: false } });
+      if (await attempt(sp)) return { spec: sp, draw: drawFor(sp), reads: tried[tried.length - 1].reads };
     }
   }
 
-  // The top of the visual takes a ground the logo reads on. It fades out under the headline
-  // when the words are the same kind (light ground, dark words or the other way round), and
-  // right after the logo when they are not, so the words keep their own background.
-  const ground = bestGround(px, edge);
-  let sum = 0;
-  const step = 8;
-  let n = 0;
-  for (let y = 0; y < H; y += step)
-    for (let x = 0; x < W; x += step) {
-      sum += here.bg(x, y);
-      n++;
-    }
-  const designDark = sum / Math.max(1, n) < 0.2;
-  const bottom = here.box.y1;
-  // Same kind as the words: a long soft blend. The other kind: a clean edge, like a site's header.
-  const same = ground.dark === designDark;
-  const draw: LogoDraw = { ...draw0, ground: { colour: ground.hex, solid: bottom + (same ? 16 : 30), end: bottom + (same ? 120 : 36) } };
-  return { spec: sp, draw, reads: ground.reads, ground: ground.hex };
+  // Nothing reads fully: the best of what was tried.
+  const best = tried.sort((a, b) => b.reads - a.reads)[0];
+  return { spec: best.sp, draw: drawFor(best.sp), reads: best.reads };
 }
 
 /** Draws the poster (PNG through Satori) and returns it as a JPEG for Facebook and Instagram, with the spec as drawn. */
-export type LogoPlaced = { plate: boolean; plateTone?: "light" | "dark"; reads?: number; ground?: string };
+export type LogoPlaced = { plate: boolean; plateTone?: "light" | "dark"; reads?: number; layout?: string; tone?: string };
 export async function renderPoster(spec: PosterSpec, hero: HeroImage | null, logo: LogoImage | null = null, quality = 90): Promise<{ jpeg: Buffer; spec: PosterSpec; logo: LogoPlaced | null }> {
   const mime = hero ? (isPng(hero.data) ? "image/png" : isJpeg(hero.data) ? "image/jpeg" : hero.mime) : "";
   const src = hero ? `data:${mime};base64,${hero.data.toString("base64")}` : "";
@@ -237,7 +241,7 @@ export async function renderPoster(spec: PosterSpec, hero: HeroImage | null, log
     });
     sp = placed.spec;
     draw = placed.draw;
-    placedInfo = { plate: draw.plate, plateTone: draw.plateTone, reads: "reads" in placed ? placed.reads : undefined, ground: draw.ground?.colour };
+    placedInfo = { plate: draw.plate, plateTone: draw.plateTone, reads: "reads" in placed ? placed.reads : undefined, layout: placed.spec.layout, tone: placed.spec.look.tone };
   }
   const res = new ImageResponse(<Poster sp={sp} hero={src} heroAvg={heroAvg} logo={draw} />, {
     width: POST_W,
