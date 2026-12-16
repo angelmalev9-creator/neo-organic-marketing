@@ -313,6 +313,18 @@ function brandWordsOf(base: string, title: string) {
 type Ranked = { url?: string; svg?: string; score: number };
 const BAD = /favicon|apple-touch|site-?icon|cropped-|sprite|flag|\blang|payment|visa|master-?card|maestro|paypal|stripe|epay|borica|cart|basket|search|avatar|user|profile|facebook|instagram|youtube|tiktok|linkedin|twitter|pinterest|viber|whatsapp|telegram|messenger|google|badge|seal|trust|arrow|close|menu|burger|hamburger|loader|spinner|placeholder|pixel|banner|slider|hero|award|partner|sponsor|app-?store|google-?play|qr/i;
 const LOGOISH = /logo|лого|brand|site-title|custom-logo|navbar-brand/i;
+// Other companies' marks that sit in headers and footers (networks, payments, couriers, stores).
+const OTHERS = /viber|facebook|\bfb[-_.]|instagram|youtube|tiktok|linked-?in|linkedln|twitter|pinterest|whatsapp|telegram|messenger|google|apple-?pay|app-?store|google-?play|visa|master-?card|maestro|paypal|stripe|epay|borica|econt|speedy|dhl|fedex|trustpilot|tripadvisor|booking/i;
+/** A link to the site's home page (also its language home, like /bg/). */
+function isHome(href: string, home: string) {
+  if (!href) return false;
+  try {
+    const u = new URL(href);
+    return u.hostname.replace(/^www\./, "") === new URL(home).hostname.replace(/^www\./, "") && /^\/?((bg|en|index\.\w+)\/?)?$/i.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Ranks the images that could be the logo: in the header (or the footer), the first one at the
@@ -336,7 +348,7 @@ function rankLogos(pages: { html: string; url: string }[], brandWords: string[])
       const before = html.slice(Math.max(0, at - 600), at);
       const link = openLink(before);
       const href = link ? abs(attr(link, "href"), url) : "";
-      const homeLink = !!href && (href.replace(/\/(index\.\w+)?$/, "").replace(/\/$/, "") === home || /^\/?$|^\/(bg|en)\/?$/.test(new URL(href).pathname));
+      const homeLink = isHome(href, home);
       // The image's own words, and the classes of the boxes right around it.
       const near = before.slice(-250);
       const words = `${attr(tag, "class")} ${attr(tag, "id")} ${attr(tag, "alt")} ${safeDecode(src.split("/").pop() ?? "")} ${(near.match(/class\s*=\s*["'][^"']*["']/gi) ?? []).slice(-2).join(" ")} ${attr(link, "class")}`;
@@ -346,6 +358,10 @@ function rankLogos(pages: { html: string; url: string }[], brandWords: string[])
       if (logoish) score += 5;
       if (brandWords.some((w) => words.toLowerCase().includes(w))) score += 3;
       if (zone === "header" && firstInHeader) score += 2;
+      // Another company's mark (a network, a payment, a courier) is never the brand's logo.
+      const own = `${attr(tag, "class")} ${attr(tag, "id")} ${attr(tag, "alt")} ${safeDecode(src.split("/").pop() ?? "")}`.toLowerCase();
+      const other = own.match(OTHERS)?.[0];
+      if (other && !brandWords.some((w) => w.includes(other) || other.includes(w))) score -= 14;
       if (!logoish && BAD.test(words)) score -= 8;
       else if (/favicon|apple-touch|site-?icon/i.test(words)) score -= 8;
       const w = Number(attr(tag, "width")) || 0,
@@ -362,7 +378,7 @@ function rankLogos(pages: { html: string; url: string }[], brandWords: string[])
       const before = html.slice(Math.max(0, at - 600), at);
       const link = openLink(before);
       const href = link ? abs(attr(link, "href"), url) : "";
-      const homeLink = !!href && href.replace(/\/$/, "") === home;
+      const homeLink = isHome(href, home);
       const logoish = LOGOISH.test((before.match(/(class|id)\s*=\s*["'][^"']*["']/gi) ?? []).slice(-3).join(" "));
       if (!homeLink && !logoish) continue;
       const score = (zone === "header" ? 6 : 4) + (homeLink ? 5 : 0) + (logoish ? 5 : 0);
