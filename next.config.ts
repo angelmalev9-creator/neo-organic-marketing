@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // The poster fonts are read from disk when a post visual is drawn on the server.
+  outputFileTracingIncludes: {
+    "/**/*": ["./src/assets/fonts/**/*"],
+  },
   experimental: {
     serverActions: { bodySizeLimit: "4mb" },
   },
