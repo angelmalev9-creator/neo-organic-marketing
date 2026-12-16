@@ -26,7 +26,7 @@ export type Uploader = (pathname: string, data: Buffer, contentType: string) => 
 export function reelScenePrompt(visual: string, business: string, style: string) {
   return [
     `Vertical 9:16 frame for a premium social media Reel${business ? " of a " + business : ""}: ${visual.slice(0, 500)}.`,
-    "Composition: one clear subject in the middle of the frame, big and clearly lit; the top 15% and the bottom 30% of the frame stay calm and uncluttered (captions and the app's controls sit there).",
+    "Composition: one continuous photograph that fills the whole vertical frame edge to edge — no borders, no blurred or empty bands at the top or bottom, no frames, no split screen, no collage. One clear subject in the middle, big and clearly lit, with a little calm space below it.",
     "Editorial look like a premium campaign: a real, beautiful, art-directed place that suits the business, motivated natural light, rich but true colours, shallow depth of field.",
     style ? `Brand look (from the brand's own website): ${style.slice(0, 600)}` : "",
     HERO_RULES,
