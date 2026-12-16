@@ -1,5 +1,6 @@
 import { requireBusiness } from "@/lib/business";
 import { updateBusiness } from "@/app/actions/app";
+import { findLogoOnSite, redrawAllVisuals, uploadLogo } from "@/app/actions/plan";
 import { ActionForm } from "@/components/action-form";
 import { PlanRunner } from "@/components/plan/plan-runner";
 import { IconMessage, IconPage, IconSparkles } from "@/components/icons";
@@ -100,6 +101,49 @@ export default async function BusinessPage() {
         </Card>
       </div>
 
+      {k && (
+        <Card title={<IconTitle tone="pink" icon={<IconSparkles size={18} />}>Логото върху визиите</IconTitle>} className="mt-6">
+          <div className="grid gap-6 md:grid-cols-[minmax(0,320px)_1fr]">
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                ["bg-[repeating-conic-gradient(#f2f2f5_0_25%,#ffffff_0_50%)] bg-[length:18px_18px]", "на светло"],
+                ["bg-[#111214]", "на тъмно"],
+              ].map(([bg, label]) => (
+                <div key={label} className="text-center">
+                  <div className={`grid aspect-[4/3] place-items-center rounded-2xl p-4 ring-1 ring-black/[0.06] ${bg}`}>
+                    {k.logoInfo?.url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={k.logoInfo.url} alt="Лого" className="max-h-full max-w-full object-contain" />
+                    ) : (
+                      <span className="text-xs text-subtle">няма лого</span>
+                    )}
+                  </div>
+                  <div className="mt-1.5 text-xs text-subtle">{label}</div>
+                </div>
+              ))}
+            </div>
+            <div className="space-y-4 text-sm">
+              <p className="text-muted">
+                {k.logoInfo?.url
+                  ? `Оригиналното лого стои горе вляво на всяка визия. Фонът му е изчистен${k.logoInfo.single ? ", а когато се слива с фона, излиза в бяло или черно" : ""}.`
+                  : "AI не намери лого на сайта, което да изчисти. Качете го като PNG или SVG (най-добре с прозрачен фон)."}
+              </p>
+              <ActionForm action={uploadLogo} submit="Качи лого" pendingText="Чистя логото…" buttonClass={btnGhostCls} className="space-y-3">
+                <input type="hidden" name="businessId" value={b.id} />
+                <input type="file" name="logo" accept="image/png,image/svg+xml,image/jpeg" className="block w-full text-sm text-ink-2 file:mr-3 file:rounded-full file:border-0 file:bg-canvas file:px-4 file:py-2 file:text-sm file:font-medium file:text-ink" />
+              </ActionForm>
+              <div className="flex flex-wrap gap-3">
+                <ActionForm action={findLogoOnSite} submit="Намери логото от сайта" pendingText="Търся…" buttonClass={btnGhostCls}>
+                  <input type="hidden" name="businessId" value={b.id} />
+                </ActionForm>
+                <ActionForm action={redrawAllVisuals} submit="Обнови визиите с логото" pendingText="Пречертавам (до 4 минути)…" buttonClass={btnGhostCls}>
+                  <input type="hidden" name="businessId" value={b.id} />
+                </ActionForm>
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
       {k && (
         <Card title={<IconTitle tone="green" icon={<IconMessage size={18} />}>Бранд кит</IconTitle>} className="mt-6">
           <div className="grid gap-6 md:grid-cols-2">

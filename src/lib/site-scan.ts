@@ -14,6 +14,7 @@ export type SiteScan = {
   themeColor: string;
   colours: MeasuredColour[];
   logo: string;
+  logos: { url?: string; svg?: string }[];
   images: string[];
   text: string;
 };
@@ -178,14 +179,52 @@ export async function scanSite(url: string): Promise<SiteScan> {
   const emails = [...new Set([...html.matchAll(/href\s*=\s*["']mailto:([^"'?]+)/gi)].map((m) => decode(m[1]).trim()))].slice(0, 2);
 
   const imgs = html.match(/<img\b[^>]*>/gi) ?? [];
+  const imgSrc = (t: string) => attr(t, "src") || attr(t, "data-src") || (attr(t, "srcset").split(",")[0] ?? "").trim().split(" ")[0];
   const logoTag = imgs.find((t) => /logo/i.test(attr(t, "class") + " " + attr(t, "alt") + " " + attr(t, "src") + " " + attr(t, "id")));
   const icon = (html.match(/<link\b[^>]*rel\s*=\s*["'][^"']*apple-touch-icon[^"']*["'][^>]*>/i) ?? [])[0];
-  const logo = abs(logoTag ? attr(logoTag, "src") || attr(logoTag, "data-src") : icon ? attr(icon, "href") : "", base);
+  const logo = abs(logoTag ? imgSrc(logoTag) : icon ? attr(icon, "href") : "", base);
+
+  // The brand's logo, best source first: what the site declares (schema.org), the header logo
+  // image, an inline SVG logo, an image inside the logo link, the touch icon.
+  const logos: { url?: string; svg?: string }[] = [];
+  const pushUrl = (u: string) => {
+    const a = abs(u, base);
+    if (a && !a.startsWith("data:") && !logos.some((l) => l.url === a)) logos.push({ url: a });
+  };
+  for (const block of html.match(/<script[^>]*application\/ld\+json[^>]*>[\s\S]*?<\/script>/gi) ?? []) {
+    try {
+      const found: string[] = [];
+      const walk = (v: unknown, depth = 0) => {
+        if (!v || typeof v !== "object" || depth > 6) return;
+        for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+          if (k === "logo") {
+            if (typeof x === "string") found.push(x);
+            else if (x && typeof x === "object") {
+              const o = x as Record<string, unknown>;
+              if (typeof o.url === "string") found.push(o.url);
+              else if (typeof o.contentUrl === "string") found.push(o.contentUrl);
+            }
+          } else walk(x, depth + 1);
+        }
+      };
+      walk(JSON.parse(block.replace(/^<script[^>]*>/i, "").replace(/<\/script>$/i, "")));
+      found.forEach(pushUrl);
+    } catch {}
+  }
+  if (logoTag) pushUrl(imgSrc(logoTag));
+  const svgLogo = html.match(/(class|id)\s*=\s*["'][^"']*logo[^"']*["'][^>]*>[\s\S]{0,500}?(<svg[\s\S]*?<\/svg>)/i);
+  if (svgLogo && svgLogo[2].length < 200_000) logos.push({ svg: svgLogo[2] });
+  for (const a of (html.match(/<a\b[^>]*(class|id)\s*=\s*["'][^"']*(logo|brand)[^"']*["'][^>]*>[\s\S]{0,800}?<\/a>/gi) ?? []).slice(0, 3)) {
+    const t = a.match(/<img\b[^>]*>/i)?.[0];
+    if (t) pushUrl(imgSrc(t));
+  }
+  pushUrl(meta("og:logo"));
+  if (icon) pushUrl(attr(icon, "href"));
   const images = [
     abs(meta("og:image"), base),
     ...imgs
       .filter((t) => t !== logoTag && !/logo|icon|avatar|sprite|pixel|tracking|\.svg/i.test(t))
-      .map((t) => abs(attr(t, "src") || attr(t, "data-src") || (attr(t, "srcset").split(",")[0] ?? "").trim().split(" ")[0], base)),
+      .map((t) => abs(imgSrc(t), base)),
   ]
     .filter((u) => u && !u.startsWith("data:"))
     .filter((u, i, a) => a.indexOf(u) === i)
@@ -200,6 +239,7 @@ export async function scanSite(url: string): Promise<SiteScan> {
     themeColor,
     colours: [...colours.values()].sort((a, b) => b.weight - a.weight).slice(0, 14),
     logo,
+    logos,
     images,
     text: textOf(html).slice(0, 6000),
   };

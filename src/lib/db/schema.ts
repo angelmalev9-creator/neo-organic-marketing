@@ -46,6 +46,9 @@ export type BrandKit = {
   pillars: string[];
   cta: string;
   logo: string;
+  // the cleaned logo used on visuals (see lib/design/logo.ts); logoChecked: when it was last looked for
+  logoInfo?: { url: string; kind: "png" | "svg" | "jpeg"; aspect: number; hist: number[]; single: boolean; hue: number | null; plate?: boolean; own?: boolean } | null;
+  logoChecked?: string;
   images: string[];
   scannedAt: string;
 };

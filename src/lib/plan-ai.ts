@@ -4,6 +4,7 @@ import type { Analysis, BrandKit } from "./db/schema";
 import { AnalysisSchema, generate, jsonSchemaFor, research, structure, textOf } from "./ai";
 import { guessPalette, scanSite, type SiteScan } from "./site-scan";
 import { POST_LAYOUTS, type PosterBrief } from "./design/style";
+import { findLogo, type LogoAsset } from "./design/logo";
 
 // The AI side of the monthly plan, after NEO (neo-workflows): it learns the business from its
 // website, writes a month of posts in the brand's voice, art-directs every post's visual and
@@ -26,7 +27,7 @@ const LearnSchema = z.object({
     light: z.string().describe("The light background colour of the site #RRGGBB, or empty"),
     style: z.string().describe("In English, 2-4 sentences for an image model: the brand's visual identity as the website shows it — mood, colours, photography style (light, lens, setting), materials, how the products look, the kind of people, the design feel. Concrete, no marketing words."),
     avoid: z.string().describe("In English, one short sentence: what pictures for this brand must not show"),
-    offers: z.array(z.string()).describe("The concrete products and services the business sells (up to 12), with prices only when the site states them"),
+    offers: z.array(z.string()).describe("The concrete products and services the business sells (up to 12), with prices only when the site states them, always in euro (€): if the site shows only leva, convert at the fixed rate 1 € = 1.95583 BGN"),
     pillars: z.array(z.string()).describe("4-6 content pillars for this brand's social posts, in the business language (e.g. 'Продуктите ни отблизо', 'Съвети от бранша', 'Зад кулисите', 'Отговори на въпроси')"),
     cta: z.string().describe("The most natural call to action for this business, 2-3 words in the business language (e.g. 'Запази час', 'Поръчай сега')"),
   }),
@@ -37,7 +38,7 @@ function measuredList(scan: SiteScan) {
 }
 
 /** Learns the business: its site, market, customers, voice and look. */
-export async function learnBusiness(websiteUrl: string, name: string, language: string): Promise<{ analysis: Analysis; brand: BrandKit }> {
+export async function learnBusiness(websiteUrl: string, name: string, language: string): Promise<{ analysis: Analysis; brand: BrandKit; logo: LogoAsset | null }> {
   let scan: SiteScan | null = null;
   try {
     scan = await scanSite(websiteUrl);
@@ -92,7 +93,8 @@ For the colours use only colours from the measured list when there is one (never
     images: scan?.images ?? [],
     scannedAt: new Date().toISOString(),
   };
-  return { analysis: out.analysis, brand };
+  const logo = scan ? await findLogo(scan.logos).catch(() => null) : null;
+  return { analysis: out.analysis, brand, logo };
 }
 
 export function brandText(name: string, website: string, analysis: Analysis | null, brand: BrandKit | null) {
@@ -146,7 +148,7 @@ export async function writeMonthlyPlan(opts: {
   const lang = LANG[opts.language] ?? opts.language;
   const instructions = `Ти си социалният редактор на NEO. Пишеш готови за публикуване постове за Facebook${opts.instagram ? " и Instagram" : ""} от името на бранда — целият план за следващия месец.
 Най-важното: всеки пост е за бизнеса на бранда, такъв, какъвто е описан в профила му — неговите продукти и услуги, оферти, предимства, екип, клиенти, начин на работа и полезни съвети от неговия бранш, които водят към него. Никакви общи теми (дом, уют, природа, мотивация, празници, лайфстайл), които не са свързани с това, което брандът предлага: след всеки пост читателят трябва да знае какво предлага брандът и защо да го потърси.
-Правила: оригинален текст; без измислени факти, цени, промоции, отзиви или обещания, които не са в контекста на бранда; без чужди марки; всеки пост е различен по тема и начало; естествен език (${lang}); умерено емоджита; до 3-4 подходящи хаштага в края.
+Правила: оригинален текст; без измислени факти, цени, промоции, отзиви или обещания, които не са в контекста на бранда; цените са само в евро (€) — от 1 януари 2026 г. България е в еврозоната, никога не пиши „лв.“ или „лева“ (ако сайтът дава цена само в лева, превърни я по фиксирания курс 1 € = 1,95583 лв. и закръгли до стотинка); без чужди марки; всеки пост е различен по тема и начало; естествен език (${lang}); умерено емоджита; до 3-4 подходящи хаштага в края.
 ${opts.instagram ? "Текстът трябва да работи и като Instagram надпис (без линкове в текста)." : ""}
 Всеки текст: силна кратка първа фраза, едно конкретно полезно послание и кратък призив към действие. До 350–400 знака с хаштаговете, без пълнеж, без AI клишета, без повтаряне на името на бранда, до едно уместно емоджи. Не измисляй линкове, цени или обещания.
 Месецът е план, а не случайни постове: редувай стълбовете на съдържанието и вида публикация — конкретен продукт или услуга, полезен съвет от бранша, отговор на често възражение, как работим / зад кулисите, въпрос към аудиторията, оферта само ако брандът реално има такава. Съобрази се със сезона, датите и актуалното в нишата.
@@ -177,7 +179,7 @@ const BriefSchema = z.object({
   points: z.array(z.string()).describe("promo: 2-3 concrete benefits of 2-4 words each, shown as a checklist; otherwise empty"),
   badge: z
     .object({ top: z.string(), value: z.string(), bottom: z.string() })
-    .describe('Only when the post states a concrete discount or price: top ("до", "от", "само"), value ("−30%", "19,90"), bottom ("отстъпка", "лв."); otherwise all empty'),
+    .describe('Only when the post states a concrete discount or price: top ("до", "от", "само"), value ("−30%", "19,90 €"), bottom ("отстъпка", "на човек"); otherwise all empty. Prices are always in euro (€), never лв.'),
   chips: z.array(z.object({ value: z.string(), label: z.string() })).describe('At most 2, only numbers the post or the brand really states: value with its unit ("15 мин", "4,9★", "24/7") and a label of 1-3 words that reads after it ("на линия", "в Google")'),
   cta: z.string().describe('Button of 2-3 words ("Запази час", "Поръчай сега")'),
   tagline: z.string().describe("panel only: a short closing line (up to 6 words) with one *star* word, or empty"),
@@ -195,7 +197,7 @@ export async function posterBrief(opts: { brandName: string; industry: string; w
     ? ` Последните визии на бранда бяха: ${opts.recentLayouts.slice(0, 3).join(", ")}. Всяка визия трябва да изглежда различно: избери друго оформление от последното, ако и друго пасва на поста, и друг кадър за героя.`
     : "";
   const instructions =
-    "Ти си арт директорът на NEO: правиш рекламната визия на публикацията като дизайнер от агенция. Избери оформление според бизнеса и поста, напиши кратките думи за визията на езика на публикацията и опиши на английски героя на снимката. Само факти от публикацията и бранда: никакви измислени отстъпки, цени, числа или отзиви; ако няма оферта, значката е празна; ако няма числа, няма чипове. Без емоджи и хаштагове. Никога не описвай измислена опаковка, етикет или продукт с името или логото на бранда. Визията трябва да е логична: всяка дума, число и всеки предмет на снимката имат смисъл за точно тази публикация; героят прави това, за което е постът, и използва нещата правилно; никакви случайни предмети и украси." +
+    "Ти си арт директорът на NEO: правиш рекламната визия на публикацията като дизайнер от агенция. Избери оформление според бизнеса и поста, напиши кратките думи за визията на езика на публикацията и опиши на английски героя на снимката. Само факти от публикацията и бранда: никакви измислени отстъпки, цени, числа или отзиви; ако няма оферта, значката е празна; ако няма числа, няма чипове. Без емоджи и хаштагове. Цените са само в евро (€) — от 1 януари 2026 г. България е в еврозоната; никога не пиши „лв.“ или „лева“. Никога не описвай измислена опаковка, етикет или продукт с името или логото на бранда. Визията трябва да е логична: всяка дума, число и всеки предмет на снимката имат смисъл за точно тази публикация; героят прави това, за което е постът, и използва нещата правилно; никакви случайни предмети и украси." +
     (opts.avoid ? ` Предишната визия беше „${opts.avoid}“: избери друго оформление и друг кадър.` : "") +
     recent;
   const input = `Бранд: ${clip(opts.brandName || "без име", 80)}${opts.industry ? " — " + clip(opts.industry, 120) : ""}${opts.website ? " (" + clip(opts.website, 80) + ")" : ""}${opts.phone ? ", тел. " + clip(opts.phone, 30) : ""}

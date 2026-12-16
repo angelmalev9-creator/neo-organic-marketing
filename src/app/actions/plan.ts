@@ -4,7 +4,9 @@ import { and, eq, gt, inArray } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { ownedBusiness } from "@/lib/business";
-import { redrawPostVisual } from "@/lib/plan";
+import { redrawPostVisual, redrawUpcoming, storeLogo } from "@/lib/plan";
+import { findLogo, logoFromUpload } from "@/lib/design/logo";
+import { scanSite } from "@/lib/site-scan";
 import { zonedInstant } from "@/lib/schedule";
 import type { FormState } from "./auth";
 
@@ -111,4 +113,47 @@ export async function redrawPlanVisual(_: FormState, form: FormData): Promise<Fo
   } catch (e) {
     return { error: msg(e) };
   }
+}
+
+export async function uploadLogo(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const b = await ownedBusiness(user.id, String(form.get("businessId")));
+  if (!b.brand) return { error: "Първо AI трябва да научи бизнеса." };
+  const file = form.get("logo");
+  if (!(file instanceof File) || !file.size) return { error: "Изберете файл с логото." };
+  if (file.size > 3_000_000) return { error: "Файлът е над 3 MB." };
+  const asset = logoFromUpload(Buffer.from(await file.arrayBuffer()), file.type);
+  if (!asset) return { error: "Качете логото като PNG, SVG или JPG." };
+  try {
+    const info = await storeLogo(b.id, asset, true);
+    await db.update(schema.businesses).set({ brand: { ...b.brand, logoInfo: info, logoChecked: new Date().toISOString() } }).where(eq(schema.businesses.id, b.id));
+  } catch (e) {
+    return { error: msg(e) };
+  }
+  revalidatePath("/dashboard/business");
+  return { ok: "Логото е качено. Обновете визиите, за да го сложите и на тях." };
+}
+
+export async function findLogoOnSite(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const b = await ownedBusiness(user.id, String(form.get("businessId")));
+  if (!b.brand) return { error: "Първо AI трябва да научи бизнеса." };
+  try {
+    const found = await findLogo((await scanSite(b.websiteUrl)).logos);
+    if (!found) return { error: "На сайта не намерих лого, което да се изчисти. Качете го като файл." };
+    const info = await storeLogo(b.id, found);
+    await db.update(schema.businesses).set({ brand: { ...b.brand, logoInfo: info, logoChecked: new Date().toISOString() } }).where(eq(schema.businesses.id, b.id));
+  } catch (e) {
+    return { error: msg(e) };
+  }
+  revalidatePath("/dashboard/business");
+  return { ok: "Намерих логото на сайта." };
+}
+
+export async function redrawAllVisuals(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const b = await ownedBusiness(user.id, String(form.get("businessId")));
+  const r = await redrawUpcoming(b.id);
+  refresh();
+  return r.total ? { ok: `Обнових ${r.done} от ${r.total} визии.` } : { ok: "Още няма готови визии: новите ще са с логото." };
 }

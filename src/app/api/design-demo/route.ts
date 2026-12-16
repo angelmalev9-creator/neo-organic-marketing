@@ -3,6 +3,15 @@ import { heroAspect, heroPrompt, keepStated, normalizePost, pickLook, POST_LOOKS
 import { geminiImage } from "@/lib/gemini";
 import { posterBrief, reviewHero } from "@/lib/plan-ai";
 import { guessPalette, scanSite } from "@/lib/site-scan";
+import { findLogo, logoFromUpload } from "@/lib/design/logo";
+
+async function demoLogo(url: string | null) {
+  if (!url) return null;
+  const r = await fetch(url).catch(() => null);
+  if (!r?.ok) return null;
+  const a = logoFromUpload(Buffer.from(await r.arrayBuffer()), r.headers.get("content-type") ?? "");
+  return a ? { data: a.data, info: a.info } : null;
+}
 
 export const maxDuration = 300;
 
@@ -11,7 +20,7 @@ const SAMPLES: Record<Layout, Record<string, unknown>> = {
   promo: { kicker: "Само този месец", headline: "Свежа *закуска* всяка сутрин", sub: "Печем от 6:00 с масло и истинско брашно.", points: ["Без консерванти", "Доставка до офиса", "Поръчка до 9:00"], badge: { top: "до", value: "−20%", bottom: "отстъпка" }, cta: "Поръчай сега" },
   editorial: { kicker: "Ново меню", headline: "Вечеря с *изглед* към морето", sub: "Сезонни ястия от местни продукти, всяка вечер от 18:00.", cta: "Запази маса" },
   panel: { headline: "Зъбите ви в *сигурни* ръце", sub: "Преглед, почистване и план за лечение в едно посещение.", chips: [{ value: "15 мин", label: "на прегледа" }, { value: "4,9★", label: "в Google" }], tagline: "Усмивка без *страх*", cta: "Запази час" },
-  spotlight: { script: "Петък", headline: "Бургер *Smash* с двойно чедър", sub: "Само до неделя", badge: { top: "само", value: "12,90", bottom: "лв." }, cta: "Поръчай" },
+  spotlight: { script: "Петък", headline: "Бургер *Smash* с двойно чедър", sub: "Само до неделя", badge: { top: "само", value: "12,90 €", bottom: "" }, cta: "Поръчай" },
   type: { kicker: "Съвет", headline: "3 грешки, които *оскъпяват* ремонта", sub: "Какво да проверите, преди да изберете майстор.", chips: [{ value: "3", label: "проверки" }, { value: "10 г.", label: "опит" }], cta: "Прочети" },
 };
 
@@ -36,8 +45,10 @@ async function aiDemo(q: URLSearchParams) {
     }
   }
   const spec = normalizePost({ ...brief, layout, accent: accent || "#2f6fed" }, { hasHero: !!hero, brand: { name: q.get("brand") ?? "", website: site, phone: scan?.phones[0] ?? "" }, look: pickLook(hero ? layout : "type") });
-  const jpg = await renderPoster(spec, hero);
-  const debug = JSON.stringify({ accent, colours: scan?.colours.slice(0, 6), brief, review, heroError }).replace(/[^\x20-\x7e]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+  const found = scan ? await findLogo(scan.logos).catch(() => null) : null;
+  const logo = (await demoLogo(q.get("logo"))) ?? (found ? { data: found.data, info: found.info } : null);
+  const { jpeg: jpg } = await renderPoster(spec, hero, logo);
+  const debug = JSON.stringify({ accent, colours: scan?.colours.slice(0, 6), logos: scan?.logos.map((l) => l.url ?? "inline svg"), logo: logo?.info, brief, review, heroError }).replace(/[^\x20-\x7e]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
   return new Response(new Uint8Array(jpg), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Neo-Debug": debug.slice(0, 7000) } });
 }
 
@@ -64,6 +75,6 @@ export async function GET(request: Request) {
     { ...SAMPLES[layout], layout, accent: q.get("accent") ?? "#2F6FED" },
     { hasHero: !!hero, brand: { name: q.get("brand") ?? "Златно зърно", website: "https://zlatnozarno.bg", phone: q.get("phone") ?? "0888 123 456" }, look },
   );
-  const jpg = await renderPoster(spec, hero);
+  const { jpeg: jpg } = await renderPoster(spec, hero, await demoLogo(q.get("logo")));
   return new Response(new Uint8Array(jpg), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store" } });
 }

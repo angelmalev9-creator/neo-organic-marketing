@@ -71,7 +71,17 @@ function Cta({ text, bg, ink, size = 30 }: { text: string; bg: string; ink: stri
 }
 const ctaWidth = (text: string, size = 30) => (text ? measure(text, "d800", size, 0) + size * 1.27 + 18 + size * 1.93 + 12 : 0);
 
-function Brand({ name, color, size = 30 }: { name: string; color: string; size?: number }) {
+/** The brand's own logo as it will be drawn (already cleaned, sized and, when needed, recoloured). */
+export type LogoDraw = { src: string; w: number; h: number; plate: boolean };
+const topH = (logo?: LogoDraw | null) => (logo ? logo.h + (logo.plate ? 28 : 0) : 34);
+
+function Brand({ name, color, size = 30, logo }: { name: string; color: string; size?: number; logo?: LogoDraw | null }) {
+  if (logo) {
+    // eslint-disable-next-line @next/next/no-img-element
+    const img = <img src={logo.src} width={logo.w} height={logo.h} alt="" style={{ width: logo.w, height: logo.h }} />;
+    if (!logo.plate) return <div style={{ display: "flex" }}>{img}</div>;
+    return <div style={{ display: "flex", padding: 14, borderRadius: 18, backgroundColor: "rgba(255,255,255,.96)", boxShadow: "0 12px 30px -14px rgba(0,0,0,.45)" }}>{img}</div>;
+  }
   if (!name) return <div style={{ display: "flex" }} />;
   const f = fit(name, { font: "d800", start: size, min: 22, maxWidth: W * 0.62, maxLines: 1, letterSpacing: -0.01, balance: false });
   return <Lines f={f} o={{ font: "d800", lh: 1.1, ls: -0.01, color }} />;
@@ -102,14 +112,14 @@ function Fill({ style }: { style: Record<string, unknown> }) {
 }
 
 // ------------------------------------------------------------------ type
-function TypePoster({ sp }: { sp: PosterSpec }) {
+function TypePoster({ sp, logo }: { sp: PosterSpec; logo?: LogoDraw | null }) {
   const c = colours("type", sp.accent, sp.look.tone);
   const flip = sp.look.flip;
   const align = flip ? "right" : "left";
   const site = hostOf(sp.brand.website);
   let h = fit(sp.headline, { font: "d900", start: 132, min: 70, maxWidth: 936, maxLines: 5, letterSpacing: -0.045 });
   const sub = sp.sub ? fit(sp.sub, { font: "t500", start: 34, min: 26, maxWidth: 840, maxLines: 3 }) : null;
-  const room = H - 64 - 34 - 66 - 82 - 40 - (sp.kicker ? 82 : 0) - (sub ? blockHeight(sub, 1.34) + 28 : 0) - (sp.chips.length ? 130 : 0) - 50;
+  const room = H - 64 - topH(logo) - 66 - 82 - 40 - (sp.kicker ? 82 : 0) - (sub ? blockHeight(sub, 1.34) + 28 : 0) - (sp.chips.length ? 130 : 0) - 50;
   for (let i = 0; i < 30 && blockHeight(h, 0.98) > room && h.size > 70; i++)
     h = fit(sp.headline, { font: "d900", start: h.size * 0.95, min: 70, maxWidth: 936, maxLines: 5, letterSpacing: -0.045 });
   const light = sp.look.tone === "light";
@@ -119,7 +129,7 @@ function TypePoster({ sp }: { sp: PosterSpec }) {
       <Fill style={{ backgroundImage: `radial-gradient(circle at ${flip ? 100 : 0}% 100%, ${c.accentDeep} 0%, ${rgba(c.accentDeep, 0)} 70%)` }} />
       <Scene sp={sp} c={c} />
       <div style={{ display: "flex", padding: "64px 72px 0", justifyContent: flip ? "flex-end" : "flex-start" }}>
-        <Brand name={sp.brand.name} color={c.ink} />
+        <Brand name={sp.brand.name} color={c.ink} logo={logo} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, justifyContent: "center", alignItems: flip ? "flex-end" : "flex-start", padding: "0 72px 40px" }}>
         {sp.kicker ? (
@@ -183,12 +193,12 @@ function Scene({ sp, c }: { sp: PosterSpec; c: Palette }) {
 }
 
 // ------------------------------------------------------------------ promo (scene)
-function PromoPoster({ sp, hero, heroAvg }: { sp: PosterSpec; hero: string; heroAvg: string }) {
+function PromoPoster({ sp, hero, heroAvg, logo }: { sp: PosterSpec; hero: string; heroAvg: string; logo?: LogoDraw | null }) {
   const c = sceneColours(heroAvg, sp.accent);
   const site = hostOf(sp.brand.website);
   const band = !!(sp.brand.phone || site);
   const colW = 500;
-  const top = 58 + 34 + 26;
+  const top = 58 + topH(logo) + 26;
   const avail = H - top - (band ? 140 : 60) - 10;
   let h = fit(sp.headline, { font: "d900", start: 96, min: 46, maxWidth: colW, maxLines: 4, letterSpacing: -0.02, upper: true });
   let sub = sp.sub ? fit(sp.sub, { font: "t500", start: 30, min: 24, maxWidth: colW, maxLines: 3 }) : null;
@@ -211,7 +221,7 @@ function PromoPoster({ sp, hero, heroAvg }: { sp: PosterSpec; hero: string; hero
       <Fill style={{ backgroundImage: `linear-gradient(90deg, ${c.s1} 0%, ${c.s1} 30%, ${c.s2} 46%, ${c.s3} 66%)` }} />
       <Fill style={{ backgroundImage: `linear-gradient(180deg, ${c.s2} 0%, ${c.s3} 20%, ${c.s3} 72%, ${c.s2} 100%)` }} />
       <div style={{ display: "flex", padding: "58px 64px 0" }}>
-        <Brand name={sp.brand.name} color={c.brandInk} />
+        <Brand name={sp.brand.name} color={c.brandInk} logo={logo} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "flex-start", width: colW, marginLeft: 64, marginTop: 26, height: avail }}>
         {sp.kicker ? (
@@ -273,7 +283,7 @@ function PromoBadge({ badge, bg, ink, bottom }: { badge: NonNullable<PosterSpec[
 }
 
 // ------------------------------------------------------------------ editorial
-function EditorialPoster({ sp, hero }: { sp: PosterSpec; hero: string }) {
+function EditorialPoster({ sp, hero, logo }: { sp: PosterSpec; hero: string; logo?: LogoDraw | null }) {
   const c = colours("editorial", sp.accent, sp.look.tone);
   const site = hostOf(sp.brand.website);
   const scene = sp.look.scene;
@@ -314,7 +324,7 @@ function EditorialPoster({ sp, hero }: { sp: PosterSpec; hero: string }) {
         </div>
       ) : null}
       <div style={{ display: "flex", padding: frame ? "74px 84px 0" : "58px 72px 0", justifyContent: flip ? "flex-end" : "flex-start" }}>
-        <Brand name={sp.brand.name} color="#FFFFFF" />
+        <Brand name={sp.brand.name} color="#FFFFFF" logo={logo} />
       </div>
       <div style={{ display: "flex", flexGrow: 1 }} />
       <div
@@ -356,7 +366,7 @@ function EditorialPoster({ sp, hero }: { sp: PosterSpec; hero: string }) {
 }
 
 // ------------------------------------------------------------------ panel
-function PanelPoster({ sp, hero }: { sp: PosterSpec; hero: string }) {
+function PanelPoster({ sp, hero, logo }: { sp: PosterSpec; hero: string; logo?: LogoDraw | null }) {
   const c = colours("panel", sp.accent, sp.look.tone);
   const site = hostOf(sp.brand.website);
   let h = fit(sp.headline, { font: "d700", start: 118, min: 62, maxWidth: 940, maxLines: 3, letterSpacing: -0.045 });
@@ -364,7 +374,7 @@ function PanelPoster({ sp, hero }: { sp: PosterSpec; hero: string }) {
   const tag = sp.tagline ? fit(sp.tagline, { font: "d700", start: 38, min: 26, maxWidth: 700, maxLines: 1, letterSpacing: -0.02, balance: false }) : null;
   const titlesH = () => blockHeight(h, 1) + (sub ? 24 + blockHeight(sub, 1.34) : 0);
   const footH = 46 + (tag ? Math.round(tag.size * 1.1) + 26 : 0) + (site || sp.cta ? 62 : 0) + 60;
-  const midTop = () => 70 + 38 + 34 + titlesH() + 46;
+  const midTop = () => 70 + (logo ? topH(logo) : 38) + 34 + titlesH() + 46;
   const midH = () => H - midTop() - footH;
   for (let i = 0; i < 40 && (titlesH() > H * 0.24 || midH() < H * 0.34) && h.size > 62; i++)
     h = fit(sp.headline, { font: "d700", start: h.size * 0.95, min: 62, maxWidth: 940, maxLines: 3, letterSpacing: -0.045 });
@@ -384,7 +394,7 @@ function PanelPoster({ sp, hero }: { sp: PosterSpec; hero: string }) {
       {sp.look.scene === "grid" ? <Fill style={{ backgroundImage: `linear-gradient(180deg, ${rgba(c.bg, 0)} 0%, ${rgba(c.bg, 0)} 45%, ${c.bg} 80%)` }} /> : null}
       {sp.look.scene === "waves" ? <Scene sp={{ ...sp, look: { ...sp.look, scene: "waves" } }} c={c} /> : null}
       <div style={{ display: "flex", padding: "70px 72px 0" }}>
-        <Brand name={sp.brand.name} color={c.brandInk} size={34} />
+        <Brand name={sp.brand.name} color={c.brandInk} size={34} logo={logo} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "34px 70px 0" }}>
         <Lines f={h} o={{ font: "d700", lh: 1, ls: -0.045, color: c.ink, em: c.hl, align: "center" }} />
@@ -432,7 +442,7 @@ function PanelPoster({ sp, hero }: { sp: PosterSpec; hero: string }) {
 }
 
 // ------------------------------------------------------------------ spotlight
-function SpotlightPoster({ sp, hero }: { sp: PosterSpec; hero: string }) {
+function SpotlightPoster({ sp, hero, logo }: { sp: PosterSpec; hero: string; logo?: LogoDraw | null }) {
   const c = colours("spotlight", sp.accent, sp.look.tone);
   const site = hostOf(sp.brand.website);
   let h = fit(sp.headline, { font: "d900", start: 112, min: 64, maxWidth: 940, maxLines: 3, letterSpacing: -0.02, upper: true });
@@ -440,7 +450,7 @@ function SpotlightPoster({ sp, hero }: { sp: PosterSpec; hero: string }) {
   const titlesH = () => blockHeight(h, 0.98) + (sub ? 26 + blockHeight(sub, 1.15) : 0);
   for (let i = 0; i < 40 && titlesH() > H * 0.29 && h.size > 64; i++)
     h = fit(sp.headline, { font: "d900", start: h.size * 0.95, min: 64, maxWidth: 940, maxLines: 3, letterSpacing: -0.02, upper: true });
-  const titlesTop = 64 + 34 + 52;
+  const titlesTop = 64 + topH(logo) + 52;
   const titlesBottom = titlesTop + titlesH();
   const footH = (sp.cta ? 82 + 22 : 0) + (sp.brand.phone ? 56 + 22 : 0) + (site ? 26 : 0) + 66;
   const footTop = H - footH;
@@ -466,7 +476,7 @@ function SpotlightPoster({ sp, hero }: { sp: PosterSpec; hero: string }) {
       <Fill style={{ backgroundImage: `radial-gradient(circle at 50% 0%, ${c.beam} 0%, ${rgba(c.bg, 0)} 55%)` }} />
       <Fill style={{ backgroundImage: `radial-gradient(circle at 50% 62%, ${c.floor} 0%, ${rgba(c.bg, 0)} 55%)` }} />
       <div style={{ display: "flex", padding: "64px 72px 0" }}>
-        <Brand name={sp.brand.name} color="#FFFFFF" />
+        <Brand name={sp.brand.name} color="#FFFFFF" logo={logo} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "52px 70px 0" }}>
         <Lines f={h} o={{ font: "d900", lh: 0.98, ls: -0.02, color: "#FFFFFF", em: c.accent, align: "center", shadow: "0 6px 0 #9aa0ad" }} />
@@ -493,12 +503,12 @@ function SpotlightPoster({ sp, hero }: { sp: PosterSpec; hero: string }) {
 }
 
 /** The poster for a spec. `hero` is an image URL or data URL; `heroAvg` the colour of its left side. */
-export function Poster({ sp, hero, heroAvg }: { sp: PosterSpec; hero: string; heroAvg?: string }) {
-  if (!hero || sp.layout === "type") return <TypePoster sp={{ ...sp, layout: "type", look: cleanLook("type", sp.look) ?? { scene: "plain", tone: "vivid", flip: false } }} />;
-  if (sp.layout === "promo") return <PromoPoster sp={sp} hero={hero} heroAvg={heroAvg || "#101014"} />;
-  if (sp.layout === "spotlight") return <SpotlightPoster sp={sp} hero={hero} />;
-  if (sp.layout === "panel") return <PanelPoster sp={sp} hero={hero} />;
-  return <EditorialPoster sp={sp} hero={hero} />;
+export function Poster({ sp, hero, heroAvg, logo }: { sp: PosterSpec; hero: string; heroAvg?: string; logo?: LogoDraw | null }) {
+  if (!hero || sp.layout === "type") return <TypePoster sp={{ ...sp, layout: "type", look: cleanLook("type", sp.look) ?? { scene: "plain", tone: "vivid", flip: false } }} logo={logo} />;
+  if (sp.layout === "promo") return <PromoPoster sp={sp} hero={hero} heroAvg={heroAvg || "#101014"} logo={logo} />;
+  if (sp.layout === "spotlight") return <SpotlightPoster sp={sp} hero={hero} logo={logo} />;
+  if (sp.layout === "panel") return <PanelPoster sp={sp} hero={hero} logo={logo} />;
+  return <EditorialPoster sp={sp} hero={hero} logo={logo} />;
 }
 
 export { ctaWidth };

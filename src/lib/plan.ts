@@ -8,7 +8,10 @@ import { aiConfigured } from "./ai";
 import { geminiImage } from "./gemini";
 import { HERO_LOGIC_OK, learnBusiness, posterBrief, reviewHero, writeMonthlyPlan } from "./plan-ai";
 import { heroAspect, heroPrompt, isLayout, keepStated, layoutToAvoid, normalizePost, OTHER_LAYOUT, pickLook, type Layout, type Look, type PosterSpec } from "./design/style";
-import { renderPoster, type HeroImage } from "./design/render";
+import { renderPoster, type HeroImage, type LogoImage } from "./design/render";
+import { findLogo, type LogoAsset } from "./design/logo";
+import { scanSite } from "./site-scan";
+import type { BrandKit } from "./db/schema";
 import { decrypt } from "./crypto";
 import { publishFacebookPhoto, publishInstagramImage } from "./channels/meta";
 
@@ -49,12 +52,68 @@ export async function learn(bizId: string) {
   const b = await loadBusiness(bizId);
   await db.update(schema.businesses).set({ analysisStatus: "running", analysisError: null }).where(eq(schema.businesses.id, b.id));
   try {
-    const { analysis, brand } = await learnBusiness(b.websiteUrl, b.name, b.language);
+    const { analysis, brand, logo } = await learnBusiness(b.websiteUrl, b.name, b.language);
+    // A logo the owner uploaded stays; otherwise the one found on the site.
+    const own = b.brand?.logoInfo?.own ? b.brand.logoInfo : null;
+    brand.logoInfo = own ?? (logo ? await storeLogo(b.id, logo) : null);
+    brand.logoChecked = new Date().toISOString();
     await db.update(schema.businesses).set({ analysis, brand, analysisStatus: "done", analyzedAt: new Date() }).where(eq(schema.businesses.id, b.id));
     return { analysis, brand };
   } catch (e) {
     await db.update(schema.businesses).set({ analysisStatus: "failed", analysisError: msg(e) }).where(eq(schema.businesses.id, b.id));
     throw e;
+  }
+}
+
+// ------------------------------------------------------------------ the logo
+export async function storeLogo(bizId: string, logo: LogoAsset, own = false): Promise<NonNullable<BrandKit["logoInfo"]>> {
+  const ext = logo.info.kind === "svg" ? "svg" : logo.info.kind === "png" ? "png" : "jpg";
+  const url = await upload(`brand/${bizId}/logo.${ext}`, logo.data, logo.mime);
+  return { ...logo.info, url, ...(own ? { own: true } : {}) };
+}
+
+/** Draws every upcoming visual again with the brand's current logo (same pictures, same words). */
+export async function redrawUpcoming(bizId: string, budgetMs = 240_000) {
+  const started = Date.now();
+  const rows = await db
+    .select({ id: schema.planPosts.id })
+    .from(schema.planPosts)
+    .where(and(eq(schema.planPosts.businessId, bizId), inArray(schema.planPosts.status, ["draft", "approved"]), eq(schema.planPosts.visualStatus, "done")))
+    .orderBy(asc(schema.planPosts.scheduledAt));
+  let done = 0;
+  for (const r of rows) {
+    if (Date.now() - started > budgetMs) break;
+    try {
+      await redrawPostVisual(r.id, {});
+      done++;
+    } catch {}
+  }
+  return { done, total: rows.length };
+}
+
+/** The brand's cleaned logo for drawing; looked for on the site once when the brand has none yet. */
+async function logoFor(b: Business): Promise<LogoImage | null> {
+  let info = b.brand?.logoInfo ?? null;
+  if (!info && b.brand && !b.brand.logoChecked) {
+    try {
+      const scan = await scanSite(b.websiteUrl);
+      const found = await findLogo(scan.logos);
+      info = found ? await storeLogo(b.id, found) : null;
+    } catch {
+      info = null;
+    }
+    await db
+      .update(schema.businesses)
+      .set({ brand: { ...b.brand, logoInfo: info, logoChecked: new Date().toISOString() } })
+      .where(eq(schema.businesses.id, b.id));
+  }
+  if (!info?.url) return null;
+  try {
+    const r = await fetch(info.url, { signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) return null;
+    return { data: Buffer.from(await r.arrayBuffer()), info };
+  } catch {
+    return null;
   }
 }
 
@@ -219,8 +278,8 @@ export async function designPostVisual(postId: string, { variant = 0, avoid = ""
       }
     }
     if (!hero) layout = "type";
-    const spec = normalizePost({ ...brief, layout, accent }, { hasHero: !!hero, brand: { name: b.name, website: b.websiteUrl, phone: brand?.phone ?? "" }, look: pickLook(hero ? layout : "type", recent) });
-    const jpeg = await renderPoster(spec, hero);
+    const base = normalizePost({ ...brief, layout, accent }, { hasHero: !!hero, brand: { name: b.name, website: b.websiteUrl, phone: brand?.phone ?? "" }, look: pickLook(hero ? layout : "type", recent) });
+    const { jpeg, spec } = await renderPoster(base, hero, await logoFor(b));
     const imageUrl = await upload(`plan/${b.id}/${post.id}.jpg`, jpeg, "image/jpeg");
     const heroUrl = hero ? await upload(`plan/${b.id}/${post.id}-hero.${extOf(hero.mime)}`, hero.data, hero.mime) : null;
     await db
@@ -251,12 +310,12 @@ export async function redrawPostVisual(postId: string, words: { headline?: strin
     sub: words.sub !== undefined ? words.sub.trim().slice(0, 120) : spec.sub,
     cta: words.cta !== undefined ? words.cta.trim().slice(0, 24) : spec.cta,
   };
-  const jpeg = await renderPoster(next, hero);
   const b = await loadBusiness(post.businessId);
+  const { jpeg, spec: drawn } = await renderPoster(next, hero, await logoFor(b));
   const imageUrl = await upload(`plan/${b.id}/${post.id}.jpg`, jpeg, "image/jpeg");
   await db
     .update(schema.planPosts)
-    .set({ imageUrl, design: { ...(post.design ?? {}), spec: next }, updatedAt: new Date() })
+    .set({ imageUrl, design: { ...(post.design ?? {}), spec: drawn }, updatedAt: new Date() })
     .where(eq(schema.planPosts.id, post.id));
   await dropBlobs([post.imageUrl]);
   return imageUrl;
