@@ -2,8 +2,9 @@ import "server-only";
 import { ImageResponse } from "next/og";
 import { Cta, Lines } from "../design/poster";
 import { fit } from "../design/fit";
-import { fonts } from "../design/render";
-import { hexOk, hostOf, hsl, inkOn, toHsl } from "../design/style";
+import { fonts, logoPixels } from "../design/render";
+import { outline, outlineReads, plateFor, PLATE, READS } from "../design/legible";
+import { hexOk, hostOf, hsl, inkOn, lum, toHsl } from "../design/style";
 import { H, W } from "./compose";
 
 /** The Reel's last frame: the brand's logo, one line, the button and the contacts, on the brand colour. */
@@ -30,12 +31,24 @@ export async function endCardPng(opts: { name: string; headline: string; cta: st
         return { w: Math.round(lw), h: Math.round(lh) };
       })()
     : null;
+  // The logo stands free on the brand colour when it reads there, else on a plate it reads on.
+  const plate = opts.logo && logoBox ? await endCardPlate(opts.logo.src, logoBox.w, logoBox.h, [lum(bg), lum(glow)]).catch(() => "light" as const) : null;
   const res = new ImageResponse(
     (
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: W, height: H, backgroundColor: bg, position: "relative" }}>
         <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: W, height: H, backgroundImage: `radial-gradient(circle at 50% 38%, ${glow} 0%, ${bg} 62%)` }} />
         {opts.logo && logoBox ? (
-          <div style={{ display: "flex", padding: 34, borderRadius: 40, backgroundColor: "rgba(255,255,255,.96)", marginBottom: 70, boxShadow: "0 30px 60px -30px rgba(0,0,0,.6)" }}>
+          <div
+            style={{
+              display: "flex",
+              padding: plate ? 34 : 0,
+              borderRadius: 40,
+              backgroundColor: plate === "dark" ? PLATE.dark : plate === "light" ? PLATE.light : "transparent",
+              border: plate === "dark" ? "2px solid rgba(255,255,255,.14)" : "none",
+              marginBottom: 70,
+              boxShadow: plate ? "0 30px 60px -30px rgba(0,0,0,.6)" : "none",
+            }}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={opts.logo.src} width={logoBox.w} height={logoBox.h} alt="" style={{ width: logoBox.w, height: logoBox.h }} />
           </div>
@@ -55,4 +68,12 @@ export async function endCardPng(opts: { name: string; headline: string; cta: st
     { width: W, height: H, fonts: await fonts() },
   );
   return Buffer.from(await res.arrayBuffer());
+}
+
+/** null: the logo reads on the card as it is; else the plate tone it reads on. */
+async function endCardPlate(src: string, w: number, h: number, behind: number[]): Promise<"light" | "dark" | null> {
+  const px = await logoPixels(src, w, h);
+  const edge = outline(px);
+  if (behind.every((l) => outlineReads(px, edge, () => l) >= READS)) return null;
+  return plateFor(px, edge).tone;
 }

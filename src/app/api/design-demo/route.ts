@@ -105,6 +105,11 @@ export async function GET(request: Request) {
     { ...SAMPLES[layout], layout, accent: q.get("accent") ?? "#2F6FED" },
     { hasHero: !!hero, brand: { name: q.get("brand") ?? "Златно зърно", website: "https://zlatnozarno.bg", phone: q.get("phone") ?? "0888 123 456" }, look },
   );
-  const { jpeg: jpg } = await renderPoster(spec, hero, await demoLogo(q.get("logo")));
-  return new Response(new Uint8Array(jpg), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store" } });
+  // A site's own logo (as the plan finds it), or one given by URL.
+  const site = q.get("site");
+  const found = !q.get("logo") && site ? await scanSite(site).then((sc) => findLogo(sc.logos)).catch(() => null) : null;
+  const logo = (await demoLogo(q.get("logo"))) ?? (found ? { data: found.data, info: found.info } : null);
+  const { jpeg: jpg, logo: placed } = await renderPoster(spec, hero, logo);
+  if (q.get("why") === "1") return Response.json({ logo: logo?.info ?? null, placed, layout: spec.layout, tone: spec.look.tone });
+  return new Response(new Uint8Array(jpg), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Neo-Logo": JSON.stringify(placed) } });
 }

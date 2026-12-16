@@ -1,11 +1,13 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import type { ReactElement } from "react";
 import { ImageResponse } from "next/og";
 import { Poster, type LogoDraw } from "./poster";
 import { POST_H, POST_LOOKS, POST_W, colours, contrast, lum, sceneColours, toHsl, type PosterSpec } from "./style";
 import { lowShare, recolourPng, recolourSvg, type LogoInfo } from "./logo";
-import { averageColour, decodePng, isJpeg, isPng } from "./png";
+import { averageColour, decodePng, isJpeg, isPng, type Pixels } from "./png";
+import { findProbe, lumUnder, matte, outline, outlineReads, plateFor, READS } from "./legible";
 import { encodeJpeg } from "./jpeg";
 
 const FONT_FILES: { file: string; name: string; weight: 500 | 600 | 700 | 800 | 900 }[] = [
@@ -97,10 +99,17 @@ export function placeLogo(spec: PosterSpec, logo: LogoImage, heroAvg: string): {
       }
     } else if (!info.single && melts > MOSTLY) plate = true;
   }
-  const aspect = Math.max(0.2, Math.min(8, info.aspect || 1));
+  return { spec: sp, draw: { src: dataUri(data, mime), ...logoSize(info.aspect, sp.layout, plate), plate } };
+}
+
+const dataUri = (data: Buffer, mime: string) => `data:${mime};base64,${data.toString("base64")}`;
+const mimeOf = (info: LogoImage["info"]) => (info.kind === "svg" ? "image/svg+xml" : info.kind === "png" ? "image/png" : "image/jpeg");
+
+function logoSize(aspectIn: number, layout: string, plate: boolean) {
+  const aspect = Math.max(0.2, Math.min(8, aspectIn || 1));
   let h = Math.sqrt(LOGO_AREA / aspect),
     w = h * aspect;
-  const maxW = POST_W * (sp.layout === "panel" ? 0.46 : 0.42) - (plate ? 28 : 0);
+  const maxW = POST_W * (layout === "panel" ? 0.46 : 0.42) - (plate ? 28 : 0);
   if (w > maxW) {
     w = maxW;
     h = w / aspect;
@@ -110,20 +119,107 @@ export function placeLogo(spec: PosterSpec, logo: LogoImage, heroAvg: string): {
     h = maxH;
     w = h * aspect;
   }
-  return { spec: sp, draw: { src: `data:${mime};base64,${data.toString("base64")}`, w: Math.round(w), h: Math.round(h), plate } };
+  return { w: Math.round(w), h: Math.round(h) };
+}
+
+async function drawPx(node: ReactElement, width: number, height: number): Promise<Pixels> {
+  const res = new ImageResponse(node, { width, height, fonts: await fonts() });
+  return decodePng(Buffer.from(await res.arrayBuffer()));
+}
+
+/** A logo's true pixels at a size, transparency included. */
+export async function logoPixels(src: string, w: number, h: number): Promise<Pixels> {
+  const on = (bg: string) =>
+    drawPx(
+      <div style={{ display: "flex", width: w, height: h, backgroundColor: bg }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} width={w} height={h} alt="" style={{ width: w, height: h }} />
+      </div>,
+      w,
+      h,
+    );
+  const [black, white] = await Promise.all([on("#000000"), on("#FFFFFF")]);
+  return matte(black, white);
+}
+
+/** The plate tone a logo reads best on. */
+export async function plateToneFor(src: string, w: number, h: number) {
+  return plateFor(await logoPixels(src, w, h)).tone;
+}
+
+/**
+ * Makes sure the logo can be read where it stands, on the real poster: its outline is checked
+ * against the pixels under it. When it melts in, the poster's tone changes (where the layout
+ * allows), a one-colour logo turns white or black, and as a last resort the logo stands on a
+ * plate, white or dark, whichever it reads on.
+ */
+async function legibleLogo(hero: string, heroAvg: string, logo: LogoImage, first: { spec: PosterSpec; draw: LogoDraw }): Promise<{ spec: PosterSpec; draw: LogoDraw; reads?: number }> {
+  const info = logo.info;
+  const original = dataUri(logo.data, mimeOf(info));
+  const onPlate = async (sp: PosterSpec) => {
+    const size = logoSize(info.aspect, sp.layout, true);
+    const tone = await plateToneFor(original, size.w, size.h);
+    return { spec: sp, draw: { src: original, ...size, plate: true, plateTone: tone } };
+  };
+  // A logo that could not be cleaned (a photo-like JPEG) always stands on a plate; any other is
+  // tried first as it is, whatever the colour guess said.
+  if (info.kind === "jpeg" || info.plate) return onPlate(first.spec);
+  const draw0: LogoDraw = first.draw.plate ? { src: original, ...logoSize(info.aspect, first.spec.layout, false), plate: false } : first.draw;
+
+  const under = async (sp: PosterSpec, draw: LogoDraw) => {
+    const probe = await drawPx(<Poster sp={sp} hero={hero} heroAvg={heroAvg} logo={{ ...draw, probe: true }} />, POST_W, POST_H);
+    const box = findProbe(probe);
+    return box ? lumUnder(probe, box, draw.w, draw.h) : null;
+  };
+  const px = await logoPixels(draw0.src, draw0.w, draw0.h);
+  const edge = outline(px);
+  const bg = await under(first.spec, draw0);
+  if (!bg) return first;
+  const asIs = outlineReads(px, edge, bg);
+  if (asIs >= READS) return { spec: first.spec, draw: draw0, reads: asIs };
+
+  // Another tone of the same layout, where the brand's colours allow it.
+  const tones = POST_LOOKS[first.spec.layout]?.tone ?? [];
+  if (tones.length > 1 && first.spec.layout !== "editorial" && first.spec.layout !== "promo" && !info.single) {
+    for (const t of tones.filter((x) => x !== first.spec.look.tone).slice(0, 3)) {
+      const sp = { ...first.spec, look: { ...first.spec.look, tone: t } };
+      const b = await under(sp, draw0);
+      const r = b ? outlineReads(px, edge, b) : 0;
+      if (r >= READS) return { spec: sp, draw: draw0, reads: r };
+    }
+  }
+
+  // A one-colour logo in white or black, the way brands show a word mark on a photo.
+  if (info.single && (info.kind === "svg" || info.kind === "png")) {
+    const white = outlineReads(px, edge, bg, [255, 255, 255]);
+    const black = outlineReads(px, edge, bg, [18, 19, 24]);
+    const best = white >= black ? { hex: "#FFFFFF", reads: white } : { hex: "#121318", reads: black };
+    if (best.reads >= READS) {
+      const data = info.kind === "svg" ? Buffer.from(recolourSvg(logo.data.toString("utf8"), best.hex), "utf8") : recolourPng(logo.data, best.hex);
+      return { spec: first.spec, draw: { ...draw0, src: dataUri(data, mimeOf(info)), plate: false }, reads: best.reads };
+    }
+  }
+  return onPlate(first.spec);
 }
 
 /** Draws the poster (PNG through Satori) and returns it as a JPEG for Facebook and Instagram, with the spec as drawn. */
-export async function renderPoster(spec: PosterSpec, hero: HeroImage | null, logo: LogoImage | null = null, quality = 90): Promise<{ jpeg: Buffer; spec: PosterSpec }> {
+export type LogoPlaced = { plate: boolean; plateTone?: "light" | "dark"; reads?: number; recoloured: boolean };
+export async function renderPoster(spec: PosterSpec, hero: HeroImage | null, logo: LogoImage | null = null, quality = 90): Promise<{ jpeg: Buffer; spec: PosterSpec; logo: LogoPlaced | null }> {
   const mime = hero ? (isPng(hero.data) ? "image/png" : isJpeg(hero.data) ? "image/jpeg" : hero.mime) : "";
   const src = hero ? `data:${mime};base64,${hero.data.toString("base64")}` : "";
   const heroAvg = heroSideColour(hero);
   let sp = spec;
   let draw: LogoDraw | null = null;
+  let placedInfo: LogoPlaced | null = null;
   if (logo) {
-    const placed = placeLogo(spec, logo, heroAvg);
+    const first = placeLogo(spec, logo, heroAvg);
+    const placed = await legibleLogo(src, heroAvg, logo, first).catch((e) => {
+      console.error("[logo] readability check failed", e);
+      return first;
+    });
     sp = placed.spec;
     draw = placed.draw;
+    placedInfo = { plate: draw.plate, plateTone: draw.plateTone, reads: "reads" in placed ? placed.reads : undefined, recoloured: !draw.plate && draw.src !== dataUri(logo.data, mimeOf(logo.info)) };
   }
   const res = new ImageResponse(<Poster sp={sp} hero={src} heroAvg={heroAvg} logo={draw} />, {
     width: POST_W,
@@ -132,5 +228,5 @@ export async function renderPoster(spec: PosterSpec, hero: HeroImage | null, log
   });
   const png = Buffer.from(await res.arrayBuffer());
   if (!isPng(png)) throw new Error("Визията не се изрисува.");
-  return { jpeg: encodeJpeg(decodePng(png), quality), spec: sp };
+  return { jpeg: encodeJpeg(decodePng(png), quality), spec: sp, logo: placedInfo };
 }
