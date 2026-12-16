@@ -458,9 +458,15 @@ function SpotlightPoster({ sp, hero }: { sp: PosterSpec; hero: string }) {
     midH = footTop - titlesBottom;
   return (
     <div style={{ display: "flex", flexDirection: "column", position: "relative", width: W, height: H, backgroundColor: c.bg, overflow: "hidden" }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={hero} width={Math.round(size)} height={Math.round(size)} alt="" style={{ position: "absolute", left: heroLeft, top: heroTop, width: size, height: size, objectFit: "cover" }} />
-      <div style={{ display: "flex", position: "absolute", left: heroLeft, top: heroTop, width: size, height: size, backgroundImage: `radial-gradient(circle at 50% 50%, ${rgba(c.bg, 0)} 0%, ${rgba(c.bg, 0)} 54%, ${c.bg} 70%, ${c.bg} 100%)` }} />
+      <div style={{ display: "flex", position: "absolute", left: Math.round(heroLeft), top: Math.round(heroTop), width: Math.round(size), height: Math.round(size), overflow: "hidden" }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={hero} width={Math.round(size)} height={Math.round(size)} alt="" style={{ width: Math.round(size), height: Math.round(size), objectFit: "cover" }} />
+        {/* Its edges fade into the stage on every side. */}
+        <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: Math.round(size), height: Math.round(size * 0.3), backgroundImage: `linear-gradient(180deg, ${c.bg} 0%, ${rgba(c.bg, 0)} 100%)` }} />
+        <div style={{ display: "flex", position: "absolute", left: 0, top: Math.round(size * 0.7), width: Math.round(size), height: Math.round(size * 0.3), backgroundImage: `linear-gradient(0deg, ${c.bg} 0%, ${rgba(c.bg, 0)} 100%)` }} />
+        <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: Math.round(size * 0.26), height: Math.round(size), backgroundImage: `linear-gradient(90deg, ${c.bg} 0%, ${rgba(c.bg, 0)} 100%)` }} />
+        <div style={{ display: "flex", position: "absolute", left: Math.round(size * 0.74), top: 0, width: Math.round(size * 0.26), height: Math.round(size), backgroundImage: `linear-gradient(270deg, ${c.bg} 0%, ${rgba(c.bg, 0)} 100%)` }} />
+      </div>
       {/* The stage light lies over the picture too, so its edge never shows as a box. */}
       <Fill style={{ backgroundImage: `radial-gradient(circle at 50% 0%, ${c.beam} 0%, ${rgba(c.bg, 0)} 55%)` }} />
       <Fill style={{ backgroundImage: `radial-gradient(circle at 50% 62%, ${c.floor} 0%, ${rgba(c.bg, 0)} 55%)` }} />
