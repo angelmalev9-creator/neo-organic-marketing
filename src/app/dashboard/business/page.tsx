@@ -235,7 +235,7 @@ export default async function BusinessPage() {
 
         {k && k.offers.length > 0 && (
           <Block id="offers" tone="green" icon={<IconFolder size={20} />} title="Какво предлагате" hint="Цените се пишат само в евро" count={k.offers.length}>
-            <Shown items={k.offers} max={8} gap="grid gap-2 sm:grid-cols-2">
+            <Shown items={k.offers} max={8} gap="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
               {(o) => {
                 const { name, price } = splitPrice(o);
                 return (
@@ -294,7 +294,7 @@ export default async function BusinessPage() {
             <div className="flex flex-wrap gap-1.5">
               {a.keywords.map((w) => (
                 <span key={w} className="rounded-full bg-canvas px-3 py-1 text-[13px] font-medium text-ink-2 ring-1 ring-black/[0.04]">
-                  #{w.replace(/\s+/g, "")}
+                  {w}
                 </span>
               ))}
             </div>
