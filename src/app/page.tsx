@@ -10,21 +10,8 @@ import { SiteInput } from "@/components/landing/site-input";
 import { AutopilotVisual, PlanVisual, ResultsVisual, ScanVisual } from "@/components/landing/step-visuals";
 import { WordRotator } from "@/components/landing/word-rotator";
 import { Reveal, ScrollRail } from "@/components/motion";
-import {
-  IconBroadcast,
-  IconCalendar,
-  IconChart,
-  IconChevron,
-  IconMail,
-  IconMegaphone,
-  IconMessage,
-  IconPage,
-  IconReel,
-  IconSend,
-  IconSparkles,
-  IconUsers,
-  IconVideo,
-} from "@/components/icons";
+import { IconBroadcast, IconCalendar, IconCheck, IconChevron, IconPage, IconReel, IconSparkles } from "@/components/icons";
+import { NetworkLogo } from "@/components/network-logo";
 
 const BUSINESSES = ["пекарната", "салона", "ресторанта", "клиниката", "магазина", "хотела", "фитнеса", "автокъщата"];
 
@@ -32,20 +19,20 @@ const STEPS = [
   {
     n: "01",
     title: "Въведете сайта си.",
-    text: "AI чете сайта, разбира кои са клиентите ви, какво ги боли и какво е актуално в нишата точно сега.",
+    text: "AI чете сайта и научава какво продавате, на кого и на каква цена. Взима логото и цветовете на бранда ви.",
     visual: <ScanVisual />,
   },
   {
     n: "02",
     id: "plan",
-    title: "Получавате готов план.",
-    text: "Качвате видеата си веднъж. AI пише текста към всяко и ги нарежда в план с постове за седмици напред.",
+    title: "Получавате план за месеца.",
+    text: "AI пише всеки пост и рисува визията му с вашето лого, а между тях слага Reels с глас и субтитри. Одобрявате с един клик.",
     visual: <PlanVisual />,
   },
   {
     n: "03",
     title: "Публикува се само.",
-    text: "Автопилотът качва всеки пост във Facebook и Instagram в точния час. Вие не правите нищо.",
+    text: "Автопилотът качва всеки пост и Reel във Facebook и Instagram в точния час. Вие не правите нищо.",
     visual: <AutopilotVisual />,
   },
   {
@@ -57,42 +44,48 @@ const STEPS = [
 ];
 
 const NETWORKS = [
-  { name: "Facebook страница", note: "Постове и видеа", icon: IconPage, tone: "bg-[#e8f0ff] text-[#0a66ff]" },
-  { name: "Instagram", note: "Постове и Reels", icon: IconReel, tone: "bg-[#ffeef5] text-[#d62976]" },
-  { name: "YouTube", note: "Shorts и видеа", icon: IconVideo, tone: "bg-[#ffeeee] text-[#e0261b]" },
-  { name: "Telegram", note: "Канали и групи", icon: IconSend, tone: "bg-[#e6f4fd] text-[#1b8fd6]" },
-  { name: "Форуми", note: "Discourse общности", icon: IconUsers, tone: "bg-success-soft text-success" },
-  { name: "Имейл бюлетин", note: "Всяка седмица, през Gmail", icon: IconMail, tone: "bg-warn-soft text-warn" },
+  { kind: "facebook_page", name: "Facebook страница", note: "Постове и Reels" },
+  { kind: "instagram", name: "Instagram", note: "Постове и Reels" },
+  { kind: "telegram", name: "Telegram", note: "Канал или група" },
+  { kind: "discourse", name: "Форуми", note: "Общности на Discourse" },
 ];
 
 const FAQ = [
   {
     q: "Трябва ли да разбирам от маркетинг?",
-    a: "Не. AI проучва сайта ви, разбира клиентите и пише постовете. Вие качвате видеата и избирате колко често да излизат.",
+    a: "Не. AI научава бизнеса от сайта ви, пише постовете, рисува визиите и прави видеата. Вие само одобрявате плана.",
+  },
+  {
+    q: "Слага ли се моето лого на визиите?",
+    a: "Да. AI намира логото на сайта ви и го поставя на всяка визия и в края на всеки Reel. Можете да качите и свое.",
   },
   {
     q: "В кои мрежи се публикува?",
-    a: "Facebook страница и Instagram бизнес профил (постове и Reels), YouTube, Telegram канали и групи и форуми на Discourse. Има и седмичен имейл бюлетин през вашия Gmail.",
+    a: "Facebook страница и Instagram бизнес профил (постове и Reels). По желание същият план излиза и в Telegram канал или форум на Discourse.",
   },
   {
     q: "Мога ли да променя пост, преди да излезе?",
-    a: "Да. Всеки текст се редактира в таблото, а с бутона „AI текст“ получавате нов вариант с един клик.",
+    a: "Да. Текстът и часът се редактират, а визията се прерисува с един клик, ако искате нещо друго.",
   },
   {
     q: "Колко често се публикува?",
-    a: "Вие решавате за всяко видео: колко пъти на ден или през колко часа и в какви часове. Автопилотът спазва графика.",
+    a: "Вие избирате колко поста на седмица, в колко часа и колко от тях да са видеа. AI нарежда целия месец в календар.",
+  },
+  {
+    q: "Какво става след първия месец?",
+    a: "AI прави следващия план сам. Ако включите пълния автопилот, публикациите излизат и без одобрение.",
+  },
+  {
+    q: "Може ли да публикува във всеки форум?",
+    a: "Само във форуми, които позволяват свързване на акаунт (Discourse). Повечето български форуми нямат такава връзка, а автоматичното пускане там се води спам.",
   },
   {
     q: "Публикува ли се във Facebook групи?",
-    a: "Facebook не позволява на програми да публикуват в групи. Затова всеки пост кани хората във вашата група с линк към нея.",
-  },
-  {
-    q: "Може ли да пускате и реклами?",
-    a: "По желание. Всяко ново видео може да се промотира веднъж към хората от вашата ниша, с бюджет, който вие задавате. Плащате на Meta директно.",
+    a: "Facebook не позволява на програми да публикуват в групи. Затова постовете канят хората във вашата група с линк към нея.",
   },
   {
     q: "Колко време отнема да започна?",
-    a: "Няколко минути: въвеждате сайта, свързвате Facebook и качвате видеата. Първият AI анализ е готов за 1 до 3 минути.",
+    a: "Няколко минути: въвеждате сайта, AI научава бизнеса и подготвя плана, а вие свързвате Facebook и Instagram и го одобрявате.",
   },
 ];
 
@@ -138,10 +131,9 @@ export default async function Home() {
           <div className="mt-9 animate-fade-up" style={{ animationDelay: "270ms" }}>
             <SiteInput />
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13px] text-muted">
-              <span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-[#0a66ff]" /> Facebook</span>
-              <span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-[#d62976]" /> Instagram</span>
-              <span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-[#e0261b]" /> YouTube</span>
-              <span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-[#1b8fd6]" /> Telegram</span>
+              <span className="flex items-center gap-1.5"><NetworkLogo kind="facebook_page" size={18} /> Facebook</span>
+              <span className="flex items-center gap-1.5"><NetworkLogo kind="instagram" size={18} /> Instagram</span>
+              <span className="flex items-center gap-1.5"><NetworkLogo kind="telegram" size={18} /> Telegram</span>
               <Link href="/login" className="font-medium text-primary hover:underline">Вече имате акаунт? Вход</Link>
             </div>
           </div>
@@ -224,13 +216,11 @@ export default async function Home() {
             </h2>
             <p className="mx-auto mt-5 max-w-xl text-[17px] text-muted">Свързвате всеки канал веднъж. После планът излиза навсякъде сам.</p>
           </Reveal>
-          <div className="mt-14 grid grid-cols-2 gap-4 md:grid-cols-3">
+          <div className="mt-14 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {NETWORKS.map((n, i) => (
-              <Reveal key={n.name} delay={(i % 3) * 90}>
+              <Reveal key={n.name} delay={(i % 4) * 90}>
                 <div className="lift flex h-full items-center gap-4 rounded-[24px] bg-white p-5 shadow-card ring-1 ring-black/[0.04] sm:p-6">
-                  <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${n.tone}`}>
-                    <n.icon size={22} />
-                  </span>
+                  <NetworkLogo kind={n.kind} size={48} />
                   <div className="min-w-0">
                     <div className="text-[16px] font-semibold tracking-tight text-ink sm:text-[17px]">{n.name}</div>
                     <div className="text-[13px] text-muted">{n.note}</div>
@@ -254,12 +244,12 @@ export default async function Home() {
         </Reveal>
         <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {[
-            { icon: <IconSparkles size={22} />, t: "AI анализ на бизнеса", d: "Клиенти, болки, възражения, трендове, ключови думи и идеи за съдържание." },
-            { icon: <IconMessage size={22} />, t: "Готови текстове", d: "Кукичка, текст и хаштагове за всеки пост, в тона на вашия бизнес." },
-            { icon: <IconCalendar size={22} />, t: "Гъвкав график", d: "Колко пъти на ден или през колко часа, само в часовете, които изберете." },
-            { icon: <IconMegaphone size={22} />, t: "Автоматично промотиране", d: "Всяко ново видео може да тръгне като реклама към вашата ниша." },
-            { icon: <IconBroadcast size={22} />, t: "Форуми и общности", d: "AI намира къде клиентите ви обсъждат темите от нишата." },
-            { icon: <IconChart size={22} />, t: "Статистика", d: "Гледания, харесвания и коментари за всяко видео и всеки канал." },
+            { icon: <IconSparkles size={22} />, t: "AI научава бизнеса", d: "Какво продавате, на кого и на каква цена. Пише в тона на вашия бранд." },
+            { icon: <IconPage size={22} />, t: "Визии с вашето лого", d: "Всяка визия 4:5 е нарисувана за поста: снимка, заглавие, цена в евро и логото ви." },
+            { icon: <IconReel size={22} />, t: "Reels с глас", d: "Сценарий, кадри, озвучаване, субтитри дума по дума и преходи. Без камера." },
+            { icon: <IconCalendar size={22} />, t: "Месечен календар", d: "Колко поста на седмица и в колко часа. Целият месец пред очите ви." },
+            { icon: <IconCheck size={22} />, t: "Одобрение с един клик", d: "Първия месец одобрявате плана. После автопилотът може да работи сам." },
+            { icon: <IconBroadcast size={22} />, t: "Telegram и форуми", d: "Същият план излиза и в Telegram канал или форум на Discourse." },
           ].map((f, i) => (
             <Reveal key={f.t} delay={(i % 3) * 90}>
               <Feature icon={f.icon} title={f.t} text={f.d} />
