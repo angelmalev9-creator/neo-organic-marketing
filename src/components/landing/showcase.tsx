@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // Real visuals and Reels made by the platform's engine for example businesses (fictional
 // names): the AI picked the layout, wrote the words, painted the picture and checked it.
@@ -45,21 +45,51 @@ export function VisualMarquee({ reverse = false, offset = 0 }: { reverse?: boole
 
 function ReelPhone({ video, cover, biz, big = false }: { video: string; cover: string; biz: string; big?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
-  // Plays only while on screen, muted, like a feed.
+  const [sound, setSound] = useState(false);
+  // Plays only while on screen, muted, like a feed; a tap turns the voice on (one video at a time).
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
     const io = new IntersectionObserver(([e]) => (e.isIntersecting ? v.play().catch(() => {}) : v.pause()), { threshold: 0.3 });
     io.observe(v);
-    return () => io.disconnect();
+    const quiet = (e: Event) => {
+      if ((e as CustomEvent<HTMLVideoElement>).detail !== v) {
+        v.muted = true;
+        setSound(false);
+      }
+    };
+    window.addEventListener("reel-sound", quiet);
+    return () => {
+      io.disconnect();
+      window.removeEventListener("reel-sound", quiet);
+    };
   }, []);
+  const toggle = () => {
+    const v = ref.current;
+    if (!v) return;
+    const on = v.muted;
+    v.muted = !on;
+    if (on) {
+      v.currentTime = 0;
+      void v.play().catch(() => {});
+      window.dispatchEvent(new CustomEvent("reel-sound", { detail: v }));
+    }
+    setSound(on);
+  };
   return (
     <figure className={`shrink-0 ${big ? "w-[250px] sm:w-[290px]" : "w-[210px] sm:w-[240px]"}`}>
       <div className="rounded-[42px] bg-[#0b0b0d] p-[9px] shadow-[0_2px_4px_rgb(0_0_0/0.1),0_40px_80px_-30px_rgb(0_0_0/0.5)] ring-1 ring-black/40">
-        <div className="relative overflow-hidden rounded-[34px] bg-black">
+        <button type="button" onClick={toggle} aria-label={sound ? "Спри звука" : "Пусни звука"} className="relative block w-full overflow-hidden rounded-[34px] bg-black">
           <video ref={ref} src={video} poster={cover} muted loop playsInline preload="metadata" className="aspect-[9/16] w-full object-cover" />
           <span className="absolute left-3 top-3 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">Reel · {biz}</span>
-        </div>
+          <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M11 5 6 9H2v6h4l5 4V5z" />
+              {sound ? <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" /> : <path d="m22 9-6 6M16 9l6 6" />}
+            </svg>
+            {sound ? "Звук" : "Пусни звука"}
+          </span>
+        </button>
       </div>
     </figure>
   );
