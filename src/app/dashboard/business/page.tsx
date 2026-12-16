@@ -81,7 +81,6 @@ export default async function BusinessPage() {
                   {t}
                 </span>
               ))}
-              {a?.tone && <span className="rounded-full px-3 py-1 font-medium" style={{ background: TONES.pink.bg, color: TONES.pink.fg }}>Тон: {a.tone}</span>}
             </div>
           </div>
           <div className="flex w-full flex-col items-start gap-2 sm:w-auto sm:items-end">
@@ -152,10 +151,10 @@ export default async function BusinessPage() {
       )}
 
       {/* ---------------- what AI learned ---------------- */}
-      <div className="columns-1 gap-5 xl:columns-2">
+      <div className="columns-1 gap-5 lg:columns-2">
         {a && (
           <Block id="clients" tone="blue" icon={<IconUsers size={20} />} title="Кои са клиентите" hint="За тях AI пише всеки пост" count={a.audience.length}>
-            <ul className="space-y-2.5">
+            <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
               {a.audience.map((s, i) => {
                 const t = TONES[ROTATE[i % ROTATE.length]];
                 return (
@@ -171,6 +170,12 @@ export default async function BusinessPage() {
                 );
               })}
             </ul>
+          </Block>
+        )}
+
+        {a?.tone && (
+          <Block id="tone" tone="pink" icon={<IconMessage size={20} />} title="Тон на бранда" hint="Така звучат всички текстове">
+            <p className="text-[15px] leading-relaxed text-ink-2">{a.tone}</p>
           </Block>
         )}
 
