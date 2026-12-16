@@ -1,6 +1,6 @@
 import { requireBusiness } from "@/lib/business";
-import { lowShare } from "@/lib/design/logo";
-import { lum } from "@/lib/design/style";
+import { logoPixels } from "@/lib/design/render";
+import { outline, outlineReads, plateFor, READS, relLum } from "@/lib/design/legible";
 import type { BrandKit } from "@/lib/db/schema";
 import { updateBusiness } from "@/app/actions/app";
 import { findLogoOnSite, redrawAllVisuals, uploadLogo } from "@/app/actions/plan";
@@ -108,7 +108,7 @@ export default async function BusinessPage() {
         <Card title={<IconTitle tone="pink" icon={<IconSparkles size={18} />}>Логото върху визиите</IconTitle>} className="mt-6">
           <div className="grid gap-6 md:grid-cols-[minmax(0,320px)_1fr]">
             <div className="grid grid-cols-2 gap-3">
-              {logoPreviews(k.logoInfo).map((p) => (
+              {(await logoPreviews(k.logoInfo)).map((p) => (
                 <div key={p.label} className="text-center">
                   <div className={`grid aspect-[4/3] place-items-center rounded-2xl p-4 ring-1 ring-black/[0.06] ${p.bg}`}>
                     {k.logoInfo?.url ? (
@@ -229,16 +229,27 @@ function List({ items }: { items: string[] }) {
   );
 }
 
-/** How the logo shows on a light and on a dark poster: as it is, in white or black, or on a plate. */
-function logoPreviews(info: BrandKit["logoInfo"] | undefined) {
-  return [
-    { bg: "bg-[repeating-conic-gradient(#f2f2f5_0_25%,#ffffff_0_50%)] bg-[length:18px_18px]", base: "#ffffff", label: "на светло" },
-    { bg: "bg-[#111214]", base: "#111214", label: "на тъмно" },
-  ].map((p) => {
-    const dark = lum(p.base) < 0.3;
-    if (!info || info.plate || info.kind === "jpeg") return { ...p, plate: info ? ("light" as const) : null, filter: "", label: info ? `${p.label} · на плочка` : p.label };
-    if (lowShare(info.hist, lum(p.base)) <= 0.18) return { ...p, plate: null, filter: "" };
-    if (info.single) return { ...p, plate: null, filter: dark ? "brightness(0) invert(1)" : "brightness(0)", label: `${p.label} · в ${dark ? "бяло" : "черно"}` };
-    return { ...p, plate: dark ? ("light" as const) : ("dark" as const), filter: "", label: `${p.label} · на ${dark ? "бяла" : "тъмна"} плочка` };
+/**
+ * How the logo shows on a light and on a dark poster, by the same check the visuals use: as it
+ * is, in white or black (a one-colour logo), or on a plate.
+ */
+async function logoPreviews(info: BrandKit["logoInfo"] | undefined) {
+  const bases = [
+    { bg: "bg-[repeating-conic-gradient(#f2f2f5_0_25%,#ffffff_0_50%)] bg-[length:18px_18px]", rgb: [255, 255, 255], dark: false, label: "на светло" },
+    { bg: "bg-[#111214]", rgb: [17, 18, 20], dark: true, label: "на тъмно" },
+  ];
+  type Preview = (typeof bases)[number] & { plate: "light" | "dark" | null; filter: string };
+  if (!info?.url) return bases.map((p): Preview => ({ ...p, plate: null, filter: "" }));
+  if (info.plate || info.kind === "jpeg") return bases.map((p): Preview => ({ ...p, plate: "light", filter: "", label: `${p.label} · на бяла плочка` }));
+  const size = info.aspect >= 1 ? { w: 240, h: Math.max(20, Math.round(240 / info.aspect)) } : { w: Math.max(20, Math.round(240 * info.aspect)), h: 240 };
+  const px = await logoPixels(info.url, size.w, size.h).catch(() => null);
+  if (!px) return bases.map((p): Preview => ({ ...p, plate: null, filter: "" }));
+  const edge = outline(px);
+  return bases.map((p): Preview => {
+    const l = relLum(p.rgb[0], p.rgb[1], p.rgb[2]);
+    if (outlineReads(px, edge, () => l) >= READS) return { ...p, plate: null, filter: "" };
+    if (info.single) return { ...p, plate: null, filter: p.dark ? "brightness(0) invert(1)" : "brightness(0)", label: `${p.label} · в ${p.dark ? "бяло" : "черно"}` };
+    const tone = plateFor(px, edge).tone;
+    return { ...p, plate: tone, filter: "", label: `${p.label} · на ${tone === "light" ? "бяла" : "тъмна"} плочка` };
   });
 }
