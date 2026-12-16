@@ -17,9 +17,9 @@ export const SAMPLE_VISUALS = [
   { biz: "Салон за красота", src: `${B}/samples/beauty-OE1KpdtAguJJ8CKAtPBpz3SC7Am8kB.jpg` },
 ];
 export const SAMPLE_REELS = [
-  { biz: "Пекарна", video: `${B}/reel/samples/reel-bakery2-sKOIZTc7ZRDrSvrUnE34piFhbhMJ01.mp4`, cover: `${B}/reel/samples/reel-bakery2-cover-GhQj28nPLDH0yI2y7NoOgoT8kkgv9z.jpg` },
-  { biz: "Ресторант", video: `${B}/reel/samples/reel-restaurant-rsYkRFYo1HuoeeAcTJdrB0bRu2t1Ea.mp4`, cover: `${B}/reel/samples/reel-restaurant-cover-Gn6WgGSNALJjBGn6p0ePC19eBbafdE.jpg` },
-  { biz: "Фитнес", video: `${B}/reel/samples/reel-fitness2-rM0BaHWxRm9FzuX137rXkqSltxmYgr.mp4`, cover: `${B}/reel/samples/reel-fitness2-cover-RUBTwUBsGW3210TeO5cVk6ajPzuoHv.jpg` },
+  { biz: "Пекарна", video: `${B}/reel/samples/reel-bakery2-sKOIZTc7ZRDrSvrUnE34piFhbhMJ01.mp4`, cover: `${B}/samples/reel-bakery2-thumb2-0mV7pzvwDYcqKdGiDEsJFxemIs1GIC.jpg` },
+  { biz: "Ресторант", video: `${B}/reel/samples/reel-restaurant-rsYkRFYo1HuoeeAcTJdrB0bRu2t1Ea.mp4`, cover: `${B}/samples/reel-restaurant-thumb2-R1y2K2j6S8HCEYhARzdd7WTM90Ibgb.jpg` },
+  { biz: "Фитнес", video: `${B}/reel/samples/reel-fitness2-rM0BaHWxRm9FzuX137rXkqSltxmYgr.mp4`, cover: `${B}/samples/reel-fitness2-thumb2-BuWe14QhFgkAK4BB7MAUv9UedBPktU.jpg` },
 ];
 
 // A month of posts for the "how it works" calendar: every one different (made by the platform
