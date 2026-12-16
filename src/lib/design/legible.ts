@@ -158,6 +158,11 @@ export function logoIsLight(logo: Pixels) {
  * inverted version (brand colours kept), else white or black. A one-colour logo goes straight
  * to white or black. reads is the share of its outline that stands out.
  */
+/** How well the logo as it is reads: its outline, its ink, and the share of its outline that is light. */
+export function readsAsIs(logo: Pixels, bgLum: (x: number, y: number) => number, edge = outline(logo)) {
+  return { outline: outlineReads(logo, edge, bgLum), ink: inkReads(logo, bgLum) };
+}
+
 export function chooseLogo(logo: Pixels, bgLum: (x: number, y: number) => number, single: boolean, edge = outline(logo)): { mode: LogoMode; px: Pixels; reads: number } {
   const score = (mode: LogoMode) => {
     const px = recolour(logo, mode);

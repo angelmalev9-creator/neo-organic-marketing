@@ -7,7 +7,7 @@ import { Poster, type LogoDraw } from "./poster";
 import { POST_H, POST_LOOKS, POST_W, colours, contrast, lum, sceneColours, toHsl, type PosterSpec } from "./style";
 import { lowShare, recolourPng, recolourSvg, type LogoInfo } from "./logo";
 import { averageColour, decodePng, encodePng, isJpeg, isPng, type Pixels } from "./png";
-import { chooseLogo, findProbe, lumUnder, matte, outline, plateFor, READS, withHalo, type LogoMode } from "./legible";
+import { chooseLogo, readsAsIs, findProbe, lumUnder, matte, outline, plateFor, READS, withHalo, type LogoMode } from "./legible";
 import { encodeJpeg } from "./jpeg";
 
 const FONT_FILES: { file: string; name: string; weight: 500 | 600 | 700 | 800 | 900 }[] = [
@@ -164,7 +164,7 @@ const HALO = 8;
  * else the logo adapts: its black and white swap (brand colours kept), or a one-colour logo
  * turns white or black. Only over a busy photo does it get a soft shadow hugging its shape.
  */
-async function legibleLogo(hero: string, heroAvg: string, logo: LogoImage, first: { spec: PosterSpec; draw: LogoDraw }): Promise<{ spec: PosterSpec; draw: LogoDraw; reads?: number; mode?: LogoMode }> {
+async function legibleLogo(hero: string, heroAvg: string, logo: LogoImage, first: { spec: PosterSpec; draw: LogoDraw }): Promise<{ spec: PosterSpec; draw: LogoDraw; reads?: number; mode?: LogoMode; asIs?: { outline: number; ink: number } }> {
   const info = logo.info;
   const original = dataUri(logo.data, mimeOf(info));
   // A logo that could not be separated from its own background (a photo-like file) keeps it.
@@ -188,6 +188,7 @@ async function legibleLogo(hero: string, heroAvg: string, logo: LogoImage, first
   const bg = await under(sp);
   if (!bg) return { spec: sp, draw: draw0 };
   let pick = chooseLogo(px, bg, info.single, edge);
+  const asIs = readsAsIs(px, bg, edge);
 
   // Another tone of the same layout where the logo reads in its own colours.
   const tones = POST_LOOKS[sp.layout]?.tone ?? [];
@@ -204,7 +205,7 @@ async function legibleLogo(hero: string, heroAvg: string, logo: LogoImage, first
     }
   }
 
-  if (pick.mode === "original" && pick.reads >= READS) return { spec: sp, draw: draw0, reads: pick.reads, mode: "original" };
+  if (pick.mode === "original" && pick.reads >= READS) return { spec: sp, draw: draw0, reads: pick.reads, mode: "original", asIs };
   const halo = pick.reads < READS;
   const out = halo ? withHalo(pick.px, HALO * SCALE) : pick.px;
   return {
@@ -212,11 +213,12 @@ async function legibleLogo(hero: string, heroAvg: string, logo: LogoImage, first
     draw: { src: dataUri(encodePng(out), "image/png"), w: Math.round(out.width / SCALE), h: Math.round(out.height / SCALE), plate: false, inset: halo ? HALO : 0 },
     reads: pick.reads,
     mode: pick.mode,
+    asIs,
   };
 }
 
 /** Draws the poster (PNG through Satori) and returns it as a JPEG for Facebook and Instagram, with the spec as drawn. */
-export type LogoPlaced = { plate: boolean; plateTone?: "light" | "dark"; reads?: number; mode?: LogoMode; halo: boolean };
+export type LogoPlaced = { plate: boolean; plateTone?: "light" | "dark"; reads?: number; mode?: LogoMode; halo: boolean; asIs?: { outline: number; ink: number } };
 export async function renderPoster(spec: PosterSpec, hero: HeroImage | null, logo: LogoImage | null = null, quality = 90): Promise<{ jpeg: Buffer; spec: PosterSpec; logo: LogoPlaced | null }> {
   const mime = hero ? (isPng(hero.data) ? "image/png" : isJpeg(hero.data) ? "image/jpeg" : hero.mime) : "";
   const src = hero ? `data:${mime};base64,${hero.data.toString("base64")}` : "";
@@ -232,7 +234,7 @@ export async function renderPoster(spec: PosterSpec, hero: HeroImage | null, log
     });
     sp = placed.spec;
     draw = placed.draw;
-    placedInfo = { plate: draw.plate, plateTone: draw.plateTone, reads: "reads" in placed ? placed.reads : undefined, mode: "mode" in placed ? placed.mode : undefined, halo: !!draw.inset };
+    placedInfo = { plate: draw.plate, plateTone: draw.plateTone, reads: "reads" in placed ? placed.reads : undefined, mode: "mode" in placed ? placed.mode : undefined, halo: !!draw.inset, asIs: "asIs" in placed ? placed.asIs : undefined };
   }
   const res = new ImageResponse(<Poster sp={sp} hero={src} heroAvg={heroAvg} logo={draw} />, {
     width: POST_W,
