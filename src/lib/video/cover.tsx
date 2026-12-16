@@ -22,7 +22,10 @@ export async function reelCoverJpeg(opts: { scene: Buffer; headline: string; bra
   const accent = hexOk(opts.accent) ? opts.accent : "#2f6fed";
   // The key words stand in the brand colour when it is light enough to read on the dark fade.
   const em = lum(accent) > 0.25 ? accent : "#FFD84D";
-  const head = fit(opts.headline.trim(), { font: "d900", start: 122, min: 74, maxWidth: 940, maxLines: 4, letterSpacing: -0.035, upper: true, balance: true });
+  // A headline without marked key words gets its last word in colour, as a designer would.
+  const words = opts.headline.trim();
+  const marked = words.includes("*") ? words : words.replace(/(\S+)$/, "*$1*");
+  const head = fit(marked, { font: "d900", start: 140, min: 76, maxWidth: 940, maxLines: 4, letterSpacing: -0.035, upper: true, balance: true });
   const brand = opts.brand.trim();
   const res = new ImageResponse(
     (
