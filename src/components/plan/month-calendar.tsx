@@ -66,6 +66,7 @@ export function MonthCalendar({ posts, timezone }: { posts: PlanPost[]; timezone
                       )}
                     </div>
                     <span className={`absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-white ${DOT[p.status] ?? "bg-subtle"}`} />
+                    {p.format === "video" && <span className="absolute bottom-1.5 left-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[9px] font-bold text-white">▶ REEL</span>}
                   </Link>
                 ))}
               </div>

@@ -12,10 +12,14 @@ export function VisualAgain({ businessId, postId, label = "Нова визия" 
     setBusy(true);
     setError("");
     try {
-      const r = await fetch("/api/plan/visual", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ businessId, postId }) });
-      const j = (await r.json().catch(() => ({}))) as { error?: string };
-      if (!r.ok) throw new Error(j.error || `Грешка ${r.status}`);
-      router.refresh();
+      // A Reel is made in two calls (scenes and voice, then the video).
+      for (let i = 0; i < 3; i++) {
+        const r = await fetch("/api/plan/visual", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ businessId, postId, again: i === 0 }) });
+        const j = (await r.json().catch(() => ({}))) as { error?: string; stage?: string };
+        if (!r.ok) throw new Error(j.error || `Грешка ${r.status}`);
+        router.refresh();
+        if (j.stage !== "assets") break;
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

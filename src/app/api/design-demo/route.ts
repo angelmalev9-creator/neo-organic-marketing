@@ -5,6 +5,22 @@ import { posterBrief, reviewHero } from "@/lib/plan-ai";
 import { guessPalette, scanSite } from "@/lib/site-scan";
 import { findLogo, logoFromUpload } from "@/lib/design/logo";
 import { put } from "@vercel/blob";
+import { buildReelAssets, renderReel, type ReelAssets } from "@/lib/video/reel";
+
+const blobUpload = async (pathname: string, data: Buffer, contentType: string) => (await put(pathname, data, { access: "public", contentType, addRandomSuffix: true })).url;
+
+/** Sample Reels for the landing page, in two calls: scenes and voice, then the video. */
+async function videoDemo(q: URLSearchParams) {
+  const slug = (q.get("save") ?? "reel").replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "reel";
+  if (q.get("video") === "1") {
+    const assets = await buildReelAssets({ postId: slug, bizId: "samples", brandName: q.get("brand") ?? "", industry: q.get("industry") ?? "", style: q.get("style") ?? "", caption: q.get("caption") ?? "", language: "bg", upload: blobUpload });
+    const url = await blobUpload(`samples/${slug}-assets.json`, Buffer.from(JSON.stringify(assets)), "application/json");
+    return Response.json({ assets: url, lines: assets.scenes.map((s) => s.voice) });
+  }
+  const assets = (await (await fetch(q.get("assets") ?? "")).json()) as ReelAssets;
+  const r = await renderReel({ postId: slug, bizId: "samples", assets, brand: { name: q.get("brand") ?? "", accent: q.get("accent") ?? "#2f6fed", website: q.get("web") ?? "", phone: q.get("phone") ?? "" }, upload: blobUpload });
+  return Response.json(r);
+}
 
 async function demoLogo(url: string | null) {
   if (!url) return null;
@@ -62,6 +78,13 @@ async function aiDemo(q: URLSearchParams) {
 export async function GET(request: Request) {
   if (process.env.VERCEL_ENV === "production") return new Response("Not found", { status: 404 });
   const q = new URL(request.url).searchParams;
+  if (q.get("video")) {
+    try {
+      return await videoDemo(q);
+    } catch (e) {
+      return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    }
+  }
   if (q.get("ai") === "1") {
     try {
       return await aiDemo(q);

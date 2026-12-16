@@ -13,7 +13,7 @@ import { PlanStatus } from "@/components/plan/plan-status";
 import { NetworkLogo } from "@/components/network-logo";
 import { PhonePreview } from "@/components/plan/phone-preview";
 import { MonthCalendar } from "@/components/plan/month-calendar";
-import { IconBroadcast, IconCalendar, IconCheck, IconSparkles } from "@/components/icons";
+import { IconBroadcast, IconCalendar, IconCheck, IconPlay, IconSparkles } from "@/components/icons";
 import { Card, IconTitle, Notice, PageHeader, btnCls, btnGhostCls, inputCls, selectCls } from "@/components/ui";
 
 export const maxDuration = 300;
@@ -106,7 +106,7 @@ export default async function PlanHome() {
         </div>
         <div className="lg:sticky lg:top-10">
           <Link href={`/dashboard/plan/${preview.id}`} className="block transition-transform duration-500 ease-out-expo hover:-translate-y-1">
-            <PhonePreview name={b.name} logoUrl={b.brand?.logoInfo?.url} accent={b.brand?.accent} imageUrl={preview.imageUrl} caption={preview.caption} when={previewWhen} />
+            <PhonePreview name={b.name} logoUrl={b.brand?.logoInfo?.url} accent={b.brand?.accent} imageUrl={preview.imageUrl} videoUrl={preview.videoUrl} caption={preview.caption} when={previewWhen} />
           </Link>
           <p className="mt-4 text-center text-[13px] text-muted">{next ? "Така ще изглежда следващата публикация" : "Така ще изглежда публикацията в Instagram"}</p>
         </div>
@@ -253,6 +253,11 @@ function PostCard({ p, timezone }: { p: PlanPost; timezone: string }) {
           </div>
         )}
         <span className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[11px] font-semibold backdrop-blur ${s.cls}`}>{s.label}</span>
+        {p.format === "video" && (
+          <span className="absolute bottom-2.5 right-2.5 flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">
+            <IconPlay size={11} /> Reel
+          </span>
+        )}
       </div>
       <div className="p-3.5">
         <div className="text-[12px] font-medium text-subtle">{when}</div>
@@ -283,6 +288,16 @@ function PlanSettings({ b, conns }: { b: Business; conns: Connection[] }) {
           <label className="block text-sm">
             <span className="mb-1.5 block font-medium text-ink-2">Час</span>
             <input name="time" type="time" defaultValue={b.planTime} className={inputCls} />
+          </label>
+          <label className="col-span-2 block text-sm">
+            <span className="mb-1.5 block font-medium text-ink-2">От тях видеа (Reels с глас и субтитри)</span>
+            <select name="videosPerWeek" defaultValue={String(b.planVideosPerWeek)} className={`${selectCls} w-full`}>
+              {[0, 1, 2, 3].map((n) => (
+                <option key={n} value={n}>
+                  {n === 0 ? "без видеа" : `${n} седмично`}
+                </option>
+              ))}
+            </select>
           </label>
         </div>
         {conns.length > 0 && (

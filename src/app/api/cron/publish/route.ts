@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { continueProcessing, refreshStats, runDue } from "@/lib/publisher";
 import { createDueNewsletters, sendNewsletterBatches } from "@/lib/newsletter";
-import { extendPlans, fillVisuals, publishDuePlanPosts } from "@/lib/plan";
+import { continuePlanReels, extendPlans, fillVisuals, publishDuePlanPosts } from "@/lib/plan";
 
 export const maxDuration = 300;
 
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   if (!authorized(request)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const started = Date.now();
   // The monthly plan first: its posts have a set time.
-  const plan = { published: await publishDuePlanPosts().catch(() => 0), extended: 0, designed: 0 };
+  const plan = { published: await publishDuePlanPosts().catch(() => 0), reels: await continuePlanReels().catch(() => 0), extended: 0, designed: 0 };
   const processing = await continueProcessing();
   const run = await runDue(new Date(), 120_000);
   const stats = Date.now() - started < 220_000 ? await refreshStats(30) : 0;

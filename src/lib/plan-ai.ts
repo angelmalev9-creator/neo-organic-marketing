@@ -249,3 +249,27 @@ export async function reviewHero(post: { caption: string }, hero: string, image:
     return null;
   }
 }
+
+// ------------------------------------------------------------------ the Reel director
+const ReelSchema = z.object({
+  scenes: z
+    .array(
+      z.object({
+        voice: z.string().describe("What the voice-over says in this scene, in the post's language: one natural spoken sentence of 6-16 words. The first scene is the hook that stops the scroll."),
+        visual: z.string().describe("In English, an art director's brief for this scene's vertical 9:16 photo: one concrete, believable moment that shows what the voice says, the subject big and clearly lit, a real place that suits the business. No text, no logos, no real people."),
+      }),
+    )
+    .describe("4-5 scenes that tell one short story: hook, the problem or desire, how the business solves it, proof or detail, the invitation"),
+  cta: z.string().describe("The end card's button: 2-3 words in the post's language (\"Запази час\", \"Поръчай сега\")"),
+  headline: z.string().describe("The end card's line: 2-5 words in the post's language"),
+});
+export type ReelScript = z.infer<typeof ReelSchema>;
+
+/** A 15-25 second Reel for a post: scenes with voice-over lines and picture briefs. */
+export async function writeReelScript(opts: { brandName: string; industry: string; caption: string; language: string }): Promise<ReelScript> {
+  const lang = LANG[opts.language] ?? opts.language;
+  const instructions = `Ти си режисьорът на Reels в NEO. Правиш кратко вертикално видео (15–25 секунди) по публикацията: 4–5 сцени, всяка с едно изречение глас зад кадър (естествен говорим ${lang}, без емоджи и хаштагове) и кадър, който показва точно това. Първото изречение е кука, която спира скролването. Последното кани към действие. Само факти от публикацията и бранда: без измислени цени, отстъпки, отзиви или обещания; цените са само в евро (€). Кадрите са логични: героят прави това, за което е сцената, и използва нещата правилно; никакви случайни предмети, надписи или лога.`;
+  const input = `Бранд: ${clip(opts.brandName, 80)}${opts.industry ? " — " + clip(opts.industry, 120) : ""}\n\nПубликация:\n${clip(opts.caption, 1600)}`;
+  const out = await structure(ReelSchema, instructions, input);
+  return { ...out, scenes: out.scenes.filter((s) => s.voice.trim() && s.visual.trim()).slice(0, 5) };
+}

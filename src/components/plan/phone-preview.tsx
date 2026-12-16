@@ -6,6 +6,7 @@ export function PhonePreview({
   logoUrl,
   accent = "#0071e3",
   imageUrl,
+  videoUrl,
   caption,
   when,
   className = "",
@@ -14,6 +15,7 @@ export function PhonePreview({
   logoUrl?: string | null;
   accent?: string;
   imageUrl?: string | null;
+  videoUrl?: string | null;
   caption: string;
   when?: string;
   className?: string;
@@ -51,8 +53,10 @@ export function PhonePreview({
           </div>
           <span className="text-[18px] leading-none text-ink">···</span>
         </div>
-        <div className="relative aspect-[4/5] bg-canvas">
-          {imageUrl ? (
+        <div className={`relative bg-canvas ${videoUrl ? "aspect-[9/14]" : "aspect-[4/5]"}`}>
+          {videoUrl ? (
+            <video src={videoUrl} poster={imageUrl ?? undefined} autoPlay muted loop playsInline className="h-full w-full object-cover" />
+          ) : imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={imageUrl} alt="" className="h-full w-full object-cover" />
           ) : (

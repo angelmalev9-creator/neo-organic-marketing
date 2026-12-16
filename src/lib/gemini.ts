@@ -119,3 +119,41 @@ export async function geminiImage({ prompt, aspectRatio = "4:5", refs = [] }: { 
   if (last instanceof GeminiError && last.status === 429) throw new GeminiError("Gemini: изчерпан лимит за картинки. Ще опитаме пак по-късно.", 429);
   throw last instanceof Error ? last : new GeminiError("Gemini не върна картинка.");
 }
+
+// ------------------------------------------------------------------ voice
+const TTS_MODELS = ["gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts", "gemini-3-flash-tts", "gemini-2.5-pro-preview-tts", "gemini-2.5-pro-tts"];
+
+export async function speechModel(): Promise<string> {
+  let names: string[] = [];
+  try {
+    names = (await listModels()).map((m) => m.name);
+  } catch {}
+  return TTS_MODELS.find((m) => names.includes(m)) || names.find((n) => /tts/.test(n) && /flash/.test(n)) || names.find((n) => /tts/.test(n)) || TTS_MODELS[0];
+}
+
+/**
+ * A voice-over line read by Gemini's speech model. Returns raw 16-bit mono PCM and its rate.
+ * `style` tells the voice how to read (natural language, e.g. "warm and confident").
+ */
+export async function geminiSpeech(text: string, { voice = "Kore", style = "" }: { voice?: string; style?: string } = {}) {
+  const model = await speechModel();
+  const j = await geminiJson(
+    `${GEMINI}/models/${encodeURIComponent(model)}:generateContent`,
+    {
+      contents: [{ role: "user", parts: [{ text: style ? `${style}:\n${text}` : text }] }],
+      generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
+    },
+    90_000,
+  );
+  const hit = findImage(j); // the same inline-data search finds the audio part
+  if (!hit) throw new GeminiError("Gemini не върна глас.");
+  let rate = Number((hit.mime.match(/rate=(\d+)/) ?? [])[1] ?? 24000);
+  let pcm = Buffer.from(hit.data, "base64");
+  if (pcm.subarray(0, 4).toString("latin1") === "RIFF") {
+    // A WAV file: its rate from the header, its samples after it.
+    rate = pcm.readUInt32LE(24);
+    const at = pcm.indexOf("data", 12, "latin1");
+    pcm = pcm.subarray(at + 8);
+  }
+  return { pcm, rate, seconds: pcm.length / 2 / rate, model };
+}

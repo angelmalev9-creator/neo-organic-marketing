@@ -14,7 +14,10 @@ import { scanSite } from "./site-scan";
 import type { BrandKit } from "./db/schema";
 import { decrypt } from "./crypto";
 import { publishFacebookPhoto, publishInstagramImage } from "./channels/meta";
-import { telegramPhoto } from "./channels/telegram";
+import { telegram, telegramPhoto } from "./channels/telegram";
+import { facebookPage, instagram } from "./channels/meta";
+import { buildReelAssets, renderReel, type ReelAssets } from "./video/reel";
+import type { ContentItem, Publication } from "./db/schema";
 import { discourseTopic } from "./channels/discourse";
 
 // The monthly plan: NEO learns the business, writes a month of posts, designs a 4:5 visual
@@ -178,10 +181,15 @@ export async function createMonthlyPlan(bizId: string) {
       rejected,
     });
     if (!posts.length) throw new Error("AI не върна публикации.");
+    // Some posts of every week are Reels (voice-over, captions, cuts): spread evenly.
+    const perWeek = Math.min(7, Math.max(1, b.planPostsPerWeek || 4));
+    const videos = Math.min(perWeek, Math.max(0, b.planVideosPerWeek ?? 1));
+    const isVideo = (i: number) => videos > 0 && Math.floor(((i + 1) * videos) / perWeek) > Math.floor((i * videos) / perWeek);
     await db.insert(schema.planPosts).values(
       posts.map((p, i) => ({
         businessId: b.id,
         scheduledAt: slots[i],
+        format: isVideo(i) ? "video" : "image",
         status: b.planAutoApprove ? "approved" : "draft",
         topic: p.topic,
         pillar: p.pillar,
@@ -240,6 +248,7 @@ async function claimVisual(postId: string) {
 export async function designPostVisual(postId: string, { variant = 0, avoid = "" }: { variant?: number; avoid?: string } = {}) {
   const post = await claimVisual(postId);
   if (!post) return null;
+  if (post.format === "video") return designReel(post);
   try {
     const b = await loadBusiness(post.businessId);
     const brand = b.brand;
@@ -299,6 +308,57 @@ export async function designPostVisual(postId: string, { variant = 0, avoid = ""
   }
 }
 
+/**
+ * A Reel in two steps (each fits in one server call): first the script, the scene pictures and
+ * the voice; then the video itself. Between the steps the post waits as "pending".
+ */
+async function designReel(post: PlanPost) {
+  try {
+    const b = await loadBusiness(post.businessId);
+    const design = (post.design ?? {}) as { video?: ReelAssets & { rendered?: boolean } };
+    if (!design.video?.scenes?.length) {
+      const video = await buildReelAssets({
+        postId: post.id,
+        bizId: b.id,
+        brandName: b.name,
+        industry: b.brand?.industry ?? "",
+        style: [b.brand?.style, b.brand?.avoid && `Avoid: ${b.brand.avoid}`].filter(Boolean).join(" "),
+        caption: post.caption,
+        language: b.language,
+        upload,
+      });
+      await db
+        .update(schema.planPosts)
+        .set({ design: { ...design, video }, visualStatus: "pending", updatedAt: new Date() })
+        .where(eq(schema.planPosts.id, post.id));
+      return { stage: "assets" };
+    }
+    const logo = await logoFor(b);
+    const r = await renderReel({
+      postId: post.id,
+      bizId: b.id,
+      assets: design.video,
+      brand: {
+        name: b.name,
+        accent: b.brand?.accent ?? "#2f6fed",
+        website: b.websiteUrl,
+        phone: b.brand?.phone ?? "",
+        logo: logo ? { src: `data:${logo.info.kind === "svg" ? "image/svg+xml" : logo.info.kind === "png" ? "image/png" : "image/jpeg"};base64,${logo.data.toString("base64")}`, w: Math.round(logo.info.aspect * 100), h: 100 } : null,
+      },
+      upload,
+    });
+    await db
+      .update(schema.planPosts)
+      .set({ videoUrl: r.videoUrl, imageUrl: r.coverUrl, design: { ...design, video: { ...design.video, rendered: true, seconds: r.seconds, bytes: r.bytes } }, visualStatus: "done", visualError: null, updatedAt: new Date() })
+      .where(eq(schema.planPosts.id, post.id));
+    await dropBlobs([post.videoUrl, post.imageUrl]);
+    return { videoUrl: r.videoUrl };
+  } catch (e) {
+    await db.update(schema.planPosts).set({ visualStatus: "failed", visualError: msg(e), updatedAt: new Date() }).where(eq(schema.planPosts.id, post.id));
+    throw e;
+  }
+}
+
 /** Draws the visual again with new words (same picture, same look): for edits by the owner. */
 export async function redrawPostVisual(postId: string, words: { headline?: string; sub?: string; cta?: string }) {
   const [post] = await db.select().from(schema.planPosts).where(eq(schema.planPosts.id, postId));
@@ -337,7 +397,7 @@ export async function nextVisualToDesign(bizId?: string) {
         inArray(schema.planPosts.status, ["draft", "approved"]),
         or(
           eq(schema.planPosts.visualStatus, "pending"),
-          and(eq(schema.planPosts.visualStatus, "failed"), lt(schema.planPosts.visualAttempts, 3)),
+          and(eq(schema.planPosts.visualStatus, "failed"), lt(schema.planPosts.visualAttempts, 4)),
           and(eq(schema.planPosts.visualStatus, "running"), lt(schema.planPosts.visualStartedAt, new Date(Date.now() - 8 * 60_000))),
         ),
       ),
@@ -368,6 +428,7 @@ export async function publishPlanPost(postId: string) {
   if (!post) return null;
   const b = await loadBusiness(post.businessId);
   const targets = await planTargets(b);
+  if (post.format === "video" && post.videoUrl) return startPlanReel(post, targets);
   const results: Record<string, PlanResult> = { ...(post.results ?? {}) };
   for (const conn of targets) {
     if (results[conn.id]?.status === "published") continue;
@@ -403,6 +464,114 @@ export async function publishPlanPost(postId: string) {
     })
     .where(eq(schema.planPosts.id, post.id));
   return { ok, results };
+}
+
+// ------------------------------------------------------------------ Reels
+// The Reel publishers (Facebook Reels, Instagram Reels, Telegram video) were written for content
+// items; a plan post is given to them in the same shape.
+function reelItem(post: PlanPost, bytes: number): ContentItem {
+  return {
+    id: post.id,
+    folderId: post.id,
+    businessId: post.businessId,
+    title: post.topic || "Reel",
+    fileUrl: post.videoUrl ?? "",
+    filePath: "",
+    mimeType: "video/mp4",
+    sizeBytes: bytes,
+    caption: post.caption,
+    scheduleMode: "per_day",
+    perDay: 1,
+    intervalHours: 24,
+    windowStart: 9,
+    windowEnd: 22,
+    active: false,
+    nextRunAt: null,
+    lastRunAt: null,
+    createdAt: post.createdAt,
+  };
+}
+type ReelResult = PlanResult & { processing?: boolean; meta?: Record<string, unknown> };
+const reelChannels: Record<string, typeof facebookPage> = { facebook_page: facebookPage, instagram, telegram };
+
+async function startPlanReel(post: PlanPost, targets: Connection[]) {
+  const bytes = Number(((post.design ?? {}) as { video?: { bytes?: number } }).video?.bytes ?? 15_000_000);
+  const results: Record<string, ReelResult> = { ...((post.results ?? {}) as Record<string, ReelResult>) };
+  for (const conn of targets) {
+    if (results[conn.id]?.status === "published" || results[conn.id]?.processing) continue;
+    const at = new Date().toISOString();
+    try {
+      const token = decrypt(conn.accessTokenEnc);
+      if (conn.kind === "discourse") {
+        const r = await discourseTopic(conn.url, token, post.topic || post.caption.split("\n")[0], `${post.caption}\n\n${post.videoUrl}`, post.imageUrl ?? "", (conn.meta?.categoryId as string | null) ?? null);
+        results[conn.id] = { status: "published", kind: conn.kind, name: conn.name, id: r.id, url: r.url, at };
+        continue;
+      }
+      const ch = reelChannels[conn.kind];
+      if (!ch) continue;
+      const r = await ch.publish({ conn, token }, reelItem(post, bytes), post.caption);
+      results[conn.id] =
+        r.status === "published"
+          ? { status: "published", kind: conn.kind, name: conn.name, id: r.externalId, url: r.externalUrl, at }
+          : { status: "published", processing: true, kind: conn.kind, name: conn.name, id: r.externalId, meta: r.meta ?? {}, at };
+    } catch (e) {
+      results[conn.id] = { status: "failed", kind: conn.kind, name: conn.name, error: msg(e).slice(0, 400), at };
+    }
+  }
+  return finishPlanReel(post, results, targets.length);
+}
+
+async function finishPlanReel(post: PlanPost, results: Record<string, ReelResult>, targetCount: number) {
+  const list = Object.values(results);
+  const waiting = list.some((r) => r.processing);
+  const ok = list.some((r) => r.status === "published" && !r.processing);
+  const failed = list.filter((r) => r.status === "failed");
+  await db
+    .update(schema.planPosts)
+    .set({
+      status: waiting ? "publishing" : ok ? "published" : "failed",
+      results,
+      error: !targetCount ? "Няма свързан канал за плана." : failed.length ? failed.map((f) => `${f.name}: ${f.error}`).join(" · ").slice(0, 600) : null,
+      publishedAt: !waiting && ok ? new Date() : null,
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.planPosts.id, post.id));
+  return { ok, results };
+}
+
+/** Finishes Reels that Facebook or Instagram were still processing. */
+export async function continuePlanReels(limit = 10) {
+  const rows = await db
+    .select()
+    .from(schema.planPosts)
+    .where(and(eq(schema.planPosts.status, "publishing"), eq(schema.planPosts.format, "video")))
+    .orderBy(asc(schema.planPosts.updatedAt))
+    .limit(limit);
+  let done = 0;
+  for (const post of rows) {
+    const results = { ...((post.results ?? {}) as Record<string, ReelResult>) };
+    const conns = await db.select().from(schema.connections).where(inArray(schema.connections.id, Object.keys(results)));
+    for (const [id, r] of Object.entries(results)) {
+      if (!r.processing) continue;
+      const conn = conns.find((c) => c.id === id);
+      const ch = conn ? reelChannels[conn.kind] : undefined;
+      if (!conn || !ch?.continue) {
+        results[id] = { ...r, processing: false, status: "failed", error: "Каналът вече не е свързан." };
+        continue;
+      }
+      try {
+        const pub = { meta: r.meta ?? {}, caption: post.caption, externalId: r.id ?? null } as unknown as Publication;
+        const res = await ch.continue({ conn, token: decrypt(conn.accessTokenEnc) }, pub);
+        if (res) results[id] = { status: "published", kind: r.kind, name: r.name, id: res.externalId ?? r.id, url: res.externalUrl, at: new Date().toISOString() };
+        else if (Date.now() - new Date(r.at).getTime() > 2 * 3600_000) results[id] = { ...r, processing: false, status: "failed", error: "Видеото не се обработи за 2 часа." };
+      } catch (e) {
+        results[id] = { ...r, processing: false, status: "failed", error: msg(e).slice(0, 400) };
+      }
+    }
+    await finishPlanReel(post, results, Object.keys(results).length);
+    done++;
+  }
+  return done;
 }
 
 /** Publishes approved posts whose time has come. A post that waited over 6 hours for a channel or a visual is skipped. */

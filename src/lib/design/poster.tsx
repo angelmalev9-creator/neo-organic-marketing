@@ -36,7 +36,7 @@ function Icon({ d, size, color, sw = 2 }: { d: string; size: number; color: stri
 type TextOpts = { font: FontKey; lh: number; ls?: number; color: string; em?: string; align?: "left" | "center" | "right"; shadow?: string };
 
 /** Fitted lines, each drawn as its own row so the result is exactly what was measured. */
-function Lines({ f, o }: { f: Fitted; o: TextOpts }) {
+export function Lines({ f, o }: { f: Fitted; o: TextOpts }) {
   const ls = (o.ls ?? 0) * f.size;
   const space = measure(" ", o.font, f.size, o.ls ?? 0);
   return (
@@ -57,7 +57,7 @@ function Lines({ f, o }: { f: Fitted; o: TextOpts }) {
   );
 }
 
-function Cta({ text, bg, ink, size = 30 }: { text: string; bg: string; ink: string; size?: number }) {
+export function Cta({ text, bg, ink, size = 30 }: { text: string; bg: string; ink: string; size?: number }) {
   if (!text) return null;
   const circle = Math.round(size * 1.93);
   return (

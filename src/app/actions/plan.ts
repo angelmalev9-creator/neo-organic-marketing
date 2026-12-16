@@ -35,9 +35,10 @@ export async function savePlanSettings(_: FormState, form: FormData): Promise<Fo
   const time = String(form.get("time") ?? "10:00");
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { error: "Въведете час във формат 10:00." };
   const targets = form.getAll("target").map(String);
+  const videos = Math.min(perWeek, Math.max(0, Number(form.get("videosPerWeek")) || 0));
   await db
     .update(schema.businesses)
-    .set({ planPostsPerWeek: perWeek, planTime: time, planAutoApprove: form.get("autoApprove") === "on", planNetworks: targets })
+    .set({ planPostsPerWeek: perWeek, planVideosPerWeek: videos, planTime: time, planAutoApprove: form.get("autoApprove") === "on", planNetworks: targets })
     .where(eq(schema.businesses.id, b.id));
   refresh();
   return { ok: "Запазено. Важи за следващия план." };

@@ -17,7 +17,7 @@ const FONT_FILES: { file: string; name: string; weight: 500 | 600 | 700 | 800 | 
 ];
 
 let fontsCache: Promise<{ name: string; data: ArrayBuffer; weight: 500 | 600 | 700 | 800 | 900; style: "normal" }[]> | null = null;
-function fonts() {
+export function fonts() {
   fontsCache ??= Promise.all(
     FONT_FILES.map(async (f) => {
       const buf = await readFile(path.join(process.cwd(), "src", "assets", "fonts", f.file));

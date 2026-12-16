@@ -22,11 +22,18 @@ export async function POST(request: Request) {
       if (!post) return Response.json({ error: "Няма такава публикация." }, { status: 404 });
       const spec = (post.design as { spec?: PosterSpec } | null)?.spec;
       opts = { variant: post.visualAttempts, avoid: spec?.layout ?? "" };
+      // A new Reel starts from a new script, new scenes and a new voice.
+      if (r.body.again === true && post.format === "video") {
+        const { video: _old, ...rest } = (post.design ?? {}) as Record<string, unknown>;
+        void _old;
+        await db.update(schema.planPosts).set({ design: rest }).where(eq(schema.planPosts.id, post.id));
+      }
     } else {
       id = (await nextVisualToDesign(r.business.id)) ?? "";
     }
-    const done = id ? !!(await designPostVisual(id, opts)) : false;
-    return Response.json({ ok: true, done, next: !!(await nextVisualToDesign(r.business.id)) });
+    const result = id ? await designPostVisual(id, opts) : null;
+    const stage = result && "stage" in result ? result.stage : result ? "done" : "";
+    return Response.json({ ok: true, done: !!result, stage, next: !!(await nextVisualToDesign(r.business.id)) });
   } catch (e) {
     return Response.json({ error: errorText(e), next: !!(await nextVisualToDesign(r.business.id).catch(() => null)) }, { status: 500 });
   }

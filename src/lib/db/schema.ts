@@ -93,6 +93,7 @@ export const businesses = pgTable("businesses", {
   // connection ids to publish to; empty = every enabled Facebook Page and Instagram account
   planNetworks: jsonb("plan_networks").$type<string[]>().notNull().default([]),
   planAutoApprove: boolean("plan_auto_approve").notNull().default(false),
+  planVideosPerWeek: integer("plan_videos_per_week").notNull().default(1),
   planStatus: text("plan_status").notNull().default("none"), // none | running | done | failed
   planError: text("plan_error"),
   planStartedAt: timestamp("plan_started_at", { withTimezone: true }),
@@ -251,6 +252,9 @@ export const planPosts = pgTable(
     pillar: text("pillar").notNull().default(""),
     caption: text("caption").notNull().default(""),
     imageIdea: text("image_idea").notNull().default(""),
+    // image (a 4:5 visual) | video (a Reel with voice-over and captions)
+    format: text("format").notNull().default("image"),
+    videoUrl: text("video_url"),
     design: jsonb("design").$type<Record<string, unknown> | null>(),
     // pending | running | done | failed
     visualStatus: text("visual_status").notNull().default("pending"),

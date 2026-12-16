@@ -47,8 +47,10 @@ export default async function PlanPostPage({ params }: { params: Promise<{ id: s
       </Link>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,460px)_1fr]">
         <div>
-          <div className="relative aspect-[4/5] overflow-hidden rounded-[24px] bg-canvas shadow-float ring-1 ring-black/[0.05]">
-            {p.imageUrl ? (
+          <div className={`relative overflow-hidden rounded-[24px] bg-canvas shadow-float ring-1 ring-black/[0.05] ${p.format === "video" ? "mx-auto aspect-[9/16] max-w-[380px]" : "aspect-[4/5]"}`}>
+            {p.videoUrl ? (
+              <video src={p.videoUrl} poster={p.imageUrl ?? undefined} controls playsInline className="h-full w-full bg-black object-contain" />
+            ) : p.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={p.imageUrl} alt={p.topic} className="h-full w-full object-cover" />
             ) : (
@@ -56,7 +58,7 @@ export default async function PlanPostPage({ params }: { params: Promise<{ id: s
                 <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-canvas via-white to-canvas" />
                 <div className="relative flex flex-col items-center gap-2">
                   <IconSparkles size={26} className="text-primary" />
-                  <span className="text-sm font-medium text-ink-2">{p.visualStatus === "failed" ? "Визията не стана" : "AI рисува визията…"}</span>
+                  <span className="text-sm font-medium text-ink-2">{p.visualStatus === "failed" ? (p.format === "video" ? "Видеото не стана" : "Визията не стана") : p.format === "video" ? "AI прави видеото (2–4 минути)…" : "AI рисува визията…"}</span>
                   {p.visualError && <span className="max-w-xs text-xs text-danger">{p.visualError}</span>}
                 </div>
               </div>
@@ -64,9 +66,9 @@ export default async function PlanPostPage({ params }: { params: Promise<{ id: s
           </div>
           {!locked && (
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <VisualAgain businessId={b.id} postId={p.id} label={p.imageUrl ? "Нова визия" : "Нарисувай визията"} />
-              {p.imageUrl && (
-                <a href={p.imageUrl} download className={btnGhostCls}>
+              <VisualAgain businessId={b.id} postId={p.id} label={p.format === "video" ? (p.videoUrl ? "Ново видео" : "Направи видеото") : p.imageUrl ? "Нова визия" : "Нарисувай визията"} />
+              {(p.videoUrl || p.imageUrl) && (
+                <a href={p.videoUrl ?? p.imageUrl ?? undefined} download className={btnGhostCls}>
                   Свали
                 </a>
               )}
@@ -140,7 +142,7 @@ export default async function PlanPostPage({ params }: { params: Promise<{ id: s
             </ActionForm>
           </Card>
 
-          {spec && !locked && (
+          {spec && !locked && p.format !== "video" && (
             <Card title="Думите върху визията">
               <ActionForm action={redrawPlanVisual} submit="Пречертай визията" pendingText="Чертая…" className="space-y-3" buttonClass={btnGhostCls}>
                 <input type="hidden" name="id" value={p.id} />
