@@ -2,7 +2,7 @@ import Link from "next/link";
 import { and, asc, eq, gte } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireBusiness } from "@/lib/business";
-import { PLAN_KINDS, planTargets } from "@/lib/plan";
+import { PLAN_KINDS, planTargets, VISUALS_AHEAD_DAYS } from "@/lib/plan";
 import { localDate } from "@/lib/schedule";
 import type { Business, Connection, PlanPost } from "@/lib/db/schema";
 import { approveAll, savePlanSettings, toggleAutopilot } from "@/app/actions/plan";
@@ -42,8 +42,11 @@ export default async function PlanHome() {
 
   const plan = posts.filter((p) => p.status !== "skipped" || p.scheduledAt > new Date());
   const drafts = posts.filter((p) => p.status === "draft").length;
-  const pending = posts.filter((p) => ["draft", "approved"].includes(p.status) && p.visualStatus !== "done").length;
-  const withVisual = posts.filter((p) => ["draft", "approved"].includes(p.status)).length;
+  // Visuals are made for the next five weeks; later posts get theirs as their time comes nearer.
+  const horizon = Date.now() + VISUALS_AHEAD_DAYS * 86400_000;
+  const near = posts.filter((p) => ["draft", "approved"].includes(p.status) && p.scheduledAt.getTime() < horizon);
+  const pending = near.filter((p) => p.visualStatus !== "done").length;
+  const withVisual = near.length;
   const published = posts.filter((p) => p.status === "published").length;
   const next = posts.find((p) => p.status === "approved" && p.scheduledAt > new Date());
   const preview = next ?? posts.find((p) => ["draft", "approved"].includes(p.status) && p.scheduledAt > new Date()) ?? posts[0];

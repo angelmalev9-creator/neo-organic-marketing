@@ -4,8 +4,8 @@ import { geminiImage } from "@/lib/gemini";
 import { posterBrief, reviewHero } from "@/lib/plan-ai";
 import { guessPalette, scanSite } from "@/lib/site-scan";
 import { findLogo, logoFromUpload } from "@/lib/design/logo";
-import { put } from "@vercel/blob";
-import { and, asc, count, eq, ne } from "drizzle-orm";
+import { del, put } from "@vercel/blob";
+import { and, asc, count, eq, gt, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { buildReelAssets, renderReel, type ReelAssets } from "@/lib/video/reel";
 
@@ -90,6 +90,30 @@ export async function GET(request: Request) {
     const [biz] = await db.select({ planStatus: schema.businesses.planStatus, planError: schema.businesses.planError }).from(schema.businesses).where(eq(schema.businesses.id, q.get("queue") ?? ""));
     const [{ total }] = await db.select({ total: count() }).from(schema.planPosts).where(eq(schema.planPosts.businessId, q.get("queue") ?? ""));
     return Response.json({ now: new Date().toISOString(), total, biz, open: rows.map(({ design, ...r }) => ({ ...r, hasScenes: !!(design as { video?: { scenes?: unknown[] } } | null)?.video?.scenes?.length })) });
+  }
+  if (q.get("batches")) {
+    // When a business's plan posts were made, in groups (preview only).
+    const biz = q.get("batches") ?? "";
+    const rows = await db
+      .select({ made: sql<string>`date_trunc('minute', ${schema.planPosts.createdAt})`, n: count(), first: sql<string>`min(${schema.planPosts.scheduledAt})`, last: sql<string>`max(${schema.planPosts.scheduledAt})`, approved: sql<number>`sum(case when ${schema.planPosts.status} <> 'draft' then 1 else 0 end)` })
+      .from(schema.planPosts)
+      .where(eq(schema.planPosts.businessId, biz))
+      .groupBy(sql`1`)
+      .orderBy(sql`1`);
+    return Response.json({ rows });
+  }
+  if (q.get("cleanup") && q.get("after") && q.get("confirm") === "yes") {
+    // Takes out the draft posts a runaway plan extension made after a moment (preview only, by hand).
+    const biz = q.get("cleanup") ?? "";
+    const after = new Date(q.get("after") ?? "");
+    if (Number.isNaN(after.getTime())) return Response.json({ error: "bad time" }, { status: 400 });
+    const gone = await db
+      .delete(schema.planPosts)
+      .where(and(eq(schema.planPosts.businessId, biz), eq(schema.planPosts.status, "draft"), gt(schema.planPosts.createdAt, after)))
+      .returning({ id: schema.planPosts.id, imageUrl: schema.planPosts.imageUrl, heroUrl: schema.planPosts.heroUrl, videoUrl: schema.planPosts.videoUrl });
+    const files = gone.flatMap((g) => [g.imageUrl, g.heroUrl, g.videoUrl]).filter((u): u is string => !!u && u.includes("blob.vercel-storage.com"));
+    if (files.length) await del(files).catch(() => {});
+    return Response.json({ deleted: gone.length, files: files.length });
   }
   if (q.get("scan") === "1") {
     // Which image the logo finder takes from a site, and why.

@@ -8,6 +8,7 @@ import type { PosterSpec } from "@/lib/design/style";
 import { redrawPlanVisual, setPostStatus, updatePlanPost } from "@/app/actions/plan";
 import { ActionForm } from "@/components/action-form";
 import { VisualAgain } from "@/components/plan/visual-again";
+import { PostWorker } from "@/components/plan/post-worker";
 import { IconChevron, IconSparkles } from "@/components/icons";
 import { Card, btnCls, btnDangerCls, btnGhostCls, inputCls } from "@/components/ui";
 
@@ -56,10 +57,16 @@ export default async function PlanPostPage({ params }: { params: Promise<{ id: s
             ) : (
               <div className="absolute inset-0 grid place-items-center text-center">
                 <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-canvas via-white to-canvas" />
-                <div className="relative flex flex-col items-center gap-2">
+                <div className="relative flex flex-col items-center gap-3">
                   <IconSparkles size={26} className="text-primary" />
-                  <span className="text-sm font-medium text-ink-2">{p.visualStatus === "failed" ? (p.format === "video" ? "Видеото не стана" : "Визията не стана") : p.format === "video" ? "AI прави видеото (2–4 минути)…" : "AI рисува визията…"}</span>
-                  {p.visualError && <span className="max-w-xs text-xs text-danger">{p.visualError}</span>}
+                  {p.visualStatus === "failed" || locked ? (
+                    <>
+                      <span className="text-sm font-medium text-ink-2">{p.visualStatus === "failed" ? (p.format === "video" ? "Видеото не стана" : "Визията не стана") : "Няма визия"}</span>
+                      {p.visualError && <span className="max-w-xs text-xs text-danger">{p.visualError}</span>}
+                    </>
+                  ) : (
+                    <PostWorker businessId={b.id} postId={p.id} video={p.format === "video"} />
+                  )}
                 </div>
               </div>
             )}

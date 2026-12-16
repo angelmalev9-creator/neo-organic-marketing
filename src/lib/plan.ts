@@ -132,7 +132,7 @@ async function logoFor(b: Business): Promise<LogoImage | null> {
 
 // ------------------------------------------------------------------ the plan
 /** Writes the next 30 days of posts (after the last planned one) and starts the autopilot. */
-export async function createMonthlyPlan(bizId: string) {
+export async function createMonthlyPlan(bizId: string, { onlyIfEndsBefore }: { onlyIfEndsBefore?: Date } = {}) {
   const b = await loadBusiness(bizId);
   if (!b.analysis || !b.brand) throw new Error("Първо AI трябва да научи бизнеса.");
   const claimed = await db
@@ -153,6 +153,11 @@ export async function createMonthlyPlan(bizId: string) {
       .from(schema.planPosts)
       .where(and(eq(schema.planPosts.businessId, b.id), ne(schema.planPosts.status, "skipped")));
     const lastAt = last?.at ? new Date(last.at) : null;
+    // An extension never adds a month to a plan that still runs for longer.
+    if (onlyIfEndsBefore && lastAt && lastAt > onlyIfEndsBefore) {
+      await db.update(schema.businesses).set({ planStatus: "done" }).where(eq(schema.businesses.id, b.id));
+      return 0;
+    }
     const from = lastAt && lastAt.getTime() > Date.now() ? lastAt : new Date();
     const slots = planSlots(b, from, 30);
     if (!slots.length) throw new Error("Няма дати за публикуване.");
@@ -406,6 +411,7 @@ export async function nextVisualToDesign(bizId?: string) {
       and(
         bizId ? eq(schema.planPosts.businessId, bizId) : undefined,
         inArray(schema.planPosts.status, ["draft", "approved"]),
+        lt(schema.planPosts.scheduledAt, new Date(Date.now() + VISUALS_AHEAD_DAYS * 86400_000)),
         or(
           eq(schema.planPosts.visualStatus, "pending"),
           and(eq(schema.planPosts.visualStatus, "failed"), lt(schema.planPosts.visualAttempts, 4)),
@@ -618,21 +624,35 @@ export async function publishDuePlanPosts(now = new Date(), limit = 10) {
 
 /** Writes the next month for active plans whose last post is less than a week away. */
 export async function extendPlans(limit = 1) {
-  const soon = new Date(Date.now() + 7 * 86400_000);
-  const rows = await db
-    .select({ id: schema.businesses.id, last: sql<Date | null>`(select max(p.scheduled_at) from plan_posts p where p.business_id = ${schema.businesses.id} and p.status <> 'skipped')` })
+  const soon = new Date(Date.now() + EXTEND_WITHIN_DAYS * 86400_000);
+  const active = await db
+    .select({ id: schema.businesses.id })
     .from(schema.businesses)
     .where(and(eq(schema.businesses.planActive, true), isNotNull(schema.businesses.brand)));
+  if (!active.length) return 0;
+  // When each plan ends: its last post that was not taken out.
+  const ends = await db
+    .select({ biz: schema.planPosts.businessId, last: sql<Date | null>`max(${schema.planPosts.scheduledAt})` })
+    .from(schema.planPosts)
+    .where(and(inArray(schema.planPosts.businessId, active.map((a) => a.id)), ne(schema.planPosts.status, "skipped")))
+    .groupBy(schema.planPosts.businessId);
   let made = 0;
-  for (const r of rows) {
+  for (const a of active) {
     if (made >= limit) break;
-    if (r.last && new Date(r.last) > soon) continue;
+    const last = ends.find((e) => e.biz === a.id)?.last;
+    // Only a plan that has posts and ends within a week gets its next month.
+    if (!last || new Date(last) > soon) continue;
     try {
-      if (await createMonthlyPlan(r.id)) made++;
+      if (await createMonthlyPlan(a.id, { onlyIfEndsBefore: soon })) made++;
     } catch {}
   }
   return made;
 }
+
+/** A plan gets its next month when it has less than this many days left. */
+const EXTEND_WITHIN_DAYS = 7;
+/** Visuals are made for posts up to this many days ahead (later ones when their time comes nearer). */
+export const VISUALS_AHEAD_DAYS = 35;
 
 /** Designs missing visuals while there is time left (one visual can take up to ~100 s). */
 export async function fillVisuals(started: number, budgetMs: number) {
