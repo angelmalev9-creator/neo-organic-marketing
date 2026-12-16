@@ -7,7 +7,7 @@ import { CHANNELS } from "./channels";
 import { PUBLISH_KINDS } from "./channel-labels";
 import { googleToken } from "./channels/youtube";
 import { computeNextRun } from "./schedule";
-import { captionForVideo } from "./ai";
+import { aiConfigured, captionForVideo } from "./ai";
 import { boostVideo } from "./channels/meta";
 
 export async function tokenFor(conn: Connection): Promise<string> {
@@ -32,7 +32,7 @@ function errMessage(e: unknown) {
 
 async function ensureCaption(item: ContentItem, biz: Business): Promise<string> {
   if (item.caption.trim()) return item.caption;
-  if (!process.env.ANTHROPIC_API_KEY) return item.title;
+  if (!aiConfigured()) return item.title;
   try {
     const caption = await captionForVideo(biz.analysis ?? null, biz.name, biz.language, item.title);
     await db.update(schema.contentItems).set({ caption }).where(eq(schema.contentItems.id, item.id));

@@ -1,58 +1,78 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { ApiError, FinishReason, GoogleGenAI, type GenerateContentParameters, type GenerateContentResponse } from "@google/genai";
 import { z } from "zod";
 import type { Analysis } from "./db/schema";
 
-const MODEL = process.env.ANTHROPIC_MODEL ?? "claude-opus-5-5";
+const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
+const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL ?? "gemini-3.6-flash";
 
-function client() {
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY не е зададен.");
-  return new Anthropic();
+export function aiConfigured() {
+  return Boolean(process.env.GEMINI_API_KEY);
 }
 
-/** Free-form research with web search + fetch; returns the model's final text. */
-async function research(prompt: string, maxSearches = 8): Promise<string> {
-  const anthropic = client();
-  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: prompt }];
-  for (let i = 0; i < 6; i++) {
-    const stream = anthropic.beta.messages.stream({
-      model: MODEL,
-      max_tokens: 32000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "medium" },
-      tools: [
-        { type: "web_search_20260318", name: "web_search", max_uses: maxSearches },
-        { type: "web_fetch_20260318", name: "web_fetch", max_uses: 6 },
-      ],
-      messages,
-    });
-    const msg = await stream.finalMessage();
-    if (msg.stop_reason === "refusal") throw new Error("AI отказа заявката.");
-    if (msg.stop_reason === "pause_turn") {
-      messages.push({ role: "assistant", content: msg.content });
-      continue;
-    }
-    return msg.content
-      .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
-      .map((b) => b.text)
-      .join("\n")
-      .trim();
+function client() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("GEMINI_API_KEY не е зададен.");
+  return new GoogleGenAI({ apiKey });
+}
+
+/** Calls the main model; on overload, rate limit or a missing model, tries the fallback model once. */
+async function generate(params: Omit<GenerateContentParameters, "model">): Promise<GenerateContentResponse> {
+  const ai = client();
+  try {
+    return await ai.models.generateContent({ ...params, model: MODEL });
+  } catch (e) {
+    const retryable = e instanceof ApiError && (e.status === 404 || e.status === 429 || e.status >= 500);
+    if (!retryable || FALLBACK_MODEL === MODEL) throw e;
+    return ai.models.generateContent({ ...params, model: FALLBACK_MODEL });
   }
-  throw new Error("Проучването не приключи навреме.");
+}
+
+function textOf(res: GenerateContentResponse): string {
+  const candidate = res.candidates?.[0];
+  if (res.promptFeedback?.blockReason || candidate?.finishReason === FinishReason.SAFETY) {
+    throw new Error("AI отказа заявката.");
+  }
+  const text = res.text?.trim();
+  if (!text) throw new Error("AI не върна отговор.");
+  return text;
+}
+
+/** Free-form research with Google Search and page reading; returns the model's text plus the sources it used. */
+async function research(prompt: string): Promise<string> {
+  const res = await generate({
+    contents: prompt,
+    config: { tools: [{ googleSearch: {} }, { urlContext: {} }] },
+  });
+  const text = textOf(res);
+  const sources = (res.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [])
+    .map((c) => c.web)
+    .filter((w): w is { uri: string; title?: string } => Boolean(w?.uri))
+    .map((w) => `- ${w.title ?? ""} ${w.uri}`.trim());
+  return sources.length ? `${text}\n\nSources:\n${[...new Set(sources)].join("\n")}` : text;
+}
+
+function jsonSchemaFor(schema: z.ZodType) {
+  const { $schema: _drop, ...rest } = z.toJSONSchema(schema) as Record<string, unknown>;
+  void _drop;
+  return rest;
 }
 
 async function structure<T extends z.ZodType>(schema: T, instructions: string, input: string): Promise<z.infer<T>> {
-  const res = await client().messages.parse({
-    model: MODEL,
-    max_tokens: 16000,
-    output_config: { effort: "low", format: zodOutputFormat(schema) },
-    messages: [{ role: "user", content: `${instructions}\n\n<material>\n${input}\n</material>` }],
+  const res = await generate({
+    contents: `${instructions}\n\n<material>\n${input}\n</material>`,
+    config: { responseMimeType: "application/json", responseJsonSchema: jsonSchemaFor(schema) },
   });
-  if (res.stop_reason === "refusal") throw new Error("AI отказа заявката.");
-  if (!res.parsed_output) throw new Error("AI не върна валиден отговор.");
-  return res.parsed_output as z.infer<T>;
+  let data: unknown;
+  try {
+    data = JSON.parse(textOf(res));
+  } catch (e) {
+    if (e instanceof SyntaxError) throw new Error("AI не върна валиден отговор.");
+    throw e;
+  }
+  const parsed = schema.safeParse(data);
+  if (!parsed.success) throw new Error("AI не върна валиден отговор.");
+  return parsed.data;
 }
 
 const AnalysisSchema = z.object({
@@ -70,7 +90,7 @@ export async function analyzeBusiness(websiteUrl: string, name: string, language
   const today = new Date().toISOString().slice(0, 10);
   const notes = await research(
     `Today is ${today}. You are a senior organic-marketing strategist.
-Study the business "${name}" at ${websiteUrl}. Fetch the website (home page and the most relevant product/service/pricing pages).
+Study the business "${name}" at ${websiteUrl}. Read the website (home page and the most relevant product/service/pricing pages).
 Then search the web for what is happening right now in this niche (in the business's market and language: ${language}).
 
 Report, with specifics drawn from what you read:
@@ -78,7 +98,7 @@ Report, with specifics drawn from what you read:
 2. 3-5 customer segments and what each wants.
 3. The most common problems these customers have.
 4. The main reasons people hesitate or don't buy (objections), and how to answer each.
-5. 5-8 current trends, news or discussions in the niche from the last few months, each with its source URL.
+5. 5-8 current trends, news or discussions in the niche from the last few months, each with the full URL of its source page written out.
 6. Keywords and phrases customers actually use.
 7. The brand's tone of voice.
 8. 10 concrete organic content ideas (short videos and posts) that address the problems and objections.`,
@@ -137,7 +157,6 @@ export async function findForums(analysis: Analysis | null, name: string, websit
 Include forums (especially Discourse-based forums), Telegram groups/channels and subreddits. Skip Facebook groups.
 For each: name, main URL, the URL of its registration/sign-up page, the platform (discourse, telegram, reddit or other; check the page footer or markup for Discourse), its language, and one sentence on why it fits and what kind of posts are allowed there (note any rules against self-promotion).
 ${analysis ? `Business context: ${analysis.summary}\nKeywords: ${analysis.keywords.join(", ")}` : ""}`,
-    10,
   );
   const out = await structure(
     ForumsSchema,

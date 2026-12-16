@@ -12,13 +12,13 @@ AI органичен маркетинг и автоматично публик�
 
 ## Стек
 
-Next.js 16 (App Router), Postgres + Drizzle, Vercel Blob, Anthropic SDK.
+Next.js 16 (App Router), Postgres + Drizzle, Vercel Blob, Google Gemini (`@google/genai`).
 
 ## Настройка във Vercel
 
 1. Импортирайте репото във Vercel.
 2. Storage → добавете **Neon Postgres** (дава `DATABASE_URL`) и **Blob** (дава `BLOB_READ_WRITE_TOKEN`).
-3. Environment Variables: `AUTH_SECRET`, `CRON_SECRET` (дълги случайни низове), `APP_URL`, `ANTHROPIC_API_KEY`, `META_APP_ID`, `META_APP_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Виж `.env.example`.
+3. Environment Variables: `AUTH_SECRET`, `CRON_SECRET` (дълги случайни низове), `APP_URL`, `GEMINI_API_KEY` (от [aistudio.google.com/apikey](https://aistudio.google.com/apikey)), `META_APP_ID`, `META_APP_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Виж `.env.example`.
 4. Миграциите на базата се пускат автоматично при всеки build (`scripts/migrate.mjs`).
 5. Планировчикът: Vercel Cron (`vercel.json`) вика `/api/cron/publish` на всеки 10 минути и праща `CRON_SECRET` сам. Нужен е Pro план; на Hobby cron може само веднъж дневно.
 
