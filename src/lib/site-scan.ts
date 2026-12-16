@@ -311,10 +311,10 @@ function brandWordsOf(base: string, title: string) {
 }
 
 type Ranked = { url?: string; svg?: string; score: number };
-const BAD = /favicon|apple-touch|site-?icon|cropped-|sprite|flag|\blang|payment|visa|master-?card|maestro|paypal|stripe|epay|borica|cart|basket|search|avatar|user|profile|facebook|instagram|youtube|tiktok|linkedin|twitter|pinterest|viber|whatsapp|telegram|messenger|google|badge|seal|trust|arrow|close|menu|burger|hamburger|loader|spinner|placeholder|pixel|banner|slider|hero|award|partner|sponsor|app-?store|google-?play|qr/i;
+const BAD = /favicon|apple-touch|site-?icon|cropped-|sprite|flag|\blang|payment|visa|master-?card|maestro|american-?express|amex|paypal|stripe|epay|borica|cart|basket|search|avatar|user|profile|facebook|instagram|youtube|tiktok|linkedin|twitter|pinterest|viber|whatsapp|telegram|messenger|google|badge|seal|trust|arrow|close|menu|burger|hamburger|loader|spinner|placeholder|pixel|banner|slider|hero|award|partner|sponsor|app-?store|google-?play|qr/i;
 const LOGOISH = /logo|лого|brand|site-title|custom-logo|navbar-brand/i;
 // Other companies' marks that sit in headers and footers (networks, payments, couriers, stores).
-const OTHERS = /viber|facebook|\bfb[-_.]|instagram|youtube|tiktok|linked-?in|linkedln|twitter|pinterest|whatsapp|telegram|messenger|google|apple-?pay|app-?store|google-?play|visa|master-?card|maestro|paypal|stripe|epay|borica|econt|speedy|dhl|fedex|trustpilot|tripadvisor|booking/i;
+const OTHERS = /viber|facebook|\bfb[-_.]|instagram|youtube|tiktok|linked-?in|linkedln|twitter|pinterest|whatsapp|telegram|messenger|google|apple-?pay|app-?store|google-?play|visa|master-?card|maestro|american-?express|amex|paypal|stripe|epay|borica|econt|speedy|dhl|fedex|trustpilot|tripadvisor|booking/i;
 /** A link to the site's home page (also its language home, like /bg/). */
 function isHome(href: string, home: string) {
   if (!href) return false;
