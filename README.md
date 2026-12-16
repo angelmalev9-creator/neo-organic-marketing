@@ -20,7 +20,7 @@ Next.js 16 (App Router), Postgres + Drizzle, Vercel Blob, Anthropic SDK.
 2. Storage → добавете **Neon Postgres** (дава `DATABASE_URL`) и **Blob** (дава `BLOB_READ_WRITE_TOKEN`).
 3. Environment Variables: `AUTH_SECRET`, `CRON_SECRET` (дълги случайни низове), `APP_URL`, `ANTHROPIC_API_KEY`, `META_APP_ID`, `META_APP_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Виж `.env.example`.
 4. Миграциите на базата се пускат автоматично при всеки build (`scripts/migrate.mjs`).
-5. Планировчикът: GitHub Actions (`.github/workflows/scheduler.yml`) вика `/api/cron/publish` на всеки 10 минути. Добавете в репото secrets `APP_URL` и `CRON_SECRET`. (Vercel Cron в `vercel.json` е веднъж дневно, защото Hobby планът не позволява по-често.)
+5. Планировчикът: Vercel Cron (`vercel.json`) вика `/api/cron/publish` на всеки 10 минути и праща `CRON_SECRET` сам. Нужен е Pro план; на Hobby cron може само веднъж дневно.
 
 ### Meta (Facebook + Instagram + реклами)
 
