@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { geminiImage, geminiSpeech } from "../gemini";
-import { writeReelScript, type ReelScript } from "../plan-ai";
+import { HERO_LOGIC_OK, reviewHero, writeReelScript, type ReelScript } from "../plan-ai";
 import { HERO_RULES, PREMIUM, lum } from "../design/style";
 import { decodePng, isPng } from "../design/png";
 import { encodeJpeg } from "../design/jpeg";
@@ -56,15 +56,27 @@ export async function buildReelAssets(opts: { postId: string; bizId: string; bra
   const style = "Read this as a warm, confident and natural voice-over for a short social media ad, at a lively but clear pace";
   const [images, audio] = await Promise.all([
     pool(script.scenes, 3, async (s) => {
-      let last: unknown;
-      for (let a = 0; a < 2; a++) {
-        try {
-          return await geminiImage({ prompt: reelScenePrompt(s.visual, opts.industry, opts.style), aspectRatio: "9:16" });
-        } catch (e) {
-          last = e;
+      const prompt = reelScenePrompt(s.visual, opts.industry, opts.style);
+      const paint = async (extra = "") => {
+        let last: unknown;
+        for (let a = 0; a < 2; a++) {
+          try {
+            return await geminiImage({ prompt: prompt + extra, aspectRatio: "9:16" });
+          } catch (e) {
+            last = e;
+          }
         }
+        throw last;
+      };
+      // NEO's quality editor checks every scene; one that makes no sense is painted once more.
+      let img = await paint();
+      const review = await reviewHero({ caption: s.voice }, s.visual, img);
+      if (review && review.logic < HERO_LOGIC_OK) {
+        const again = await paint(`\nAn earlier attempt had these mistakes; avoid them: ${review.problems.join("; ")}`).catch(() => null);
+        const second = again ? await reviewHero({ caption: s.voice }, s.visual, again) : null;
+        if (again && (!second || second.logic >= review.logic)) img = again;
       }
-      throw last;
+      return img;
     }),
     pool(script.scenes, 3, (s) => geminiSpeech(s.voice, { voice, style })),
   ]);

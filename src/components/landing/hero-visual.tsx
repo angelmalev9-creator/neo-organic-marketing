@@ -2,26 +2,27 @@
 import { useEffect, useState } from "react";
 import { BrandMark } from "@/components/brand";
 import { CountUp, Tilt } from "@/components/motion";
-import { IconBubble, IconCalendar, IconCheck, IconHeart, IconMessage, IconPage, IconPlay, IconReel, IconSend, IconTarget } from "@/components/icons";
+import { IconBubble, IconCalendar, IconCheck, IconHeart, IconMessage, IconPage, IconReel, IconSend, IconTarget } from "@/components/icons";
 
+const SAMPLES = "https://tkrbqlpy6dasvct2.public.blob.vercel-storage.com";
 const POSTS = [
   {
-    channel: "Instagram Reel",
-    kind: "reel",
+    channel: "Instagram пост",
+    kind: "page",
     time: "09:00",
-    title: "3 грешки, които ви струват клиенти",
-    hook: "Повечето бизнеси правят поне една от тях…",
-    bg: "linear-gradient(150deg,#ffd9e3 0%,#ffeccd 48%,#d3efff 100%)",
+    title: "Свежа закуска за офиса",
+    img: `${SAMPLES}/samples/bakery-FiHpVCvsSOX3rB9rwYM49CjJOGJE4m.jpg`,
+    video: "",
     likes: 1284,
     comments: 96,
   },
   {
-    channel: "Facebook Reel",
+    channel: "Instagram Reel",
     kind: "reel",
     time: "13:00",
-    title: "Един ден при нас, отвътре",
-    hook: "Ето как се прави всичко, стъпка по стъпка.",
-    bg: "linear-gradient(150deg,#dcfce7 0%,#c9f7ef 48%,#dbeafe 100%)",
+    title: "Вечеря с морска панорама",
+    img: `${SAMPLES}/reel/samples/reel-restaurant-cover-Gn6WgGSNALJjBGn6p0ePC19eBbafdE.jpg`,
+    video: `${SAMPLES}/reel/samples/reel-restaurant-rsYkRFYo1HuoeeAcTJdrB0bRu2t1Ea.mp4`,
     likes: 932,
     comments: 61,
   },
@@ -29,9 +30,9 @@ const POSTS = [
     channel: "Facebook пост",
     kind: "page",
     time: "18:30",
-    title: "Преди и след: 30 дни",
-    hook: "Резултатът говори сам. Пишете ни за среща.",
-    bg: "linear-gradient(150deg,#ede9fe 0%,#fce7f3 50%,#fef3c7 100%)",
+    title: "Здрава и красива усмивка",
+    img: `${SAMPLES}/samples/dental-4rMqzWgt0KBSZAqztjlhd3AKKk98Pr.jpg`,
+    video: "",
     likes: 2107,
     comments: 148,
   },
@@ -119,16 +120,16 @@ export function HeroVisual() {
                         </div>
                         <span className="ml-auto text-lg leading-none text-subtle">···</span>
                       </div>
-                      <div className="relative h-[330px] overflow-hidden rounded-[26px]" style={{ background: p.bg }}>
-                        <span className="absolute -left-10 top-10 h-40 w-40 animate-drift-a rounded-full bg-white/50 blur-2xl" />
-                        <span className="absolute -right-8 bottom-6 h-44 w-44 animate-drift-b rounded-full bg-white/40 blur-2xl" />
+                      <div className="relative h-[330px] overflow-hidden rounded-[26px] bg-canvas">
+                        {p.video ? (
+                          <video src={p.video} poster={p.img} autoPlay muted loop playsInline className="h-full w-full object-cover" />
+                        ) : (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={p.img} alt={p.title} className="h-full w-full object-cover" />
+                        )}
                         <span className="glass absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold text-ink">
                           {p.kind === "reel" ? <IconReel size={13} /> : <IconPage size={13} />} {p.channel}
                         </span>
-                        <span className="glass absolute left-1/2 top-[42%] grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-ink shadow-pop">
-                          <IconPlay size={22} className="translate-x-[1px]" />
-                        </span>
-                        <div className="absolute inset-x-4 bottom-4 text-[22px] font-semibold leading-[1.1] tracking-[-0.03em] text-ink">{p.title}</div>
                       </div>
                       <div className="flex items-center gap-4 px-1.5 pt-3 text-ink">
                         <span className="flex items-center gap-1.5 text-[13px] font-semibold">
@@ -196,7 +197,7 @@ export function HeroVisual() {
                     key={p.title}
                     className={`flex items-center gap-3 rounded-2xl px-2.5 py-2 transition-all duration-700 ease-out-expo ${i === step ? "bg-white shadow-card" : ""}`}
                   >
-                    <span className="h-10 w-10 shrink-0 rounded-xl ring-1 ring-black/[0.05]" style={{ background: p.bg }} />
+                    <span className="h-10 w-10 shrink-0 rounded-xl bg-cover bg-center ring-1 ring-black/[0.05]" style={{ backgroundImage: `url(${p.img})` }} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[13px] font-semibold text-ink">{p.title}</div>
                       <div className="whitespace-nowrap text-[11px] text-muted">

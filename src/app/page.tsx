@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { getUser } from "@/lib/auth";
 import { Brand } from "@/components/brand";
 import { HeroVisual } from "@/components/landing/hero-visual";
-import { PostMarquee, SAMPLE_POSTS } from "@/components/landing/sample-posts";
+import { ReelsShowcase, VisualMarquee } from "@/components/landing/showcase";
 import { SiteHeader } from "@/components/landing/site-header";
 import { SiteInput } from "@/components/landing/site-input";
 import { AutopilotVisual, PlanVisual, ResultsVisual, ScanVisual } from "@/components/landing/step-visuals";
@@ -118,7 +118,7 @@ export default async function Home() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-green opacity-60" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-green" />
               </span>
-              AI план за постове · Facebook и Instagram
+              AI план за месеца · визии и видеа · Facebook и Instagram
             </span>
           </div>
           <h1
@@ -133,7 +133,7 @@ export default async function Home() {
             className="mx-auto mt-7 max-w-2xl animate-fade-up text-[18px] leading-relaxed text-muted sm:text-[21px]"
             style={{ animationDelay: "180ms" }}
           >
-            Въведете сайта си. AI проучва бизнеса и клиентите ви, прави план с готови постове за седмици напред и ги качва сам във Facebook и Instagram.
+            Въведете сайта си. AI научава бизнеса ви, прави план за месеца с готови визии и видеа с вашето лого и ги публикува сам във Facebook и Instagram.
           </p>
           <div className="mt-9 animate-fade-up" style={{ animationDelay: "270ms" }}>
             <SiteInput />
@@ -152,14 +152,33 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* ================= SAMPLE POSTS ================= */}
-      <section className="relative border-y border-line bg-canvas/70 py-14">
-        <Reveal className="mx-auto mb-8 max-w-6xl px-5 text-center">
-          <p className="text-[15px] font-semibold text-primary">Примерни постове</p>
-          <h2 className="mt-2 text-[28px] font-semibold tracking-[-0.035em] text-ink sm:text-[36px]">Така изглежда един план.</h2>
+      {/* ================= REAL VISUALS ================= */}
+      <section className="relative border-y border-line bg-canvas/70 py-16 sm:py-20">
+        <Reveal className="mx-auto mb-10 max-w-3xl px-5 text-center">
+          <p className="text-[15px] font-semibold text-primary">Направени от платформата</p>
+          <h2 className="mt-2 text-[32px] font-semibold leading-[1.08] tracking-[-0.04em] text-ink sm:text-[46px]">Визии като от рекламна агенция.</h2>
+          <p className="mx-auto mt-4 max-w-2xl text-[17px] leading-relaxed text-muted">
+            Всяка е нарисувана от AI за конкретен пост: снимката, думите, цветовете на бранда. Без шаблони, кирилицата винаги е изписана правилно.
+          </p>
         </Reveal>
-        <PostMarquee />
-        <PostMarquee reverse posts={[...SAMPLE_POSTS].reverse()} />
+        <VisualMarquee />
+        <VisualMarquee reverse offset={5} />
+        <p className="mt-6 text-center text-[12px] text-subtle">Примерни бизнеси. Вашите визии са с вашето лого, цветове и продукти.</p>
+      </section>
+
+      {/* ================= REELS ================= */}
+      <section className="relative overflow-hidden bg-[#0b0b0d] py-24 text-white sm:py-32">
+        <div className="pointer-events-none absolute left-1/2 top-0 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[#0a84ff] opacity-25 blur-[140px]" />
+        <Reveal className="relative mx-auto mb-14 max-w-3xl px-5 text-center">
+          <p className="text-[15px] font-semibold text-[#64d2ff]">И видеа</p>
+          <h2 className="mt-2 text-[32px] font-semibold leading-[1.08] tracking-[-0.04em] sm:text-[52px]">Reels, които правим сами.</h2>
+          <p className="mx-auto mt-4 max-w-2xl text-[17px] leading-relaxed text-white/70">
+            AI пише сценария, рисува всеки кадър и го озвучава. После ги сглобява с движение, преходи и субтитри, които светват дума по дума, и слага вашето лого накрая.
+          </p>
+        </Reveal>
+        <Reveal delay={120} className="relative">
+          <ReelsShowcase />
+        </Reveal>
       </section>
 
       {/* ================= HOW IT WORKS (timeline) ================= */}
