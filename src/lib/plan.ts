@@ -1,0 +1,398 @@
+import "server-only";
+import { and, asc, desc, eq, inArray, isNotNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { del, put } from "@vercel/blob";
+import { db, schema } from "./db";
+import type { Business, Connection, PlanPost, PlanResult } from "./db/schema";
+import { localDate, zonedInstant } from "./schedule";
+import { aiConfigured } from "./ai";
+import { geminiImage } from "./gemini";
+import { HERO_LOGIC_OK, learnBusiness, posterBrief, reviewHero, writeMonthlyPlan } from "./plan-ai";
+import { heroAspect, heroPrompt, isLayout, keepStated, layoutToAvoid, normalizePost, OTHER_LAYOUT, pickLook, type Layout, type Look, type PosterSpec } from "./design/style";
+import { renderPoster, type HeroImage } from "./design/render";
+import { decrypt } from "./crypto";
+import { publishFacebookPhoto, publishInstagramImage } from "./channels/meta";
+
+// The monthly plan: NEO learns the business, writes a month of posts, designs a 4:5 visual
+// for each one and publishes them on the business's Facebook Page and Instagram on time.
+
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export const PLAN_KINDS = ["facebook_page", "instagram"];
+
+// Posting days for a number of posts a week (0 = Sunday).
+const DAY_SETS: Record<number, number[]> = { 1: [3], 2: [2, 4], 3: [1, 3, 5], 4: [1, 2, 4, 6], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
+
+/** The publishing times of the next `days` days after `from`, in the business's time zone. */
+export function planSlots(biz: Pick<Business, "planPostsPerWeek" | "planTime" | "timezone">, from: Date, days = 30): Date[] {
+  const perWeek = Math.min(7, Math.max(1, Math.round(biz.planPostsPerWeek || 4)));
+  const weekdays = DAY_SETS[perWeek];
+  const [hh, mm] = (/^([01]?\d|2[0-3]):([0-5]\d)$/.test(biz.planTime) ? biz.planTime : "10:00").split(":").map(Number);
+  const start = localDate(from, biz.timezone);
+  const out: Date[] = [];
+  for (let i = 1; i <= days; i++) {
+    const d = new Date(Date.UTC(start.y, start.m, start.d + i));
+    if (!weekdays.includes(d.getUTCDay())) continue;
+    const at = zonedInstant(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), hh + mm / 60, biz.timezone);
+    if (at.getTime() > from.getTime() + 30 * 60_000) out.push(at);
+  }
+  return out;
+}
+
+async function loadBusiness(id: string) {
+  const [b] = await db.select().from(schema.businesses).where(eq(schema.businesses.id, id));
+  if (!b) throw new Error("Бизнесът не е намерен.");
+  return b;
+}
+
+// ------------------------------------------------------------------ learning
+/** NEO learns the business from its website and market (analysis + brand kit). */
+export async function learn(bizId: string) {
+  const b = await loadBusiness(bizId);
+  await db.update(schema.businesses).set({ analysisStatus: "running", analysisError: null }).where(eq(schema.businesses.id, b.id));
+  try {
+    const { analysis, brand } = await learnBusiness(b.websiteUrl, b.name, b.language);
+    await db.update(schema.businesses).set({ analysis, brand, analysisStatus: "done", analyzedAt: new Date() }).where(eq(schema.businesses.id, b.id));
+    return { analysis, brand };
+  } catch (e) {
+    await db.update(schema.businesses).set({ analysisStatus: "failed", analysisError: msg(e) }).where(eq(schema.businesses.id, b.id));
+    throw e;
+  }
+}
+
+// ------------------------------------------------------------------ the plan
+/** Writes the next 30 days of posts (after the last planned one) and starts the autopilot. */
+export async function createMonthlyPlan(bizId: string) {
+  const b = await loadBusiness(bizId);
+  if (!b.analysis || !b.brand) throw new Error("Първо AI трябва да научи бизнеса.");
+  const claimed = await db
+    .update(schema.businesses)
+    .set({ planStatus: "running", planError: null, planStartedAt: new Date() })
+    .where(
+      and(
+        eq(schema.businesses.id, b.id),
+        // a run that died (timeout) never blocks the plan for more than 6 minutes
+        or(ne(schema.businesses.planStatus, "running"), lt(schema.businesses.planStartedAt, new Date(Date.now() - 6 * 60_000)), sql`${schema.businesses.planStartedAt} is null`),
+      ),
+    )
+    .returning({ id: schema.businesses.id });
+  if (!claimed.length) return 0;
+  try {
+    const [last] = await db
+      .select({ at: sql<Date | null>`max(${schema.planPosts.scheduledAt})` })
+      .from(schema.planPosts)
+      .where(and(eq(schema.planPosts.businessId, b.id), ne(schema.planPosts.status, "skipped")));
+    const lastAt = last?.at ? new Date(last.at) : null;
+    const from = lastAt && lastAt.getTime() > Date.now() ? lastAt : new Date();
+    const slots = planSlots(b, from, 30);
+    if (!slots.length) throw new Error("Няма дати за публикуване.");
+    const recent = (
+      await db
+        .select({ caption: schema.planPosts.caption })
+        .from(schema.planPosts)
+        .where(and(eq(schema.planPosts.businessId, b.id), inArray(schema.planPosts.status, ["published", "approved", "draft"])))
+        .orderBy(desc(schema.planPosts.scheduledAt))
+        .limit(12)
+    ).map((r) => r.caption);
+    const rejected = (
+      await db
+        .select({ caption: schema.planPosts.caption })
+        .from(schema.planPosts)
+        .where(and(eq(schema.planPosts.businessId, b.id), eq(schema.planPosts.status, "skipped"), sql`${schema.planPosts.error} is null`))
+        .orderBy(desc(schema.planPosts.updatedAt))
+        .limit(6)
+    ).map((r) => r.caption);
+    const targets = await planTargets(b);
+    const posts = await writeMonthlyPlan({
+      name: b.name,
+      website: b.websiteUrl,
+      language: b.language,
+      timezone: b.timezone,
+      analysis: b.analysis,
+      brand: b.brand,
+      slots,
+      instagram: !targets.length || targets.some((t) => t.kind === "instagram"),
+      recent,
+      rejected,
+    });
+    if (!posts.length) throw new Error("AI не върна публикации.");
+    await db.insert(schema.planPosts).values(
+      posts.map((p, i) => ({
+        businessId: b.id,
+        scheduledAt: slots[i],
+        status: b.planAutoApprove ? "approved" : "draft",
+        topic: p.topic,
+        pillar: p.pillar,
+        caption: p.caption,
+        imageIdea: p.imageIdea,
+      })),
+    );
+    await db.update(schema.businesses).set({ planStatus: "done", planActive: true }).where(eq(schema.businesses.id, b.id));
+    return posts.length;
+  } catch (e) {
+    await db.update(schema.businesses).set({ planStatus: "failed", planError: msg(e) }).where(eq(schema.businesses.id, b.id));
+    throw e;
+  }
+}
+
+// ------------------------------------------------------------------ visuals
+async function recentDesigns(bizId: string, except: string) {
+  const rows = await db
+    .select({ design: schema.planPosts.design })
+    .from(schema.planPosts)
+    .where(and(eq(schema.planPosts.businessId, bizId), eq(schema.planPosts.visualStatus, "done"), ne(schema.planPosts.id, except)))
+    .orderBy(desc(schema.planPosts.updatedAt))
+    .limit(12);
+  return rows
+    .map((r) => (r.design as { spec?: PosterSpec } | null)?.spec)
+    .filter((s): s is PosterSpec => !!s)
+    .map((s) => ({ layout: s.layout as string, look: s.look as Look }));
+}
+
+async function upload(path: string, data: Buffer, contentType: string) {
+  const r = await put(path, data, { access: "public", contentType, addRandomSuffix: true });
+  return r.url;
+}
+async function dropBlobs(urls: (string | null | undefined)[]) {
+  const list = urls.filter((u): u is string => !!u && /\.blob\.vercel-storage\.com\//.test(u));
+  if (list.length) await del(list).catch(() => {});
+}
+
+const extOf = (mime: string) => (/png/.test(mime) ? "png" : /webp/.test(mime) ? "webp" : "jpg");
+
+/** Claims a post's visual so two workers never design the same post at once. */
+async function claimVisual(postId: string) {
+  const [p] = await db
+    .update(schema.planPosts)
+    .set({ visualStatus: "running", visualStartedAt: new Date(), visualAttempts: sql`${schema.planPosts.visualAttempts} + 1`, visualError: null })
+    .where(and(eq(schema.planPosts.id, postId), or(ne(schema.planPosts.visualStatus, "running"), lt(schema.planPosts.visualStartedAt, new Date(Date.now() - 8 * 60_000)))))
+    .returning();
+  return p ?? null;
+}
+
+/**
+ * Designs one post's visual the NEO way: the art director writes the poster (layout, words,
+ * real numbers only), Gemini paints the hero in the brand's look, the quality editor checks
+ * it (one repaint when something makes no sense), and the poster is drawn in code at 4:5.
+ */
+export async function designPostVisual(postId: string, { variant = 0, avoid = "" }: { variant?: number; avoid?: string } = {}) {
+  const post = await claimVisual(postId);
+  if (!post) return null;
+  try {
+    const b = await loadBusiness(post.businessId);
+    const brand = b.brand;
+    const recent = await recentDesigns(b.id, post.id);
+    const brief = keepStated(
+      await posterBrief({
+        brandName: b.name,
+        industry: brand?.industry ?? "",
+        website: b.websiteUrl,
+        phone: brand?.phone ?? "",
+        post: { caption: post.caption, imageIdea: post.imageIdea },
+        avoid,
+        recentLayouts: recent.map((r) => r.layout),
+      }),
+      post.caption,
+    );
+    const accent = brand?.accent || brief.accent || "#2f6fed";
+    let layout: Layout = isLayout(brief.layout) ? brief.layout : "panel";
+    if (layout === layoutToAvoid(recent)) layout = OTHER_LAYOUT[layout];
+    let hero: HeroImage | null = null;
+    let heroNote: Record<string, unknown> = {};
+    if (layout !== "type" && aiConfigured()) {
+      const style = [brand?.style, brand?.avoid && `Avoid: ${brand.avoid}`].filter(Boolean).join(" ");
+      const prompt = heroPrompt({ layout, hero: brief.hero ?? "", accent, business: brand?.industry ?? "", style, variant });
+      try {
+        let img = await geminiImage({ prompt, aspectRatio: heroAspect(layout) });
+        let review = await reviewHero({ caption: post.caption }, brief.hero ?? "", img);
+        if (review && review.logic < HERO_LOGIC_OK) {
+          const again = await geminiImage({ prompt: `${prompt}\nAn earlier attempt had these mistakes; avoid them: ${review.problems.join("; ")}`, aspectRatio: heroAspect(layout) }).catch(() => null);
+          const second = again ? await reviewHero({ caption: post.caption }, brief.hero ?? "", again) : null;
+          if (again && (!second || second.logic >= review.logic)) {
+            img = again;
+            review = second;
+          }
+        }
+        hero = { data: img.data, mime: img.mime };
+        heroNote = { model: img.model, review };
+      } catch (e) {
+        // No painted picture: the poster is words on the brand colour, never a stock photo.
+        heroNote = { error: msg(e) };
+      }
+    }
+    if (!hero) layout = "type";
+    const spec = normalizePost({ ...brief, layout, accent }, { hasHero: !!hero, brand: { name: b.name, website: b.websiteUrl, phone: brand?.phone ?? "" }, look: pickLook(hero ? layout : "type", recent) });
+    const jpeg = await renderPoster(spec, hero);
+    const imageUrl = await upload(`plan/${b.id}/${post.id}.jpg`, jpeg, "image/jpeg");
+    const heroUrl = hero ? await upload(`plan/${b.id}/${post.id}-hero.${extOf(hero.mime)}`, hero.data, hero.mime) : null;
+    await db
+      .update(schema.planPosts)
+      .set({ imageUrl, heroUrl, design: { spec, brief, hero: heroNote }, visualStatus: "done", visualError: null, updatedAt: new Date() })
+      .where(eq(schema.planPosts.id, post.id));
+    await dropBlobs([post.imageUrl, post.heroUrl]);
+    return { imageUrl };
+  } catch (e) {
+    await db.update(schema.planPosts).set({ visualStatus: "failed", visualError: msg(e), updatedAt: new Date() }).where(eq(schema.planPosts.id, post.id));
+    throw e;
+  }
+}
+
+/** Draws the visual again with new words (same picture, same look): for edits by the owner. */
+export async function redrawPostVisual(postId: string, words: { headline?: string; sub?: string; cta?: string }) {
+  const [post] = await db.select().from(schema.planPosts).where(eq(schema.planPosts.id, postId));
+  const spec = (post?.design as { spec?: PosterSpec } | null)?.spec;
+  if (!post || !spec) throw new Error("Визията още не е готова.");
+  let hero: HeroImage | null = null;
+  if (post.heroUrl) {
+    const r = await fetch(post.heroUrl);
+    if (r.ok) hero = { data: Buffer.from(await r.arrayBuffer()), mime: r.headers.get("content-type") ?? "image/png" };
+  }
+  const next: PosterSpec = {
+    ...spec,
+    headline: words.headline?.trim() ? words.headline.trim().slice(0, 80) : spec.headline,
+    sub: words.sub !== undefined ? words.sub.trim().slice(0, 120) : spec.sub,
+    cta: words.cta !== undefined ? words.cta.trim().slice(0, 24) : spec.cta,
+  };
+  const jpeg = await renderPoster(next, hero);
+  const b = await loadBusiness(post.businessId);
+  const imageUrl = await upload(`plan/${b.id}/${post.id}.jpg`, jpeg, "image/jpeg");
+  await db
+    .update(schema.planPosts)
+    .set({ imageUrl, design: { ...(post.design ?? {}), spec: next }, updatedAt: new Date() })
+    .where(eq(schema.planPosts.id, post.id));
+  await dropBlobs([post.imageUrl]);
+  return imageUrl;
+}
+
+/** The next post whose visual is missing (or stuck, or failed fewer than three times). */
+export async function nextVisualToDesign(bizId?: string) {
+  const [p] = await db
+    .select({ id: schema.planPosts.id })
+    .from(schema.planPosts)
+    .where(
+      and(
+        bizId ? eq(schema.planPosts.businessId, bizId) : undefined,
+        inArray(schema.planPosts.status, ["draft", "approved"]),
+        or(
+          eq(schema.planPosts.visualStatus, "pending"),
+          and(eq(schema.planPosts.visualStatus, "failed"), lt(schema.planPosts.visualAttempts, 3)),
+          and(eq(schema.planPosts.visualStatus, "running"), lt(schema.planPosts.visualStartedAt, new Date(Date.now() - 8 * 60_000))),
+        ),
+      ),
+    )
+    .orderBy(asc(schema.planPosts.scheduledAt))
+    .limit(1);
+  return p?.id ?? null;
+}
+
+// ------------------------------------------------------------------ publishing
+/** Where a business's plan is published: the chosen connections, else every enabled Page and Instagram account. */
+export async function planTargets(b: Business): Promise<Connection[]> {
+  const conns = await db
+    .select()
+    .from(schema.connections)
+    .where(and(eq(schema.connections.businessId, b.id), inArray(schema.connections.kind, PLAN_KINDS), eq(schema.connections.enabled, true)));
+  const chosen = (b.planNetworks ?? []).filter((id) => conns.some((c) => c.id === id));
+  return chosen.length ? conns.filter((c) => chosen.includes(c.id)) : conns;
+}
+
+export async function publishPlanPost(postId: string) {
+  // Claim it: only an approved post with a finished visual, never twice.
+  const [post] = await db
+    .update(schema.planPosts)
+    .set({ status: "publishing", updatedAt: new Date() })
+    .where(and(eq(schema.planPosts.id, postId), eq(schema.planPosts.status, "approved"), eq(schema.planPosts.visualStatus, "done"), isNotNull(schema.planPosts.imageUrl)))
+    .returning();
+  if (!post) return null;
+  const b = await loadBusiness(post.businessId);
+  const targets = await planTargets(b);
+  const results: Record<string, PlanResult> = { ...(post.results ?? {}) };
+  for (const conn of targets) {
+    if (results[conn.id]?.status === "published") continue;
+    const at = new Date().toISOString();
+    try {
+      const token = decrypt(conn.accessTokenEnc);
+      const r =
+        conn.kind === "facebook_page"
+          ? await publishFacebookPhoto(conn.externalId, token, post.imageUrl!, post.caption)
+          : await publishInstagramImage(conn.externalId, token, post.imageUrl!, post.caption);
+      results[conn.id] = { status: "published", kind: conn.kind, name: conn.name, id: r.id, url: r.url, at };
+      if (conn.lastError) await db.update(schema.connections).set({ lastError: null }).where(eq(schema.connections.id, conn.id));
+    } catch (e) {
+      results[conn.id] = { status: "failed", kind: conn.kind, name: conn.name, error: msg(e).slice(0, 400), at };
+      await db.update(schema.connections).set({ lastError: msg(e).slice(0, 400) }).where(eq(schema.connections.id, conn.id));
+    }
+  }
+  const ok = Object.values(results).some((r) => r.status === "published");
+  const failed = Object.values(results).filter((r) => r.status === "failed");
+  await db
+    .update(schema.planPosts)
+    .set({
+      status: ok ? "published" : "failed",
+      results,
+      error: !targets.length ? "Няма свързана Facebook страница или Instagram профил." : failed.length ? failed.map((f) => `${f.name}: ${f.error}`).join(" · ").slice(0, 600) : null,
+      publishedAt: ok ? new Date() : null,
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.planPosts.id, post.id));
+  return { ok, results };
+}
+
+/** Publishes approved posts whose time has come. A post that waited over 6 hours for a channel or a visual is skipped. */
+export async function publishDuePlanPosts(now = new Date(), limit = 10) {
+  const late = new Date(now.getTime() - 6 * 3600_000);
+  const due = await db
+    .select()
+    .from(schema.planPosts)
+    .where(and(eq(schema.planPosts.status, "approved"), lte(schema.planPosts.scheduledAt, now)))
+    .orderBy(asc(schema.planPosts.scheduledAt))
+    .limit(limit * 3);
+  let published = 0;
+  const targetCache = new Map<string, number>();
+  for (const p of due) {
+    if (published >= limit) break;
+    if (!targetCache.has(p.businessId)) targetCache.set(p.businessId, (await planTargets(await loadBusiness(p.businessId))).length);
+    const ready = p.visualStatus === "done" && !!p.imageUrl && (targetCache.get(p.businessId) ?? 0) > 0;
+    if (!ready) {
+      if (p.scheduledAt < late) {
+        const why = (targetCache.get(p.businessId) ?? 0) === 0 ? "Пропусната: нямаше свързана Facebook страница или Instagram профил." : "Пропусната: визията не стана готова навреме.";
+        await db.update(schema.planPosts).set({ status: "skipped", error: why, updatedAt: new Date() }).where(and(eq(schema.planPosts.id, p.id), eq(schema.planPosts.status, "approved")));
+      }
+      continue;
+    }
+    const r = await publishPlanPost(p.id).catch(() => null);
+    if (r) published++;
+  }
+  return published;
+}
+
+/** Writes the next month for active plans whose last post is less than a week away. */
+export async function extendPlans(limit = 1) {
+  const soon = new Date(Date.now() + 7 * 86400_000);
+  const rows = await db
+    .select({ id: schema.businesses.id, last: sql<Date | null>`(select max(p.scheduled_at) from plan_posts p where p.business_id = ${schema.businesses.id} and p.status <> 'skipped')` })
+    .from(schema.businesses)
+    .where(and(eq(schema.businesses.planActive, true), isNotNull(schema.businesses.brand)));
+  let made = 0;
+  for (const r of rows) {
+    if (made >= limit) break;
+    if (r.last && new Date(r.last) > soon) continue;
+    try {
+      if (await createMonthlyPlan(r.id)) made++;
+    } catch {}
+  }
+  return made;
+}
+
+/** Designs missing visuals while there is time left (one visual can take up to ~100 s). */
+export async function fillVisuals(started: number, budgetMs: number) {
+  let designed = 0;
+  while (Date.now() - started < budgetMs - 110_000) {
+    const id = await nextVisualToDesign();
+    if (!id) break;
+    try {
+      if (await designPostVisual(id)) designed++;
+    } catch {}
+  }
+  return designed;
+}
+
+export type { PlanPost };

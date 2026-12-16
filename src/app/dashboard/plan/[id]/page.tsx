@@ -1,0 +1,166 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { and, eq } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
+import { requireBusiness } from "@/lib/business";
+import { localDate } from "@/lib/schedule";
+import type { PosterSpec } from "@/lib/design/style";
+import { redrawPlanVisual, setPostStatus, updatePlanPost } from "@/app/actions/plan";
+import { ActionForm } from "@/components/action-form";
+import { VisualAgain } from "@/components/plan/visual-again";
+import { IconChevron, IconSparkles } from "@/components/icons";
+import { Card, btnCls, btnDangerCls, btnGhostCls, inputCls } from "@/components/ui";
+
+export const maxDuration = 300;
+
+const STATUS: Record<string, string> = {
+  draft: "Чака одобрение",
+  approved: "Одобрена — ще излезе в своя час",
+  publishing: "Публикува се",
+  published: "Публикувана",
+  failed: "Грешка при публикуване",
+  skipped: "Пропусната",
+};
+
+export default async function PlanPostPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const { business: b } = await requireBusiness();
+  const [p] = await db
+    .select()
+    .from(schema.planPosts)
+    .where(and(eq(schema.planPosts.id, id), eq(schema.planPosts.businessId, b.id)));
+  if (!p) notFound();
+  const spec = (p.design as { spec?: PosterSpec } | null)?.spec;
+  const heroNote = (p.design as { hero?: { error?: string } } | null)?.hero;
+  const locked = ["publishing", "published"].includes(p.status);
+  const ld = localDate(p.scheduledAt, b.timezone);
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: b.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(p.scheduledAt);
+  const date = `${ld.y}-${String(ld.m + 1).padStart(2, "0")}-${String(ld.d).padStart(2, "0")}`;
+  const when = new Intl.DateTimeFormat("bg-BG", { timeZone: b.timezone, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(p.scheduledAt);
+  const results = Object.values(p.results ?? {});
+
+  return (
+    <>
+      <Link href="/dashboard" className="press mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink">
+        <IconChevron size={16} className="rotate-180" />
+        План
+      </Link>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,460px)_1fr]">
+        <div>
+          <div className="relative aspect-[4/5] overflow-hidden rounded-[24px] bg-canvas shadow-float ring-1 ring-black/[0.05]">
+            {p.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={p.imageUrl} alt={p.topic} className="h-full w-full object-cover" />
+            ) : (
+              <div className="absolute inset-0 grid place-items-center text-center">
+                <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-canvas via-white to-canvas" />
+                <div className="relative flex flex-col items-center gap-2">
+                  <IconSparkles size={26} className="text-primary" />
+                  <span className="text-sm font-medium text-ink-2">{p.visualStatus === "failed" ? "Визията не стана" : "AI рисува визията…"}</span>
+                  {p.visualError && <span className="max-w-xs text-xs text-danger">{p.visualError}</span>}
+                </div>
+              </div>
+            )}
+          </div>
+          {!locked && (
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <VisualAgain businessId={b.id} postId={p.id} label={p.imageUrl ? "Нова визия" : "Нарисувай визията"} />
+              {p.imageUrl && (
+                <a href={p.imageUrl} download className={btnGhostCls}>
+                  Свали
+                </a>
+              )}
+            </div>
+          )}
+          {heroNote?.error && <p className="mt-3 text-xs text-muted">Без снимка от AI ({heroNote.error}). Визията е с думи и цвета на бранда.</p>}
+        </div>
+
+        <div className="space-y-6">
+          <div>
+            <div className="text-[13px] font-medium text-subtle first-letter:uppercase">{when}</div>
+            <h1 className="mt-1 text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink">{p.topic || "Публикация"}</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+              <span className="rounded-full bg-canvas px-3 py-1 font-medium text-ink-2">{STATUS[p.status] ?? p.status}</span>
+              {p.pillar && <span className="rounded-full bg-canvas px-3 py-1 text-muted">{p.pillar}</span>}
+            </div>
+            {p.error && <p className="mt-3 text-sm text-danger">{p.error}</p>}
+            {results.length > 0 && (
+              <ul className="mt-3 space-y-1 text-sm">
+                {results.map((r) => (
+                  <li key={r.kind + r.name}>
+                    {r.status === "published" && r.url ? (
+                      <a href={r.url} target="_blank" rel="noreferrer" className="font-medium text-primary">
+                        Виж в {r.kind === "instagram" ? "Instagram" : "Facebook"} ({r.name}) →
+                      </a>
+                    ) : (
+                      <span className={r.status === "published" ? "text-success" : "text-danger"}>
+                        {r.kind === "instagram" ? "Instagram" : "Facebook"} ({r.name}): {r.status === "published" ? "публикувана" : r.error}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {!locked && (
+            <div className="flex flex-wrap gap-2">
+              {p.status !== "approved" && (
+                <form action={setPostStatus}>
+                  <input type="hidden" name="id" value={p.id} />
+                  <input type="hidden" name="status" value="approved" />
+                  <button className={btnCls}>Одобри</button>
+                </form>
+              )}
+              {p.status === "approved" && (
+                <form action={setPostStatus}>
+                  <input type="hidden" name="id" value={p.id} />
+                  <input type="hidden" name="status" value="draft" />
+                  <button className={btnGhostCls}>Задръж</button>
+                </form>
+              )}
+              {p.status !== "skipped" && (
+                <form action={setPostStatus}>
+                  <input type="hidden" name="id" value={p.id} />
+                  <input type="hidden" name="status" value="skipped" />
+                  <button className={btnDangerCls}>Махни от плана</button>
+                </form>
+              )}
+            </div>
+          )}
+
+          <Card title="Текст на публикацията">
+            <ActionForm action={updatePlanPost} submit="Запази" className="space-y-3" buttonClass={btnGhostCls}>
+              <input type="hidden" name="id" value={p.id} />
+              <textarea name="caption" defaultValue={p.caption} rows={8} disabled={locked} className={`${inputCls} resize-y leading-relaxed`} />
+              <div className="grid grid-cols-2 gap-3">
+                <input name="date" type="date" defaultValue={date} disabled={locked} className={inputCls} />
+                <input name="time" type="time" defaultValue={time} disabled={locked} className={inputCls} />
+              </div>
+            </ActionForm>
+          </Card>
+
+          {spec && !locked && (
+            <Card title="Думите върху визията">
+              <ActionForm action={redrawPlanVisual} submit="Пречертай визията" pendingText="Чертая…" className="space-y-3" buttonClass={btnGhostCls}>
+                <input type="hidden" name="id" value={p.id} />
+                <label className="block text-sm">
+                  <span className="mb-1.5 block text-muted">Заглавие (думите между *звездички* излизат в цвета на бранда)</span>
+                  <input name="headline" defaultValue={spec.headline} className={inputCls} />
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1.5 block text-muted">Подзаглавие</span>
+                  <input name="sub" defaultValue={spec.sub} className={inputCls} />
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1.5 block text-muted">Бутон</span>
+                  <input name="cta" defaultValue={spec.cta} className={inputCls} />
+                </label>
+              </ActionForm>
+            </Card>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

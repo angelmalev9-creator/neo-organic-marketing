@@ -2,9 +2,9 @@ import "server-only";
 import { ApiError, FinishReason, GoogleGenAI, type GenerateContentParameters, type GenerateContentResponse } from "@google/genai";
 import { z } from "zod";
 import type { Analysis } from "./db/schema";
+import { textModel } from "./gemini";
 
-const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
-const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL ?? "gemini-3.6-flash";
+const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL ?? "gemini-2.5-flash";
 
 export function aiConfigured() {
   return Boolean(process.env.GEMINI_API_KEY);
@@ -17,18 +17,19 @@ function client() {
 }
 
 /** Calls the main model; on overload, rate limit or a missing model, tries the fallback model once. */
-async function generate(params: Omit<GenerateContentParameters, "model">): Promise<GenerateContentResponse> {
+export async function generate(params: Omit<GenerateContentParameters, "model">): Promise<GenerateContentResponse> {
   const ai = client();
+  const model = await textModel();
   try {
-    return await ai.models.generateContent({ ...params, model: MODEL });
+    return await ai.models.generateContent({ ...params, model });
   } catch (e) {
     const retryable = e instanceof ApiError && (e.status === 404 || e.status === 429 || e.status >= 500);
-    if (!retryable || FALLBACK_MODEL === MODEL) throw e;
+    if (!retryable || FALLBACK_MODEL === model) throw e;
     return ai.models.generateContent({ ...params, model: FALLBACK_MODEL });
   }
 }
 
-function textOf(res: GenerateContentResponse): string {
+export function textOf(res: GenerateContentResponse): string {
   const candidate = res.candidates?.[0];
   if (res.promptFeedback?.blockReason || candidate?.finishReason === FinishReason.SAFETY) {
     throw new Error("AI отказа заявката.");
@@ -39,7 +40,7 @@ function textOf(res: GenerateContentResponse): string {
 }
 
 /** Free-form research with Google Search and page reading; returns the model's text plus the sources it used. */
-async function research(prompt: string): Promise<string> {
+export async function research(prompt: string): Promise<string> {
   const res = await generate({
     contents: prompt,
     config: { tools: [{ googleSearch: {} }, { urlContext: {} }] },
@@ -52,13 +53,13 @@ async function research(prompt: string): Promise<string> {
   return sources.length ? `${text}\n\nSources:\n${[...new Set(sources)].join("\n")}` : text;
 }
 
-function jsonSchemaFor(schema: z.ZodType) {
+export function jsonSchemaFor(schema: z.ZodType) {
   const { $schema: _drop, ...rest } = z.toJSONSchema(schema) as Record<string, unknown>;
   void _drop;
   return rest;
 }
 
-async function structure<T extends z.ZodType>(schema: T, instructions: string, input: string): Promise<z.infer<T>> {
+export async function structure<T extends z.ZodType>(schema: T, instructions: string, input: string): Promise<z.infer<T>> {
   const res = await generate({
     contents: `${instructions}\n\n<material>\n${input}\n</material>`,
     config: { responseMimeType: "application/json", responseJsonSchema: jsonSchemaFor(schema) },
@@ -75,7 +76,7 @@ async function structure<T extends z.ZodType>(schema: T, instructions: string, i
   return parsed.data;
 }
 
-const AnalysisSchema = z.object({
+export const AnalysisSchema = z.object({
   summary: z.string(),
   audience: z.array(z.object({ segment: z.string(), description: z.string() })),
   problems: z.array(z.string()),

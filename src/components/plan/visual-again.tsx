@@ -1,0 +1,40 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { btnGhostCls } from "@/components/ui";
+
+/** Asks NEO for a new visual of one post (a different layout and picture). */
+export function VisualAgain({ businessId, postId, label = "Нова визия" }: { businessId: string; postId: string; label?: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function go() {
+    setBusy(true);
+    setError("");
+    try {
+      const r = await fetch("/api/plan/visual", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ businessId, postId }) });
+      const j = (await r.json().catch(() => ({}))) as { error?: string };
+      if (!r.ok) throw new Error(j.error || `Грешка ${r.status}`);
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button className={btnGhostCls} onClick={() => void go()} disabled={busy}>
+        {busy ? (
+          <>
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            AI рисува (около минута)…
+          </>
+        ) : (
+          label
+        )}
+      </button>
+      {error && <span className="text-sm text-danger">{error}</span>}
+    </div>
+  );
+}

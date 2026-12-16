@@ -1,264 +1,269 @@
 import Link from "next/link";
-import { and, asc, count, desc, eq, isNotNull, sum } from "drizzle-orm";
+import { and, asc, eq, gte } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireBusiness } from "@/lib/business";
-import { CHANNEL_LABELS } from "@/lib/channel-labels";
-import { computeNextRun } from "@/lib/schedule";
-import { StatusBadge } from "@/components/status-badge";
-import { IconBroadcast, IconCalendar, IconCheck, IconChevron, IconFolder, IconPlay, IconSparkles, IconVideo } from "@/components/icons";
-import { Card, Empty, PageHeader, Stat, btnCls, fmtDate, fmtNum } from "@/components/ui";
+import { planTargets } from "@/lib/plan";
+import { localDate } from "@/lib/schedule";
+import type { Business, Connection, PlanPost } from "@/lib/db/schema";
+import { approveAll, savePlanSettings, toggleAutopilot } from "@/app/actions/plan";
+import { ActionForm } from "@/components/action-form";
+import { PlanRunner } from "@/components/plan/plan-runner";
+import { VisualWorker } from "@/components/plan/visual-worker";
+import { PlanStatus } from "@/components/plan/plan-status";
+import { IconBroadcast, IconCalendar, IconCheck, IconSparkles } from "@/components/icons";
+import { Card, IconTitle, Notice, PageHeader, btnCls, btnGhostCls, inputCls, selectCls } from "@/components/ui";
 
-export default async function Overview() {
-  const { business } = await requireBusiness();
-  const [[items], [active], [conns], [totals], upcoming, recent, activeItems] = await Promise.all([
-    db.select({ n: count() }).from(schema.contentItems).where(eq(schema.contentItems.businessId, business.id)),
-    db.select({ n: count() }).from(schema.contentItems).where(and(eq(schema.contentItems.businessId, business.id), eq(schema.contentItems.active, true))),
-    db.select({ n: count() }).from(schema.connections).where(and(eq(schema.connections.businessId, business.id), eq(schema.connections.enabled, true))),
-    db
-      .select({ posts: count(), views: sum(schema.publications.views) })
-      .from(schema.publications)
-      .where(and(eq(schema.publications.businessId, business.id), eq(schema.publications.status, "published"))),
-    db
-      .select()
-      .from(schema.contentItems)
-      .where(and(eq(schema.contentItems.businessId, business.id), eq(schema.contentItems.active, true), isNotNull(schema.contentItems.nextRunAt)))
-      .orderBy(asc(schema.contentItems.nextRunAt))
-      .limit(8),
-    db
-      .select({ pub: schema.publications, title: schema.contentItems.title, kind: schema.connections.kind, conn: schema.connections.name })
-      .from(schema.publications)
-      .innerJoin(schema.contentItems, eq(schema.publications.itemId, schema.contentItems.id))
-      .innerJoin(schema.connections, eq(schema.publications.connectionId, schema.connections.id))
-      .where(eq(schema.publications.businessId, business.id))
-      .orderBy(desc(schema.publications.createdAt))
-      .limit(10),
+export const maxDuration = 300;
+
+export default async function PlanHome() {
+  const { business: b } = await requireBusiness();
+  const learned = !!(b.analysis && b.brand);
+
+  if (!learned) return <LearnStage b={b} />;
+
+  const since = new Date(Date.now() - 21 * 86400_000);
+  const [posts, conns, targets] = await Promise.all([
     db
       .select()
-      .from(schema.contentItems)
-      .where(and(eq(schema.contentItems.businessId, business.id), eq(schema.contentItems.active, true))),
+      .from(schema.planPosts)
+      .where(and(eq(schema.planPosts.businessId, b.id), gte(schema.planPosts.scheduledAt, since)))
+      .orderBy(asc(schema.planPosts.scheduledAt))
+      .limit(120),
+    db
+      .select()
+      .from(schema.connections)
+      .where(eq(schema.connections.businessId, b.id)),
+    planTargets(b),
   ]);
+  if (!posts.length) return <CreateStage b={b} />;
 
-  const plan = buildPlan(activeItems, business.timezone);
-
-  const steps = [
-    { done: business.analysisStatus === "done", label: "AI анализ на сайта", href: "/dashboard/business" },
-    { done: conns.n > 0, label: "Свържете поне един канал", href: "/dashboard/channels" },
-    { done: items.n > 0, label: "Качете видеа в папка", href: "/dashboard/content" },
-    { done: active.n > 0, label: "Включете графика на видеата", href: "/dashboard/content" },
-  ];
-  const doneCount = steps.filter((s) => s.done).length;
-  const autopilot = active.n > 0 && conns.n > 0;
-  const next = upcoming[0];
+  const plan = posts.filter((p) => p.status !== "skipped" || p.scheduledAt > new Date());
+  const drafts = posts.filter((p) => p.status === "draft").length;
+  const pending = posts.filter((p) => ["draft", "approved"].includes(p.status) && p.visualStatus !== "done").length;
+  const withVisual = posts.filter((p) => ["draft", "approved"].includes(p.status)).length;
+  const published = posts.filter((p) => p.status === "published").length;
+  const next = posts.find((p) => p.status === "approved" && p.scheduledAt > new Date());
+  const metaConns = conns.filter((c) => ["facebook_page", "instagram"].includes(c.kind));
 
   return (
     <>
-      <PageHeader title={business.name} subtitle={business.websiteUrl} />
-
-      {/* Autopilot hero */}
-      <section className="relative mb-6 overflow-hidden rounded-[28px] bg-white p-7 shadow-card ring-1 ring-black/[0.04] md:p-9">
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute -right-24 -top-24 h-72 w-72 animate-drift-a rounded-full bg-[#cfe2ff] opacity-70 blur-[70px]" />
-          <div className="absolute -bottom-28 right-40 h-64 w-64 animate-drift-b rounded-full bg-[#c9f5d6] opacity-70 blur-[70px]" />
-        </div>
-        <div className="relative flex flex-wrap items-center justify-between gap-6">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[13px] font-semibold">
-              <span className="relative flex h-2.5 w-2.5">
-                {autopilot && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-green opacity-60" />}
-                <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${autopilot ? "bg-brand-green" : "bg-subtle"}`} />
-              </span>
-              <span className={autopilot ? "text-success" : "text-muted"}>{autopilot ? "Автопилотът е включен" : "Автопилотът чака"}</span>
-            </div>
-            <h2 className="mt-3 text-[26px] font-semibold leading-tight tracking-[-0.03em] text-ink md:text-[30px]">
-              {autopilot ? "Постовете излизат сами." : "Още няколко стъпки до автопилота."}
-            </h2>
-            <p className="mt-2 max-w-lg text-[15px] text-muted">
-              {autopilot && next
-                ? `Следваща публикация: „${next.title}“ · ${fmtDate(next.nextRunAt, business.timezone)}`
-                : autopilot
-                  ? "Всички видеа по график са публикувани."
-                  : "Свържете канал, качете видеа и включете графика. После всичко става само."}
-            </p>
+      <PageHeader
+        title="Вашият план"
+        subtitle={`AI научи ${b.name} и подготви публикациите за месеца. Всяка има визия 4:5 и излиза сама във Facebook и Instagram в своя час.`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {drafts > 0 && (
+              <form action={approveAll}>
+                <input type="hidden" name="businessId" value={b.id} />
+                <button className={btnCls}>
+                  <IconCheck size={17} />
+                  Одобри плана ({drafts})
+                </button>
+              </form>
+            )}
+            <form action={toggleAutopilot}>
+              <input type="hidden" name="businessId" value={b.id} />
+              <input type="hidden" name="on" value={b.planActive ? "0" : "1"} />
+              <button className={btnGhostCls}>{b.planActive ? "Пауза" : "Пусни плана"}</button>
+            </form>
           </div>
-          <div className="flex shrink-0 items-center gap-3">
-            <Link href="/dashboard/content" className={btnCls}>
-              <IconFolder size={17} /> Съдържание
+        }
+      />
+
+      <PlanStatus
+        active={b.planActive}
+        drafts={drafts}
+        next={next ? { at: next.scheduledAt.toISOString(), topic: next.topic } : null}
+        timezone={b.timezone}
+        published={published}
+        total={plan.length}
+        targets={targets.map((t) => ({ kind: t.kind, name: t.name }))}
+        brand={b.brand ? { industry: b.brand.industry, accent: b.brand.accent, city: b.brand.city } : null}
+      />
+
+      {!targets.length && (
+        <div className="mb-6">
+          <Notice tone="amber">
+            Свържете Facebook страницата си (и Instagram към нея), за да излизат публикациите.{" "}
+            <Link href="/dashboard/channels" className="font-medium underline underline-offset-2">
+              Свържи канали
             </Link>
-          </div>
-        </div>
-
-        {doneCount < steps.length && (
-          <div className="relative mt-8">
-            <div className="flex items-center justify-between text-[13px] font-medium text-muted">
-              <span>Първи стъпки</span>
-              <span className="tabular-nums">
-                {doneCount} от {steps.length}
-              </span>
-            </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/[0.06]">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#30d158] via-[#00c7be] to-[#0a84ff] transition-[width] duration-1000 ease-out-expo"
-                style={{ width: `${(doneCount / steps.length) * 100}%` }}
-              />
-            </div>
-            <ol className="mt-4 grid gap-2 sm:grid-cols-2">
-              {steps.map((s) => (
-                <li key={s.label}>
-                  <Link
-                    href={s.href}
-                    className={`press group flex items-center gap-3 rounded-2xl px-3.5 py-3 text-[14px] font-medium ${
-                      s.done ? "bg-success-soft/60 text-muted" : "bg-canvas text-ink hover:bg-black/[0.06]"
-                    }`}
-                  >
-                    <span
-                      className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${
-                        s.done ? "bg-success text-white" : "bg-white text-transparent ring-1 ring-line-strong"
-                      }`}
-                    >
-                      <IconCheck size={13} strokeWidth={3} />
-                    </span>
-                    <span className={s.done ? "line-through decoration-black/20" : ""}>{s.label}</span>
-                    {!s.done && <IconChevron size={16} className="ml-auto text-subtle transition-transform duration-300 group-hover:translate-x-0.5" />}
-                  </Link>
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
-      </section>
-
-
-      <PlanCard plan={plan} />
-
-      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Видеа" value={items.n} icon={<IconVideo size={17} />} />
-        <Stat label="Активни по график" value={active.n} icon={<IconCalendar size={17} />} />
-        <Stat label="Публикации" value={fmtNum(totals.posts)} icon={<IconBroadcast size={17} />} />
-        <Stat label="Гледания" value={fmtNum(totals.views ? Number(totals.views) : 0)} icon={<IconPlay size={15} />} />
-      </div>
-
-      <div className="mt-6">
-        <Card title="Последни публикации">
-          {recent.length ? (
-            <ul className="divide-y divide-line">
-              {recent.map(({ pub, title, kind, conn }) => (
-                <li key={pub.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                  <div className="min-w-0">
-                    <div className="truncate text-[14px] font-medium text-ink">{title}</div>
-                    <div className="truncate text-[12px] text-muted">
-                      {CHANNEL_LABELS[kind]} · {conn} · {fmtDate(pub.createdAt, business.timezone)}
-                    </div>
-                  </div>
-                  <StatusBadge status={pub.status} url={pub.externalUrl} error={pub.error} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty>Още няма публикации.</Empty>
-          )}
-        </Card>
-      </div>
-
-      {!steps[0].done && (
-        <div className="mt-6">
-          <Link className={btnCls} href="/dashboard/business">
-            <IconSparkles size={17} /> Пусни AI анализа
-          </Link>
+          </Notice>
         </div>
       )}
+      {drafts > 0 && b.planActive && (
+        <div className="mb-6">
+          <Notice tone="amber">Публикациите със статус „Чака одобрение“ няма да излязат, докато не ги одобрите. Натиснете „Одобри плана“ горе.</Notice>
+        </div>
+      )}
+
+      <VisualWorker businessId={b.id} pending={pending} total={withVisual} />
+
+      <PlanGrid posts={plan} timezone={b.timezone} />
+
+      <div className="mt-10 grid gap-6 lg:grid-cols-2">
+        <PlanSettings b={b} conns={metaConns} />
+        <Card title={<IconTitle tone="green" icon={<IconCalendar size={18} />}>Следващият месец</IconTitle>}>
+          <p className="mb-4 text-sm leading-relaxed text-muted">
+            Седмица преди края на плана AI сам пише следващия месец{b.planAutoApprove ? " и го пуска." : ". Ще го видите тук за одобрение."} Ако искате, можете да го добавите още сега.
+          </p>
+          <PlanRunner businessId={b.id} steps={["create"]} label="Добави следващия месец" />
+        </Card>
+      </div>
     </>
   );
 }
 
-type ActiveItem = typeof schema.contentItems.$inferSelect;
-type PlanDay = { key: string; weekday: string; day: string; today: boolean; runs: { id: string; folderId: string; title: string; time: string }[] };
-
-/** Expand each active item's schedule into the concrete runs of the next 7 days, grouped by local day. */
-function buildPlan(items: ActiveItem[], tz: string): { days: PlanDay[]; total: number } {
-  const now = new Date();
-  const horizon = new Date(now.getTime() + 7 * 86400_000);
-  const keyFmt = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
-  const wdFmt = new Intl.DateTimeFormat("bg-BG", { timeZone: tz, weekday: "short" });
-  const dFmt = new Intl.DateTimeFormat("bg-BG", { timeZone: tz, day: "numeric", month: "short" });
-  const tFmt = new Intl.DateTimeFormat("bg-BG", { timeZone: tz, hour: "2-digit", minute: "2-digit" });
-
-  const days: PlanDay[] = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(now.getTime() + i * 86400_000);
-    return { key: keyFmt.format(d), weekday: wdFmt.format(d), day: dFmt.format(d), today: i === 0, runs: [] };
-  });
-  const byKey = new Map(days.map((d) => [d.key, d] as [string, PlanDay]));
-
-  const runs: { id: string; folderId: string; title: string; at: Date }[] = [];
-  for (const it of items) {
-    let at: Date | null = it.nextRunAt ?? computeNextRun(it, tz, now, it.lastRunAt);
-    for (let guard = 0; at && at <= horizon && guard < 60; guard++) {
-      runs.push({ id: it.id, folderId: it.folderId, title: it.title, at });
-      at = computeNextRun(it, tz, at, at);
-    }
-  }
-  runs.sort((a, b) => a.at.getTime() - b.at.getTime());
-  let total = 0;
-  for (const r of runs) {
-    const day = byKey.get(keyFmt.format(r.at < now ? now : r.at));
-    if (!day) continue;
-    day.runs.push({ id: r.id, folderId: r.folderId, title: r.title, time: tFmt.format(r.at < now ? now : r.at) });
-    total++;
-  }
-  return { days, total };
+// ------------------------------------------------------------------ stages
+function LearnStage({ b }: { b: Business }) {
+  const failed = b.analysisStatus === "failed";
+  return (
+    <>
+      <PageHeader title="AI научава бизнеса ви" subtitle={`Чете ${b.websiteUrl.replace(/^https?:\/\//, "")}, проучва клиентите и нишата и взима цветовете и стила на бранда. После прави плана за месеца.`} />
+      <Card className="max-w-2xl">
+        {failed && b.analysisError && <p className="mb-4 text-sm text-danger">{b.analysisError}</p>}
+        <PlanRunner businessId={b.id} steps={["learn", "create"]} autoStart={!failed} label={failed ? "Опитай пак" : "Започни"} />
+      </Card>
+    </>
+  );
 }
 
-function PlanCard({ plan }: { plan: { days: PlanDay[]; total: number } }) {
+function CreateStage({ b }: { b: Business }) {
+  const failed = b.planStatus === "failed";
   return (
-    <section className="rounded-[28px] bg-white p-6 shadow-card ring-1 ring-black/[0.04] md:p-7">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="text-[13px] font-medium text-muted">Вашият план</div>
-          <h2 className="text-[22px] font-semibold tracking-[-0.03em] text-ink">Следващите 7 дни</h2>
-        </div>
-        <div className="text-right">
-          <div className="text-[34px] font-semibold leading-none tracking-[-0.05em] text-primary tabular-nums">{plan.total}</div>
-          <div className="text-[12px] font-medium text-muted">публикации по график</div>
-        </div>
-      </div>
-      {plan.total === 0 ? (
-        <div className="mt-5">
-          <Empty>
-            Още няма видеа по график.{" "}
-            <Link href="/dashboard/content" className="font-medium text-primary hover:underline">
-              Качете видеа и включете графика
-            </Link>
-            , и планът се появява тук.
-          </Empty>
-        </div>
-      ) : (
-        <div className="mask-fade-x -mx-2 mt-5 overflow-x-auto px-2 pb-1 lg:mask-none">
-          <div className="grid min-w-[760px] grid-cols-7 gap-2.5">
-            {plan.days.map((d) => (
-              <div key={d.key} className={`rounded-[18px] p-2.5 ${d.today ? "bg-info-soft/70 ring-1 ring-primary/20" : "bg-canvas"}`}>
-                <div className="flex items-baseline justify-between px-1">
-                  <span className={`text-[13px] font-semibold capitalize ${d.today ? "text-primary" : "text-ink"}`}>{d.today ? "Днес" : d.weekday}</span>
-                  <span className="text-[11px] text-subtle">{d.day}</span>
-                </div>
-                <ul className="mt-2 space-y-1.5">
-                  {d.runs.slice(0, 4).map((r, i) => (
-                    <li key={`${r.id}-${i}`}>
-                      <Link
-                        href={`/dashboard/content/${r.folderId}`}
-                        className="press block rounded-xl bg-white px-2.5 py-2 shadow-[0_1px_2px_rgb(0_0_0/0.05)] ring-1 ring-black/[0.04] hover:ring-primary/30"
-                      >
-                        <div className="text-[11px] font-semibold tabular-nums text-primary">{r.time}</div>
-                        <div className="truncate text-[12px] font-medium text-ink">{r.title}</div>
-                      </Link>
-                    </li>
-                  ))}
-                  {d.runs.length > 4 && <li className="px-1 text-[11px] font-medium text-muted">+ още {d.runs.length - 4}</li>}
-                  {d.runs.length === 0 && <li className="px-1 py-2 text-center text-[12px] text-subtle">—</li>}
-                </ul>
-              </div>
+    <>
+      <PageHeader title="Правим плана за месеца" subtitle="AI пише публикациите в тона на бранда ви и им слага дати. После рисува визия за всяка." />
+      <Card className="max-w-2xl">
+        {failed && b.planError && <p className="mb-4 text-sm text-danger">{b.planError}</p>}
+        <PlanRunner businessId={b.id} steps={["create"]} autoStart={!failed} label={failed ? "Опитай пак" : "Направи плана"} />
+      </Card>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ the grid
+const STATUS: Record<string, { label: string; cls: string }> = {
+  draft: { label: "Чака одобрение", cls: "bg-warn-soft text-warn" },
+  approved: { label: "Одобрена", cls: "bg-info-soft text-info" },
+  publishing: { label: "Публикува се", cls: "bg-info-soft text-info" },
+  published: { label: "Публикувана", cls: "bg-success-soft text-success" },
+  failed: { label: "Грешка", cls: "bg-danger-soft text-danger" },
+  skipped: { label: "Пропусната", cls: "bg-canvas text-subtle" },
+};
+
+function weekKey(d: Date, tz: string) {
+  const { y, m, d: day } = localDate(d, tz);
+  const local = new Date(Date.UTC(y, m, day));
+  const monday = new Date(local.getTime() - ((local.getUTCDay() + 6) % 7) * 86400_000);
+  return monday.toISOString().slice(0, 10);
+}
+
+function PlanGrid({ posts, timezone }: { posts: PlanPost[]; timezone: string }) {
+  const weeks = new Map<string, PlanPost[]>();
+  for (const p of posts) {
+    const k = weekKey(p.scheduledAt, timezone);
+    weeks.set(k, [...(weeks.get(k) ?? []), p]);
+  }
+  const range = (k: string) => {
+    const a = new Date(k + "T12:00:00Z");
+    const z = new Date(a.getTime() + 6 * 86400_000);
+    const f = new Intl.DateTimeFormat("bg-BG", { day: "numeric", month: "short", timeZone: "UTC" });
+    return `${f.format(a)} – ${f.format(z)}`;
+  };
+  return (
+    <div className="space-y-10">
+      {[...weeks].map(([k, list]) => (
+        <section key={k}>
+          <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.08em] text-subtle">Седмица {range(k)}</h2>
+          <div className="stagger grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+            {list.map((p) => (
+              <PostCard key={p.id} p={p} timezone={timezone} />
             ))}
           </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function PostCard({ p, timezone }: { p: PlanPost; timezone: string }) {
+  const s = STATUS[p.status] ?? STATUS.draft;
+  const when = new Intl.DateTimeFormat("bg-BG", { timeZone: timezone, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(p.scheduledAt);
+  return (
+    <Link href={`/dashboard/plan/${p.id}`} className="lift group block overflow-hidden rounded-[20px] bg-surface shadow-card ring-1 ring-black/[0.04]">
+      <div className="relative aspect-[4/5] overflow-hidden bg-canvas">
+        {p.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={p.imageUrl} alt={p.topic} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 ease-out-expo group-hover:scale-[1.03]" />
+        ) : (
+          <div className="absolute inset-0 grid place-items-center">
+            <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-canvas via-white to-canvas" />
+            <div className="relative flex flex-col items-center gap-2 px-4 text-center">
+              {p.visualStatus === "failed" && p.visualAttempts >= 3 ? (
+                <span className="text-xs font-medium text-danger">Визията не стана</span>
+              ) : (
+                <>
+                  <IconSparkles size={22} className="text-primary" />
+                  <span className="text-xs font-medium text-ink-2">{p.visualStatus === "running" ? "AI рисува…" : "Чака визия"}</span>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        <span className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[11px] font-semibold backdrop-blur ${s.cls}`}>{s.label}</span>
+      </div>
+      <div className="p-3.5">
+        <div className="text-[12px] font-medium text-subtle">{when}</div>
+        <div className="mt-1 line-clamp-2 text-[14px] font-medium leading-snug text-ink">{p.topic || p.caption.slice(0, 80)}</div>
+      </div>
+    </Link>
+  );
+}
+
+// ------------------------------------------------------------------ settings
+function PlanSettings({ b, conns }: { b: Business; conns: Connection[] }) {
+  const chosen = new Set(b.planNetworks ?? []);
+  return (
+    <Card title={<IconTitle tone="blue" icon={<IconBroadcast size={18} />}>Настройки на плана</IconTitle>}>
+      <ActionForm action={savePlanSettings} submit="Запази" className="space-y-4">
+        <input type="hidden" name="businessId" value={b.id} />
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block text-sm">
+            <span className="mb-1.5 block font-medium text-ink-2">Публикации седмично</span>
+            <select name="postsPerWeek" defaultValue={String(b.planPostsPerWeek)} className={`${selectCls} w-full`}>
+              {[2, 3, 4, 5, 6, 7].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1.5 block font-medium text-ink-2">Час</span>
+            <input name="time" type="time" defaultValue={b.planTime} className={inputCls} />
+          </label>
         </div>
-      )}
-    </section>
+        {conns.length > 0 && (
+          <div className="text-sm">
+            <span className="mb-1.5 block font-medium text-ink-2">Къде да излизат</span>
+            <div className="flex flex-wrap gap-2">
+              {conns.map((c) => (
+                <label key={c.id} className="press flex cursor-pointer items-center gap-2 rounded-full bg-canvas px-3 py-1.5 ring-1 ring-line has-[:checked]:bg-info-soft has-[:checked]:ring-primary/40">
+                  <input type="checkbox" name="target" value={c.id} defaultChecked={!chosen.size || chosen.has(c.id)} className="accent-[var(--color-primary)]" />
+                  {c.kind === "instagram" ? "Instagram" : "Facebook"} · {c.name}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" name="autoApprove" defaultChecked={b.planAutoApprove} className="mt-0.5 accent-[var(--color-primary)]" />
+          <span>
+            <span className="font-medium text-ink">Публикувай без одобрение</span>
+            <span className="block text-muted">Новите месеци излизат направо. Пак можете да промените или спрете всяка публикация преди часа ѝ.</span>
+          </span>
+        </label>
+      </ActionForm>
+    </Card>
   );
 }

@@ -27,9 +27,9 @@ export default async function NewBusinessPage() {
       <div className="mb-6 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-[#e6f0ff] to-[#e9f9ee] text-primary shadow-card">
         <IconSparkles size={26} />
       </div>
-      <PageHeader title="Добавете бизнеса си" subtitle="Въведете сайта си. AI ще го проучи, за да разбере клиентите ви и нишата, и ще подготви плана за постове." />
+      <PageHeader title="Добавете бизнеса си" subtitle="Въведете сайта си. AI ще научи бизнеса ви и ще направи план за месеца: публикации с визии, които излизат сами във Facebook и Instagram." />
       <Card>
-        <ActionForm action={createBusiness} submit="Продължи към анализа" className="space-y-4">
+        <ActionForm action={createBusiness} submit="Направи моя план" className="space-y-4">
           <input name="name" placeholder="Име на бизнеса" defaultValue={site.name} className={inputCls} required />
           <div className="relative">
             <IconGlobe size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" />

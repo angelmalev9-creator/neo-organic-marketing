@@ -40,7 +40,8 @@ export async function createBusiness(_: FormState, form: FormData): Promise<Form
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const [b] = await db.insert(schema.businesses).values({ ...parsed.data, userId: user.id }).returning();
   (await cookies()).set(BIZ_COOKIE, b.id, { path: "/", maxAge: 60 * 60 * 24 * 365 });
-  redirect("/dashboard/business");
+  // The plan page starts at once: AI learns the business and writes the month.
+  redirect("/dashboard");
 }
 
 export async function selectBusiness(form: FormData) {

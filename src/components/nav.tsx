@@ -1,16 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconBroadcast, IconChart, IconFolder, IconHome, IconMail, IconSparkles, IconUsers } from "./icons";
+import { IconBroadcast, IconCalendar, IconSparkles } from "./icons";
 
+// The plan runs itself: the owner checks the plan, what AI knows about the business and the channels.
 const items = [
-  ["/dashboard", "Табло", IconHome],
-  ["/dashboard/business", "Бизнес и AI анализ", IconSparkles],
-  ["/dashboard/content", "Съдържание", IconFolder],
+  ["/dashboard", "План", IconCalendar],
+  ["/dashboard/business", "AI профил", IconSparkles],
   ["/dashboard/channels", "Канали", IconBroadcast],
-  ["/dashboard/communities", "Форуми и общности", IconUsers],
-  ["/dashboard/email", "Имейл бюлетин", IconMail],
-  ["/dashboard/stats", "Статистика", IconChart],
 ] as const;
 
 export function Nav({ variant = "side" }: { variant?: "side" | "bar" }) {
@@ -19,7 +16,7 @@ export function Nav({ variant = "side" }: { variant?: "side" | "bar" }) {
   return (
     <nav className={bar ? "mask-fade-x -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" : "flex flex-col gap-0.5"}>
       {items.map(([href, label, Icon]) => {
-        const active = href === "/dashboard" ? path === href : path.startsWith(href);
+        const active = href === "/dashboard" ? path === href || path.startsWith("/dashboard/plan") : path.startsWith(href);
         return (
           <Link
             key={href}

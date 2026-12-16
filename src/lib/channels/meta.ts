@@ -171,6 +171,35 @@ export const instagram: Channel = {
   },
 };
 
+// ---------- Photo posts from the monthly plan ----------
+
+/** A photo post on a Facebook Page: the designed visual (public JPEG URL) with the post text. */
+export async function publishFacebookPhoto(pageId: string, token: string, imageUrl: string, caption: string) {
+  const data = await graphPost(GRAPH, `${pageId}/photos`, token, { url: imageUrl, caption: caption.slice(0, 5000), published: "true" });
+  const postId = String(data.post_id ?? "");
+  const photoId = String(data.id ?? "");
+  return { id: postId || photoId, url: postId ? `https://www.facebook.com/${postId}` : `https://www.facebook.com/photo/?fbid=${photoId}` };
+}
+
+/** An Instagram feed post: a media container from the JPEG, published once Instagram has it. */
+export async function publishInstagramImage(igUserId: string, token: string, imageUrl: string, caption: string) {
+  const c = await graphPost(GRAPH, `${igUserId}/media`, token, { image_url: imageUrl, caption: caption.slice(0, 2200) });
+  const containerId = String(c.id);
+  for (let i = 0; i < 10; i++) {
+    const st = await graphGet(containerId, token, { fields: "status_code,status" });
+    if (st.status_code === "FINISHED") break;
+    if (st.status_code === "ERROR" || st.status_code === "EXPIRED") throw new ChannelError(`Instagram не прие снимката: ${st.status ?? st.status_code}`);
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  const pub = await graphPost(GRAPH, `${igUserId}/media_publish`, token, { creation_id: containerId });
+  const mediaId = String(pub.id);
+  let url = "";
+  try {
+    url = (await graphGet(mediaId, token, { fields: "permalink" })).permalink ?? "";
+  } catch {}
+  return { id: mediaId, url };
+}
+
 // ---------- Ads: automatic boost of a published Facebook video ----------
 
 export async function metaAdAccounts(userToken: string) {

@@ -1,9 +1,7 @@
-import { desc, eq } from "drizzle-orm";
-import { db, schema } from "@/lib/db";
 import { requireBusiness } from "@/lib/business";
-import { deletePost, generatePostsAction, runAnalysis, updateBusiness } from "@/app/actions/app";
+import { updateBusiness } from "@/app/actions/app";
 import { ActionForm } from "@/components/action-form";
-import { CopyButton } from "@/components/copy-button";
+import { PlanRunner } from "@/components/plan/plan-runner";
 import { IconMessage, IconPage, IconSparkles } from "@/components/icons";
 import { Badge, Card, Empty, PageHeader, btnGhostCls, fmtDate, inputCls, IconTitle } from "@/components/ui";
 
@@ -11,17 +9,12 @@ export const maxDuration = 300;
 
 export default async function BusinessPage() {
   const { business: b } = await requireBusiness();
-  const posts = await db
-    .select()
-    .from(schema.generatedPosts)
-    .where(eq(schema.generatedPosts.businessId, b.id))
-    .orderBy(desc(schema.generatedPosts.createdAt))
-    .limit(40);
   const a = b.analysis;
+  const k = b.brand;
 
   return (
     <>
-      <PageHeader title="Бизнес и AI анализ" subtitle="AI проучва сайта ви и какво се случва в нишата в момента." />
+      <PageHeader title="Какво AI знае за бизнеса" subtitle="От сайта ви и от нишата: какво предлагате, на кого, с какъв тон и как изглежда брандът. Оттук идват всички публикации и визии." />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card title={<IconTitle tone="gray" icon={<IconPage size={18} />}>Данни</IconTitle>} className="lg:col-span-1">
           <ActionForm action={updateBusiness} submit="Запази" className="space-y-3" buttonClass={btnGhostCls}>
@@ -35,7 +28,7 @@ export default async function BusinessPage() {
           </ActionForm>
         </Card>
         <Card
-          title={<IconTitle tone="blue" icon={<IconSparkles size={18} />}>AI анализ</IconTitle>}
+          title={<IconTitle tone="blue" icon={<IconSparkles size={18} />}>Клиенти, проблеми и трендове</IconTitle>}
           className="lg:col-span-2"
           actions={
             <div className="flex items-center gap-2 text-xs text-subtle">
@@ -45,14 +38,9 @@ export default async function BusinessPage() {
             </div>
           }
         >
-          <ActionForm
-            action={runAnalysis}
-            submit={a ? "Обнови анализа и трендовете" : "Анализирай сайта"}
-            pendingText="AI проучва сайта и нишата (1-3 минути)…"
-            className="mb-5"
-          >
-            <input type="hidden" name="businessId" value={b.id} />
-          </ActionForm>
+          <div className="mb-5">
+            <PlanRunner businessId={b.id} steps={["learn"]} label={a ? "Научи наново (сайт и трендове)" : "Научи бизнеса"} />
+          </div>
           {b.analysisStatus === "failed" && b.analysisError && <p className="mb-4 text-sm text-danger">{b.analysisError}</p>}
           {a ? (
             <div className="space-y-5 text-sm">
@@ -107,41 +95,71 @@ export default async function BusinessPage() {
               </Section>
             </div>
           ) : (
-            <Empty>Още няма анализ. Натиснете „Анализирай сайта“.</Empty>
+            <Empty>AI още не е научил бизнеса. Натиснете „Научи бизнеса“.</Empty>
           )}
         </Card>
       </div>
 
-      <Card title={<IconTitle tone="green" icon={<IconMessage size={18} />}>Готови постове</IconTitle>} className="mt-6">
-        <ActionForm action={generatePostsAction} submit="Генерирай нови постове" pendingText="AI пише постовете…" className="mb-5">
-          <input type="hidden" name="businessId" value={b.id} />
-          <input type="hidden" name="count" value="8" />
-        </ActionForm>
-        {posts.length ? (
-          <div className="grid gap-4 md:grid-cols-2">
-            {posts.map((p) => {
-              const text = `${p.hook}\n\n${p.body}${p.hashtags ? `\n\n${p.hashtags}` : ""}`;
-              return (
-                <div key={p.id} className="lift flex flex-col rounded-[20px] bg-canvas p-5 text-sm">
-                  {p.angle && <div className="mb-2"><Badge tone="blue">{p.angle}</Badge></div>}
-                  <div className="font-medium text-ink">{p.hook}</div>
-                  <p className="mt-2 whitespace-pre-line text-ink-2">{p.body}</p>
-                  {p.hashtags && <p className="mt-2 text-primary">{p.hashtags}</p>}
-                  <div className="mt-3 flex gap-2">
-                    <CopyButton text={text} />
-                    <form action={deletePost}>
-                      <input type="hidden" name="id" value={p.id} />
-                      <button className="press rounded-full px-3 py-1.5 text-xs font-medium text-subtle hover:bg-danger-soft hover:text-danger">Изтрий</button>
-                    </form>
-                  </div>
+      {k && (
+        <Card title={<IconTitle tone="green" icon={<IconMessage size={18} />}>Бранд кит</IconTitle>} className="mt-6">
+          <div className="grid gap-6 md:grid-cols-2">
+            <div className="space-y-5 text-sm">
+              <Section title="Цветове от сайта">
+                <div className="flex flex-wrap gap-3">
+                  {[
+                    ["Акцент", k.palette.accent],
+                    ["Основен", k.palette.primary],
+                    ["Тъмен", k.palette.dark],
+                    ["Светъл", k.palette.light],
+                  ]
+                    .filter(([, c]) => c)
+                    .map(([label, c]) => (
+                      <div key={label} className="flex items-center gap-2">
+                        <span className="h-8 w-8 rounded-lg ring-1 ring-black/10" style={{ background: c }} />
+                        <span className="text-xs text-muted">
+                          {label}
+                          <br />
+                          <span className="font-mono text-ink-2">{c}</span>
+                        </span>
+                      </div>
+                    ))}
                 </div>
-              );
-            })}
+              </Section>
+              <Section title="Бизнес">
+                <p className="text-ink-2">{[k.industry, k.city, k.phone, k.email].filter(Boolean).join(" · ") || "—"}</p>
+              </Section>
+              {k.offers.length > 0 && (
+                <Section title="Какво предлагате">
+                  <List items={k.offers} />
+                </Section>
+              )}
+            </div>
+            <div className="space-y-5 text-sm">
+              {k.pillars.length > 0 && (
+                <Section title="Стълбове на съдържанието">
+                  <div className="flex flex-wrap gap-2">
+                    {k.pillars.map((x) => (
+                      <Badge key={x} tone="blue">
+                        {x}
+                      </Badge>
+                    ))}
+                  </div>
+                </Section>
+              )}
+              {k.style && (
+                <Section title="Визуален стил (за AI снимките)">
+                  <p className="text-ink-2">{k.style}</p>
+                </Section>
+              )}
+              {k.cta && (
+                <Section title="Призив към действие">
+                  <p className="text-ink-2">{k.cta}</p>
+                </Section>
+              )}
+            </div>
           </div>
-        ) : (
-          <Empty>{a ? "Натиснете „Генерирай нови постове“." : "Постовете се пишат след анализа на сайта."}</Empty>
-        )}
-      </Card>
+        </Card>
+      )}
     </>
   );
 }

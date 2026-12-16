@@ -9,7 +9,7 @@ export type ScheduleConfig = {
 };
 
 /** Offset (ms) of a time zone from UTC at a given instant. */
-function tzOffsetMs(date: Date, timeZone: string): number {
+export function tzOffsetMs(date: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     hourCycle: "h23",
@@ -26,13 +26,13 @@ function tzOffsetMs(date: Date, timeZone: string): number {
 }
 
 /** Local calendar date (y, m, d) for an instant in a zone. */
-function localDate(date: Date, timeZone: string) {
+export function localDate(date: Date, timeZone: string) {
   const local = new Date(date.getTime() + tzOffsetMs(date, timeZone));
   return { y: local.getUTCFullYear(), m: local.getUTCMonth(), d: local.getUTCDate() };
 }
 
 /** Instant for local wall-clock time (y, m, d, hour float) in a zone. */
-function zonedInstant(y: number, m: number, d: number, hour: number, timeZone: string): Date {
+export function zonedInstant(y: number, m: number, d: number, hour: number, timeZone: string): Date {
   const guess = Date.UTC(y, m, d, 0, 0, 0) + hour * 3600_000;
   const offset = tzOffsetMs(new Date(guess), timeZone);
   const first = guess - offset;

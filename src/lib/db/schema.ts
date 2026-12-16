@@ -32,6 +32,24 @@ export type Analysis = {
   contentIdeas: string[];
 };
 
+/** What NEO learned about the brand from its website: used for every post and visual. */
+export type BrandKit = {
+  industry: string;
+  phone: string;
+  email: string;
+  city: string;
+  accent: string;
+  palette: { primary: string; accent: string; dark: string; light: string };
+  style: string; // English, for the image model
+  avoid: string; // English
+  offers: string[];
+  pillars: string[];
+  cta: string;
+  logo: string;
+  images: string[];
+  scannedAt: string;
+};
+
 export const businesses = pgTable("businesses", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -64,6 +82,17 @@ export const businesses = pgTable("businesses", {
   newsletterWeekday: integer("newsletter_weekday").notNull().default(2), // 0=Sun … 6=Sat
   newsletterHour: integer("newsletter_hour").notNull().default(10),
   lastNewsletterAt: timestamp("last_newsletter_at", { withTimezone: true }),
+  // monthly plan of posts with designed visuals, published automatically
+  brand: jsonb("brand").$type<BrandKit | null>(),
+  planActive: boolean("plan_active").notNull().default(false),
+  planPostsPerWeek: integer("plan_posts_per_week").notNull().default(4),
+  planTime: text("plan_time").notNull().default("10:00"),
+  // connection ids to publish to; empty = every enabled Facebook Page and Instagram account
+  planNetworks: jsonb("plan_networks").$type<string[]>().notNull().default([]),
+  planAutoApprove: boolean("plan_auto_approve").notNull().default(false),
+  planStatus: text("plan_status").notNull().default("none"), // none | running | done | failed
+  planError: text("plan_error"),
+  planStartedAt: timestamp("plan_started_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -205,7 +234,40 @@ export const newsletters = pgTable("newsletters", {
   finishedAt: timestamp("finished_at", { withTimezone: true }),
 });
 
+export type PlanResult = { status: "published" | "failed"; kind: string; name: string; id?: string; url?: string; error?: string; at: string };
+
+export const planPosts = pgTable(
+  "plan_posts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
+    // draft | approved | publishing | published | failed | skipped
+    status: text("status").notNull().default("draft"),
+    topic: text("topic").notNull().default(""),
+    pillar: text("pillar").notNull().default(""),
+    caption: text("caption").notNull().default(""),
+    imageIdea: text("image_idea").notNull().default(""),
+    design: jsonb("design").$type<Record<string, unknown> | null>(),
+    // pending | running | done | failed
+    visualStatus: text("visual_status").notNull().default("pending"),
+    visualError: text("visual_error"),
+    visualAttempts: integer("visual_attempts").notNull().default(0),
+    visualStartedAt: timestamp("visual_started_at", { withTimezone: true }),
+    heroUrl: text("hero_url"),
+    imageUrl: text("image_url"),
+    networks: jsonb("networks").$type<string[]>().notNull().default(["facebook", "instagram"]),
+    results: jsonb("results").$type<Record<string, PlanResult>>().notNull().default({}),
+    error: text("error"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("plan_posts_business_idx").on(t.businessId, t.scheduledAt), index("plan_posts_due_idx").on(t.status, t.scheduledAt)],
+);
+
 export type User = typeof users.$inferSelect;
+export type PlanPost = typeof planPosts.$inferSelect;
 export type Business = typeof businesses.$inferSelect;
 export type Folder = typeof folders.$inferSelect;
 export type ContentItem = typeof contentItems.$inferSelect;

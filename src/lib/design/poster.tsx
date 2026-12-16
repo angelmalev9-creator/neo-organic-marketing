@@ -458,11 +458,12 @@ function SpotlightPoster({ sp, hero }: { sp: PosterSpec; hero: string }) {
     midH = footTop - titlesBottom;
   return (
     <div style={{ display: "flex", flexDirection: "column", position: "relative", width: W, height: H, backgroundColor: c.bg, overflow: "hidden" }}>
-      <Fill style={{ backgroundImage: `radial-gradient(circle at 50% 0%, ${c.beam} 0%, ${rgba(c.bg, 0)} 55%)` }} />
-      <Fill style={{ backgroundImage: `radial-gradient(circle at 50% 62%, ${c.floor} 0%, ${rgba(c.bg, 0)} 55%)` }} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={hero} width={Math.round(size)} height={Math.round(size)} alt="" style={{ position: "absolute", left: heroLeft, top: heroTop, width: size, height: size, objectFit: "cover" }} />
       <div style={{ display: "flex", position: "absolute", left: heroLeft, top: heroTop, width: size, height: size, backgroundImage: `radial-gradient(circle at 50% 50%, ${rgba(c.bg, 0)} 54%, ${c.bg} 70%)` }} />
+      {/* The stage light lies over the picture too, so its edge never shows as a box. */}
+      <Fill style={{ backgroundImage: `radial-gradient(circle at 50% 0%, ${c.beam} 0%, ${rgba(c.bg, 0)} 55%)` }} />
+      <Fill style={{ backgroundImage: `radial-gradient(circle at 50% 62%, ${c.floor} 0%, ${rgba(c.bg, 0)} 55%)` }} />
       <div style={{ display: "flex", padding: "64px 72px 0" }}>
         <Brand name={sp.brand.name} color="#FFFFFF" />
       </div>

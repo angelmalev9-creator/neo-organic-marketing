@@ -1,0 +1,69 @@
+/** The plan at a glance: whether the autopilot runs, the next post, where posts go, what AI learned. */
+export function PlanStatus({
+  active,
+  drafts,
+  next,
+  timezone,
+  published,
+  total,
+  targets,
+  brand,
+}: {
+  active: boolean;
+  drafts: number;
+  next: { at: string; topic: string } | null;
+  timezone: string;
+  published: number;
+  total: number;
+  targets: { kind: string; name: string }[];
+  brand: { industry: string; accent: string; city: string } | null;
+}) {
+  const state = !active ? { label: "На пауза", dot: "bg-subtle", text: "Нищо не излиза, докато не пуснете плана." } : drafts && !next ? { label: "Чака одобрение", dot: "bg-warn", text: "Одобрете плана и публикациите тръгват сами." } : { label: "Автопилот", dot: "bg-success", text: "Публикациите излизат сами в своя час." };
+  const when = next ? new Intl.DateTimeFormat("bg-BG", { timeZone: timezone, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(next.at)) : "";
+  const where = targets.length ? [...new Set(targets.map((t) => (t.kind === "instagram" ? "Instagram" : "Facebook")))].join(" и ") : "няма свързан канал";
+  return (
+    <div className="mb-6 grid gap-4 md:grid-cols-[1.4fr_1fr]">
+      <div className="relative overflow-hidden rounded-[22px] bg-ink p-6 text-white shadow-float">
+        <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full opacity-60 blur-3xl" style={{ background: brand?.accent ?? "#0071e3" }} />
+        <div className="relative">
+          <div className="flex items-center gap-2 text-[13px] font-medium text-white/70">
+            <span className="relative flex h-2.5 w-2.5">
+              {active && <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${state.dot}`} />}
+              <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${state.dot}`} />
+            </span>
+            {state.label}
+          </div>
+          {next ? (
+            <>
+              <div className="mt-3 text-[13px] text-white/60">Следваща публикация</div>
+              <div className="mt-1 text-[22px] font-semibold leading-tight tracking-tight first-letter:uppercase">{when}</div>
+              <div className="mt-1 line-clamp-1 text-[15px] text-white/80">{next.topic}</div>
+            </>
+          ) : (
+            <div className="mt-3 text-[18px] font-medium leading-snug">{state.text}</div>
+          )}
+          <div className="mt-5 text-[13px] text-white/60">Излиза във: {where}</div>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="rounded-[22px] bg-surface p-5 shadow-card ring-1 ring-black/[0.04]">
+          <div className="text-[13px] text-muted">Публикации в плана</div>
+          <div className="mt-2 text-[30px] font-semibold tracking-tight text-ink">{total}</div>
+        </div>
+        <div className="rounded-[22px] bg-surface p-5 shadow-card ring-1 ring-black/[0.04]">
+          <div className="text-[13px] text-muted">Публикувани</div>
+          <div className="mt-2 text-[30px] font-semibold tracking-tight text-ink">{published}</div>
+        </div>
+        {brand && (
+          <div className="col-span-2 flex items-center gap-3 rounded-[22px] bg-surface p-5 shadow-card ring-1 ring-black/[0.04]">
+            <span className="h-9 w-9 shrink-0 rounded-xl ring-1 ring-black/10" style={{ background: brand.accent }} />
+            <div className="min-w-0">
+              <div className="text-[13px] text-muted">AI научи бранда</div>
+              <div className="truncate text-[15px] font-medium text-ink">{[brand.industry, brand.city].filter(Boolean).join(" · ") || "Профилът е готов"}</div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
