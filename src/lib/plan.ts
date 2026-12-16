@@ -91,7 +91,8 @@ export async function redrawUpcoming(bizId: string, budgetMs = 240_000) {
     .select({ id: schema.planPosts.id })
     .from(schema.planPosts)
     .where(and(eq(schema.planPosts.businessId, bizId), inArray(schema.planPosts.status, ["draft", "approved"]), eq(schema.planPosts.visualStatus, "done")))
-    .orderBy(asc(schema.planPosts.scheduledAt));
+    // The ones redrawn longest ago first, so a second run finishes what the first one could not.
+    .orderBy(asc(schema.planPosts.updatedAt));
   let done = 0;
   for (const r of rows) {
     if (Date.now() - started > budgetMs) break;
