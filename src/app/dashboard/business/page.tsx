@@ -1,4 +1,7 @@
 import { requireBusiness } from "@/lib/business";
+import { lowShare } from "@/lib/design/logo";
+import { lum } from "@/lib/design/style";
+import type { BrandKit } from "@/lib/db/schema";
 import { updateBusiness } from "@/app/actions/app";
 import { findLogoOnSite, redrawAllVisuals, uploadLogo } from "@/app/actions/plan";
 import { ActionForm } from "@/components/action-form";
@@ -105,27 +108,26 @@ export default async function BusinessPage() {
         <Card title={<IconTitle tone="pink" icon={<IconSparkles size={18} />}>Логото върху визиите</IconTitle>} className="mt-6">
           <div className="grid gap-6 md:grid-cols-[minmax(0,320px)_1fr]">
             <div className="grid grid-cols-2 gap-3">
-              {[
-                ["bg-[repeating-conic-gradient(#f2f2f5_0_25%,#ffffff_0_50%)] bg-[length:18px_18px]", "на светло"],
-                ["bg-[#111214]", "на тъмно"],
-              ].map(([bg, label]) => (
-                <div key={label} className="text-center">
-                  <div className={`grid aspect-[4/3] place-items-center rounded-2xl p-4 ring-1 ring-black/[0.06] ${bg}`}>
+              {logoPreviews(k.logoInfo).map((p) => (
+                <div key={p.label} className="text-center">
+                  <div className={`grid aspect-[4/3] place-items-center rounded-2xl p-4 ring-1 ring-black/[0.06] ${p.bg}`}>
                     {k.logoInfo?.url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={k.logoInfo.url} alt="Лого" className="max-h-full max-w-full object-contain" />
+                      <span className={`grid max-h-full max-w-full place-items-center ${p.plate ? `rounded-xl p-2.5 shadow-card ${p.plate === "light" ? "bg-white" : "bg-[#121318] ring-1 ring-white/15"}` : ""}`}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={k.logoInfo.url} alt="Лого" className="max-h-[88px] max-w-full object-contain" style={p.filter ? { filter: p.filter } : undefined} />
+                      </span>
                     ) : (
                       <span className="text-xs text-subtle">няма лого</span>
                     )}
                   </div>
-                  <div className="mt-1.5 text-xs text-subtle">{label}</div>
+                  <div className="mt-1.5 text-xs text-subtle">{p.label}</div>
                 </div>
               ))}
             </div>
             <div className="space-y-4 text-sm">
               <p className="text-muted">
                 {k.logoInfo?.url
-                  ? `Оригиналното лого стои горе вляво на всяка визия. Фонът му е изчистен${k.logoInfo.single ? ", а когато се слива с фона, излиза в бяло или черно" : ""}.`
+                  ? `Оригиналното лого стои горе на всяка визия и винаги се чете: системата проверява фона точно под него. Ако се слива, сменя тона на визията${k.logoInfo.single ? ", показва логото в бяло или черно" : ""} или го слага на светла или тъмна плочка.`
                   : "AI не намери лого на сайта, което да изчисти. Качете го като PNG или SVG (най-добре с прозрачен фон)."}
               </p>
               <ActionForm action={uploadLogo} submit="Качи лого" pendingText="Чистя логото…" buttonClass={btnGhostCls} className="space-y-3">
@@ -225,4 +227,18 @@ function List({ items }: { items: string[] }) {
       ))}
     </ul>
   );
+}
+
+/** How the logo shows on a light and on a dark poster: as it is, in white or black, or on a plate. */
+function logoPreviews(info: BrandKit["logoInfo"] | undefined) {
+  return [
+    { bg: "bg-[repeating-conic-gradient(#f2f2f5_0_25%,#ffffff_0_50%)] bg-[length:18px_18px]", base: "#ffffff", label: "на светло" },
+    { bg: "bg-[#111214]", base: "#111214", label: "на тъмно" },
+  ].map((p) => {
+    const dark = lum(p.base) < 0.3;
+    if (!info || info.plate || info.kind === "jpeg") return { ...p, plate: info ? ("light" as const) : null, filter: "", label: info ? `${p.label} · на плочка` : p.label };
+    if (lowShare(info.hist, lum(p.base)) <= 0.18) return { ...p, plate: null, filter: "" };
+    if (info.single) return { ...p, plate: null, filter: dark ? "brightness(0) invert(1)" : "brightness(0)", label: `${p.label} · в ${dark ? "бяло" : "черно"}` };
+    return { ...p, plate: dark ? ("light" as const) : ("dark" as const), filter: "", label: `${p.label} · на ${dark ? "бяла" : "тъмна"} плочка` };
+  });
 }
