@@ -99,7 +99,7 @@ export function ApproveStack() {
                     zIndex: 10 - depth,
                   }}
                 >
-                  <FeedCard p={p} className="!w-[280px]" />
+                  <FeedCard p={p} className="!w-[280px] h-[490px]" />
                   {top && (
                     <>
                       <span className="pointer-events-none absolute left-5 top-16 rotate-[-12deg] rounded-xl border-[3px] border-success px-3 py-1 text-[20px] font-black uppercase tracking-wide text-success" style={{ opacity: leaving === 1 ? 1 : yes }}>

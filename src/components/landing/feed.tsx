@@ -178,7 +178,7 @@ export function HeroHeadline() {
   return (
     <>
       Постове
-      <span className="relative mx-[0.14em] inline-block h-[0.92em] w-[0.74em] align-[-0.1em]">
+      <span className="relative mx-[0.2em] inline-block h-[0.92em] w-[0.74em] align-[-0.1em]">
         {HERO.map((h, k) => (
           // eslint-disable-next-line @next/next/no-img-element
           <img
