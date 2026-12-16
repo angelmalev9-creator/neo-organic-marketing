@@ -10,7 +10,8 @@ import { H, W } from "./compose";
 
 // Instagram and Facebook show a Reel's cover cut to 4:5 (or 3:4) in grids and calendars, so the
 // words stay inside the middle of the frame.
-const SAFE_BOTTOM = 1590;
+// The words end well above the 4:5 cut's bottom edge, where calendars put their own marks.
+const SAFE_BOTTOM = 1500;
 
 /**
  * The Reel's cover, the way a person would make one: the first scene full frame, a dark fade
