@@ -1,6 +1,8 @@
 import { requireUser } from "@/lib/auth";
 import { listBusinesses } from "@/lib/business";
 import { cookies } from "next/headers";
+import { and, count, eq, gte } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { Nav } from "@/components/nav";
@@ -15,6 +17,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const selected = (await cookies()).get("nom_biz")?.value;
   const current = businesses.find((b) => b.id === selected) ?? businesses[0];
   const initial = (user.email?.[0] ?? "?").toUpperCase();
+  // The autopilot only "runs" once some upcoming post is approved; before that it waits for the owner.
+  const [approved] = current?.planActive
+    ? await db
+        .select({ n: count() })
+        .from(schema.planPosts)
+        .where(and(eq(schema.planPosts.businessId, current.id), eq(schema.planPosts.status, "approved"), gte(schema.planPosts.scheduledAt, new Date())))
+    : [{ n: 0 }];
+  const status = !current?.planActive ? null : approved.n > 0 ? { dot: "bg-success", label: "Автопилот работи" } : { dot: "bg-warn", label: "Чака одобрение" };
 
   return (
     <div className="flex min-h-screen bg-canvas">
@@ -37,8 +47,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
               <div className="min-w-0">
                 <div className="truncate text-[15px] font-semibold text-ink">{current.name}</div>
                 <div className="flex items-center gap-1.5 truncate text-[12px] text-muted">
-                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${current.planActive ? "bg-success" : "bg-subtle"}`} />
-                  {current.planActive ? "Автопилот работи" : current.websiteUrl.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${status?.dot ?? "bg-subtle"}`} />
+                  {status?.label ?? current.websiteUrl.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
                 </div>
               </div>
             </div>

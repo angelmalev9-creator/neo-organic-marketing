@@ -22,7 +22,8 @@ export function PlanStatus({
   const when = next ? new Intl.DateTimeFormat("bg-BG", { timeZone: timezone, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(next.at)) : "";
   const where = targets.length ? [...new Set(targets.map((t) => (t.kind === "instagram" ? "Instagram" : "Facebook")))].join(" и ") : "няма свързан канал";
   return (
-    <div className="mb-6 grid gap-4 md:grid-cols-[1.4fr_1fr]">
+    <div className="@container mb-6">
+    <div className="grid gap-4 @2xl:grid-cols-[1.4fr_1fr]">
       <div className="relative overflow-hidden rounded-[22px] bg-ink p-6 text-white shadow-float">
         <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full opacity-60 blur-3xl" style={{ background: brand?.accent ?? "#0071e3" }} />
         <div className="relative">
@@ -45,7 +46,7 @@ export function PlanStatus({
           <div className="mt-5 text-[13px] text-white/60">Излиза във: {where}</div>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-4 @lg:grid-cols-3 @2xl:grid-cols-2">
         <div className="rounded-[22px] bg-surface p-5 shadow-card ring-1 ring-black/[0.04]">
           <div className="text-[13px] text-muted">Публикации в плана</div>
           <div className="mt-2 text-[30px] font-semibold tracking-tight text-ink">{total}</div>
@@ -55,7 +56,7 @@ export function PlanStatus({
           <div className="mt-2 text-[30px] font-semibold tracking-tight text-ink">{published}</div>
         </div>
         {brand && (
-          <div className="col-span-2 flex items-center gap-3 rounded-[22px] bg-surface p-5 shadow-card ring-1 ring-black/[0.04]">
+          <div className="col-span-2 flex items-center gap-3 @lg:col-span-1 @2xl:col-span-2 rounded-[22px] bg-surface p-5 shadow-card ring-1 ring-black/[0.04]">
             <span className="h-9 w-9 shrink-0 rounded-xl ring-1 ring-black/10" style={{ background: brand.accent }} />
             <div className="min-w-0">
               <div className="text-[13px] text-muted">AI научи бранда</div>
@@ -64,6 +65,7 @@ export function PlanStatus({
           </div>
         )}
       </div>
+    </div>
     </div>
   );
 }
