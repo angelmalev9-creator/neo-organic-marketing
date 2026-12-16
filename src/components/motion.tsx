@@ -102,6 +102,7 @@ export function Tilt({ children, className = "", max = 6 }: { children: ReactNod
       style={{ perspective: "1400px" }}
       onPointerMove={(e) => {
         if (e.pointerType !== "mouse" || !ref.current) return;
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
         const r = ref.current.getBoundingClientRect();
         const x = (e.clientX - r.left) / r.width - 0.5;
         const y = (e.clientY - r.top) / r.height - 0.5;

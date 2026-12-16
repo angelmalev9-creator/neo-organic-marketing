@@ -61,7 +61,6 @@ export function HeroVisual() {
   const [tick, setTick] = useState(1);
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = window.setInterval(() => setTick((t) => t + 1), 1800);
     return () => window.clearInterval(id);
   }, []);
@@ -73,7 +72,7 @@ export function HeroVisual() {
   const message = MESSAGES[Math.floor(tick / 2) % MESSAGES.length];
 
   return (
-    <div className="relative mx-auto h-[560px] w-full max-w-[1080px] sm:h-[640px]">
+    <div className="relative mx-auto h-[628px] w-full max-w-[1080px] sm:h-[640px]">
       {/* soft glow under the phone */}
       <div className="pointer-events-none absolute left-1/2 top-[46%] h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(10,132,255,0.16),rgba(48,209,88,0.08)_45%,transparent_70%)] blur-2xl" />
 
@@ -171,7 +170,7 @@ export function HeroVisual() {
       </div>
 
       {/* Left: today's queue */}
-      <div className="absolute left-0 top-20 hidden w-[300px] lg:block">
+      <div className="absolute left-0 top-20 hidden w-[340px] lg:block">
         <div className="animate-float-slow">
           <div className="glass rounded-[26px] p-4 shadow-float ring-1 ring-black/[0.05]">
             <div className="flex items-center justify-between px-1">
@@ -200,7 +199,7 @@ export function HeroVisual() {
                     <span className="h-10 w-10 shrink-0 rounded-xl ring-1 ring-black/[0.05]" style={{ background: p.bg }} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[13px] font-semibold text-ink">{p.title}</div>
-                      <div className="text-[11px] text-muted">
+                      <div className="whitespace-nowrap text-[11px] text-muted">
                         {p.channel} · {p.time}
                       </div>
                     </div>
@@ -264,7 +263,7 @@ export function HeroVisual() {
 
       {/* Right bottom: new client message */}
       <div
-        className={`absolute bottom-14 right-1 z-10 w-[268px] transition-all duration-700 ease-out-expo sm:bottom-24 sm:right-6 lg:right-16 ${
+        className={`absolute bottom-0 left-1/2 z-10 w-[268px] -translate-x-1/2 transition-all duration-700 ease-out-expo sm:bottom-24 sm:left-auto sm:right-6 sm:translate-x-0 lg:right-16 ${
           published ? "translate-y-0 scale-100 opacity-100" : "translate-y-3 scale-95 opacity-0"
         }`}
       >

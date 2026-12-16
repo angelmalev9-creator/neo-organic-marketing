@@ -144,9 +144,8 @@
 }
 
 @utility glass {
-  background: rgb(255 255 255 / 0.72);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  background-color: rgb(255 255 255 / 0.72);
+  @apply backdrop-blur-xl backdrop-saturate-150;
 }
 
 @utility mask-fade-x {
@@ -217,22 +216,45 @@
     filter 0.8s var(--ease-out-expo);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-  .reveal {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
+/* Reduced motion: no drifting, floating or sliding, but content still fades in and the demo keeps cycling */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-
 html {
   scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-float,
+  .animate-float-slow,
+  .animate-drift-a,
+  .animate-drift-b,
+  .animate-drift-c,
+  .animate-marquee,
+  .animate-slide-track,
+  .animate-pulse-ring,
+  .animate-ping {
+    animation: none !important;
+  }
+  .animate-fade-up,
+  .animate-pop-in,
+  .stagger > * {
+    animation-name: fade-in !important;
+  }
+  .reveal {
+    transform: none;
+    filter: none;
+    transition: opacity 0.8s ease;
+  }
+  .post-slide {
+    transform: none !important;
+    filter: none !important;
+  }
+  .press:active,
+  .lift:hover {
+    transform: none;
+  }
 }

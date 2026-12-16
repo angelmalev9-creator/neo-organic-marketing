@@ -18,8 +18,11 @@ export function Brand({ size = "md" }: { size?: "md" | "lg" }) {
   return (
     <div className={`flex items-center gap-2.5 font-semibold tracking-tight text-ink ${lg ? "text-[22px]" : "text-[15px]"}`}>
       <BrandMark size={lg ? 40 : 30} />
-      <span className="leading-none">
-        Neo <span className="font-medium text-muted">Organic Marketing</span>
+      <span className="whitespace-nowrap leading-none">
+        Neo{" "}
+        <span className="font-medium text-muted">
+          Organic<span className="max-sm:hidden"> Marketing</span>
+        </span>
       </span>
     </div>
   );
