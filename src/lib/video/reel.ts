@@ -9,6 +9,7 @@ import { decodePng, isPng } from "../design/png";
 import { encodeJpeg } from "../design/jpeg";
 import { captionsAss, composeReel, T, timeline, voiceTrack } from "./compose";
 import { endCardPng } from "./end-card";
+import { reelCoverJpeg } from "./cover";
 
 // A Reel for a post, the NEO way: the director writes 4-5 scenes (a spoken line and a picture
 // brief each), Gemini paints every scene in the brand's look and reads the lines, and ffmpeg puts
@@ -161,9 +162,12 @@ export async function renderReel(opts: {
     });
     const mp4 = await readFile(r.file);
     const videoUrl = await opts.upload(`reel/${opts.bizId}/${opts.postId}.mp4`, mp4, "video/mp4");
-    // The cover: the first scene (JPEG for the calendar and for Facebook's thumbnail).
+    // The cover (the calendar's and the networks' thumbnail): the first scene with the Reel's
+    // headline on it; the bare scene if that cannot be drawn.
     const first = files[0].data;
-    const cover = isPng(first) ? encodeJpeg(decodePng(first), 88) : first;
+    const cover = await reelCoverJpeg({ scene: first, headline: opts.assets.script.headline, brand: opts.brand.name, accent }).catch(() =>
+      isPng(first) ? encodeJpeg(decodePng(first), 88) : first,
+    );
     const coverUrl = await opts.upload(`reel/${opts.bizId}/${opts.postId}-cover.jpg`, cover, "image/jpeg");
     return { videoUrl, coverUrl, seconds: r.seconds, bytes: mp4.length };
   } finally {

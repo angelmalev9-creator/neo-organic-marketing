@@ -4,7 +4,8 @@ import { geminiImage } from "@/lib/gemini";
 import { posterBrief, reviewHero } from "@/lib/plan-ai";
 import { guessPalette, scanSite } from "@/lib/site-scan";
 import { findLogo, logoFromUpload } from "@/lib/design/logo";
-import { del, put } from "@vercel/blob";
+import { del, list, put } from "@vercel/blob";
+import { reelCoverJpeg } from "@/lib/video/cover";
 import { and, asc, count, eq, gt, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { buildReelAssets, renderReel, type ReelAssets } from "@/lib/video/reel";
@@ -121,6 +122,29 @@ export async function GET(request: Request) {
       const scan = await scanSite(q.get("site") ?? "");
       const found = await findLogo(scan.logos);
       return Response.json({ ranks: scan.logoRanks, chosen: found ? { kind: found.info.kind, aspect: found.info.aspect, single: found.info.single } : null, chosenFrom: scan.logos.slice(0, 3) .map((l) => l.url ?? "inline svg") });
+    } catch (e) {
+      return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    }
+  }
+  if (q.get("blobs")) {
+    // Files kept in Blob storage under a prefix (preview only), e.g. a sample Reel's scenes.
+    const r = await list({ prefix: q.get("blobs") ?? "", limit: 200 });
+    return Response.json(r.blobs.map((b) => ({ url: b.url, at: b.uploadedAt })));
+  }
+  if (q.get("cover") === "1") {
+    // A Reel's cover from its first scene and headline (preview only): from the Reel's files,
+    // or from a picture and a headline given by hand.
+    try {
+      const assets = q.get("assets") ? ((await (await fetch(q.get("assets") ?? "")).json()) as ReelAssets) : null;
+      const sceneUrl = assets?.scenes[0]?.imageUrl ?? q.get("scene") ?? "";
+      const scene = Buffer.from(await (await fetch(sceneUrl)).arrayBuffer());
+      const jpg = await reelCoverJpeg({ scene, headline: q.get("headline") ?? assets?.script.headline ?? "", brand: q.get("brand") ?? "", accent: q.get("accent") ?? "#2f6fed" });
+      if (q.get("save")) {
+        const slug = (q.get("save") ?? "cover").replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "cover";
+        const r = await put(`samples/${slug}.jpg`, jpg, { access: "public", contentType: "image/jpeg", addRandomSuffix: true });
+        return Response.json({ url: r.url, headline: q.get("headline") ?? assets?.script.headline ?? "" });
+      }
+      return new Response(new Uint8Array(jpg), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store" } });
     } catch (e) {
       return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
     }

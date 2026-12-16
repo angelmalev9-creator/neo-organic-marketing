@@ -204,8 +204,9 @@ export function PlanVisual() {
               {has && v && (
                 <div key={`${c}-${Math.floor(tick / cycle)}`} className="absolute inset-0 animate-cell-in overflow-hidden rounded-[8px] bg-cover bg-center shadow-card ring-1 ring-black/[0.05] sm:rounded-[14px]" style={{ backgroundImage: `url(${v.src})` }}>
                   {v.net === "reel" ? (
-                    <span className="absolute left-1 top-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-black/55 text-white backdrop-blur sm:left-1.5 sm:top-1.5 sm:h-5 sm:w-5">
-                      <svg width="8" height="8" viewBox="0 0 24 24" fill="currentColor" aria-hidden className="translate-x-[0.5px] sm:h-2.5 sm:w-2.5">
+                    // A video's thumbnail: its cover with a play button above the headline.
+                    <span className="absolute left-1/2 top-[34%] grid h-5 w-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/25 text-white shadow-[0_4px_14px_rgba(0,0,0,.35)] ring-1 ring-white/60 backdrop-blur-md sm:h-10 sm:w-10">
+                      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className="h-2.5 w-2.5 translate-x-[1px] sm:h-4 sm:w-4">
                         <path d="M7 4.5v15l13-7.5z" />
                       </svg>
                     </span>
