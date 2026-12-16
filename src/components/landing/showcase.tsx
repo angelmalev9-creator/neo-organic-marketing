@@ -19,7 +19,7 @@ export const SAMPLE_VISUALS = [
 export const SAMPLE_REELS = [
   { biz: "Пекарна", video: `${B}/reel/samples/reel-bakery2-sKOIZTc7ZRDrSvrUnE34piFhbhMJ01.mp4`, cover: `${B}/reel/samples/reel-bakery2-cover-GhQj28nPLDH0yI2y7NoOgoT8kkgv9z.jpg` },
   { biz: "Ресторант", video: `${B}/reel/samples/reel-restaurant-rsYkRFYo1HuoeeAcTJdrB0bRu2t1Ea.mp4`, cover: `${B}/reel/samples/reel-restaurant-cover-Gn6WgGSNALJjBGn6p0ePC19eBbafdE.jpg` },
-  { biz: "Фитнес", video: `${B}/reel/samples/reel-fitness-0qS8WIlCiQ9l8tfuA4d4FFOHTYXzAN.mp4`, cover: `${B}/reel/samples/reel-fitness-cover-p3JRpQwf7na2phGQSMPqcDzj6xk4OR.jpg` },
+  { biz: "Фитнес", video: `${B}/reel/samples/reel-fitness2-rM0BaHWxRm9FzuX137rXkqSltxmYgr.mp4`, cover: `${B}/reel/samples/reel-fitness2-cover-RUBTwUBsGW3210TeO5cVk6ajPzuoHv.jpg` },
 ];
 
 /** A strip of real visuals that moves slowly (stops on hover). */
