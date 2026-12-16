@@ -258,3 +258,25 @@ export function withHalo(logo: Pixels, pad: number): Pixels {
   }
   return { width: W, height: H, data: out };
 }
+
+// ------------------------------------------------------------------ the logo as it is
+// The brand's logo is never changed. Where it would melt in, the visual changes around it.
+
+/** One score for how the logo, as it is, reads on a background (0..1; READS or more reads). */
+export function logoReads(logo: Pixels, bgLum: (x: number, y: number) => number, edge = outline(logo)) {
+  const out = outlineReads(logo, edge, bgLum);
+  const ink = inkReads(logo, bgLum);
+  return Math.max(out, ink >= INK_READS ? Math.max(READS, ink) : (out + ink) / 2);
+}
+
+/** Grounds a visual can give the logo, light and dark. */
+export const GROUNDS = ["#FFFFFF", "#F3F2EE", "#101014", "#000000"] as const;
+
+/** The ground the logo, as it is, reads best on, and how well. */
+export function bestGround(logo: Pixels, edge = outline(logo)) {
+  return GROUNDS.map((hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    const l = relLum(n >> 16, (n >> 8) & 255, n & 255);
+    return { hex, dark: l < 0.2, reads: logoReads(logo, () => l, edge) };
+  }).sort((a, b) => b.reads - a.reads)[0];
+}
