@@ -59,12 +59,14 @@ export function CountUp({ value, duration = 1400, className = "" }: { value: num
       const a = from.current;
       const b = value;
       const tick = (t: number) => {
-        const p = Math.min(1, (t - start) / duration);
+        // Clamped: a frame stamped a little before the start (a throttled tab) must not count backwards.
+        const p = Math.min(1, Math.max(0, (t - start) / duration));
         const eased = 1 - Math.pow(1 - p, 4);
         const v = Math.round(a + (b - a) * eased);
         setShown(v);
+        // A new target mid-way starts from what is shown, not from the old target.
+        from.current = v;
         if (p < 1) raf = requestAnimationFrame(tick);
-        else from.current = b;
       };
       raf = requestAnimationFrame(tick);
     };
