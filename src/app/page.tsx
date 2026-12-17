@@ -8,6 +8,8 @@ import { FeedMarquee, HeroHeadline } from "@/components/landing/feed";
 import { ApproveStack } from "@/components/landing/approve-stack";
 import { SiteHeader } from "@/components/landing/site-header";
 import { SiteInput } from "@/components/landing/site-input";
+import { TRIAL_DAYS } from "@/lib/trial";
+import { StickyTrial } from "@/components/landing/sticky-trial";
 import { AutopilotVisual, PlanVisual, ResultsVisual, ScanVisual } from "@/components/landing/step-visuals";
 import { Reveal, ScrollRail } from "@/components/motion";
 import { IconBroadcast, IconCalendar, IconCheck, IconChevron, IconPage, IconReel, IconSparkles } from "@/components/icons";
@@ -85,6 +87,10 @@ const FAQ = [
     a: "Facebook не позволява на програми да публикуват в групи. Затова постовете канят хората във вашата група с линк към нея.",
   },
   {
+    q: "Има ли безплатен период?",
+    a: `Да, ${TRIAL_DAYS} дни безплатно и без карта. Пробвате всичко: AI профила, плана за месеца, визиите, видеата и публикуването.`,
+  },
+  {
     q: "Колко време отнема да започна?",
     a: "Няколко минути: въвеждате сайта, AI научава бизнеса и подготвя плана, а вие свързвате Facebook и Instagram и го одобрявате.",
   },
@@ -130,7 +136,7 @@ export default async function Home() {
           >
             Визии и видеа по сайта ви, с вашето лого и вашия тон. План за месеца, който се публикува сам във Facebook и Instagram.
           </p>
-          <div className="mt-9 animate-fade-up" style={{ animationDelay: "270ms" }}>
+          <div id="hero-cta" className="mt-9 animate-fade-up" style={{ animationDelay: "270ms" }}>
             <SiteInput />
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13px] text-muted">
               <span className="flex items-center gap-1.5"><NetworkLogo kind="facebook_page" size={18} /> Facebook</span>
@@ -275,12 +281,12 @@ export default async function Home() {
       </section>
 
       {/* ================= CTA ================= */}
-      <section className="px-5 pb-24">
+      <section id="final-cta" className="px-5 pb-24">
         <Reveal>
           <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[36px] bg-canvas px-6 py-20 text-center sm:py-28">
             <div className="pointer-events-none absolute inset-0">
-              <div className="absolute -left-20 top-0 h-80 w-80 animate-drift-a rounded-full bg-[#c9f5d6] opacity-80 blur-[90px]" />
-              <div className="absolute -right-10 bottom-0 h-80 w-80 animate-drift-b rounded-full bg-[#cfe2ff] opacity-90 blur-[90px]" />
+              <div className="absolute -left-40 -top-24 h-[520px] w-[520px] bg-[radial-gradient(closest-side,#c9f5d6,transparent)] sm:animate-drift-a" />
+              <div className="absolute -bottom-32 -right-32 h-[520px] w-[520px] bg-[radial-gradient(closest-side,#cfe2ff,transparent)] sm:animate-drift-b" />
             </div>
             <div className="relative">
               <h2 className="mx-auto max-w-3xl text-[34px] font-semibold leading-[1.06] tracking-[-0.04em] text-ink sm:text-[54px]">
@@ -288,7 +294,7 @@ export default async function Home() {
                 <br />
                 <span className="gradient-text">е на един пост разстояние.</span>
               </h2>
-              <p className="mx-auto mt-5 max-w-lg text-[18px] text-muted">Въведете сайта си и вижте плана си след минути.</p>
+              <p className="mx-auto mt-5 max-w-lg text-[18px] text-muted">Въведете сайта си и пробвайте {TRIAL_DAYS} дни безплатно.</p>
               <div className="mt-9">
                 <SiteInput size="md" dark />
               </div>
@@ -296,6 +302,8 @@ export default async function Home() {
           </div>
         </Reveal>
       </section>
+
+      <StickyTrial />
 
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-[13px] text-muted">

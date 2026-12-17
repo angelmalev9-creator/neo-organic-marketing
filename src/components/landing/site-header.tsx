@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Brand } from "@/components/brand";
+import { TRIAL_DAYS } from "@/lib/trial";
 
 export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
@@ -36,7 +37,8 @@ export function SiteHeader() {
             href="/register"
             className="press rounded-full bg-primary px-4 py-1.5 text-[13px] font-medium text-white shadow-[0_4px_14px_-6px_rgb(0_113_227/0.7)] hover:bg-primary-hover"
           >
-            Започни
+            <span className="sm:hidden">Пробвай безплатно</span>
+            <span className="hidden sm:inline">Пробвай {TRIAL_DAYS} дни безплатно</span>
           </Link>
         </div>
       </div>

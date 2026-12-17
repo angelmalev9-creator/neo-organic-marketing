@@ -1,0 +1,48 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { IconArrowRight } from "@/components/icons";
+import { TRIAL_DAYS } from "@/lib/trial";
+
+/**
+ * Phones: the "try it free" button stays at the bottom of the screen once the hero's button has
+ * scrolled away, and steps aside while the last call to action (with its own button) is on screen.
+ */
+export function StickyTrial() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const hero = document.getElementById("hero-cta");
+    const last = document.getElementById("final-cta");
+    if (!hero || typeof IntersectionObserver === "undefined") return;
+    const seen = new Map<Element, boolean>([[hero, true], ...(last ? [[last, false] as [Element, boolean]] : [])]);
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) seen.set(e.target, e.isIntersecting);
+        // Only below the hero (not above it), and not while the last section shows its own button.
+        const pastHero = !seen.get(hero) && hero.getBoundingClientRect().bottom < 0;
+        setShow(pastHero && !(last && seen.get(last)));
+      },
+      { threshold: 0 },
+    );
+    io.observe(hero);
+    if (last) io.observe(last);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div
+      aria-hidden={!show}
+      className={`fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 transition-all duration-500 ease-out-expo sm:hidden ${
+        show ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-6 opacity-0"
+      }`}
+    >
+      <Link
+        href="/register"
+        tabIndex={show ? 0 : -1}
+        className="press flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-4 text-[17px] font-semibold text-white shadow-[0_14px_34px_-10px_rgb(0_113_227/0.75)] ring-1 ring-white/40 hover:bg-primary-hover"
+      >
+        Пробвай безплатно {TRIAL_DAYS} дни
+        <IconArrowRight size={18} />
+      </Link>
+    </div>
+  );
+}
