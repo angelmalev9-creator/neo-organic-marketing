@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NetworkLogo } from "@/components/network-logo";
 import { WordRotator } from "@/components/landing/word-rotator";
 import { sized } from "@/lib/sample-img";
+import { useAutoplay } from "./use-autoplay";
 
 // Example businesses (made up) with visuals and Reels the platform really made for them.
 const B = "https://tkrbqlpy6dasvct2.public.blob.vercel-storage.com";
@@ -15,6 +16,8 @@ export type FeedPost = {
   caption: string;
   img: string;
   video?: string;
+  /** A short moving preview, shown when the phone will not autoplay the video. */
+  anim?: string;
   seconds?: number;
 };
 export const FEED: FeedPost[] = [
@@ -201,17 +204,20 @@ function ReelCard({ p, playing, className = "" }: { p: FeedPost; playing: boolea
   const seed = seedOf(p.img);
   const [box, seen] = useOnScreen<HTMLElement>(0.2);
   const { n, beat } = useLikes(seed, 1800 + (seed % 9000), playing && seen);
-  useEffect(() => {
-    const v = ref.current;
-    if (!v) return;
-    if (playing && seen) v.play().catch(() => {});
-    else v.pause();
-  }, [playing, seen]);
+  const { blocked, start } = useAutoplay(ref, playing && seen);
   // The last few hearts, each rising from the like button and then gone.
   const hearts = beat ? [beat - 2, beat - 1, beat].filter((b) => b > 0) : [];
   return (
-    <article ref={box} className={`relative flex h-[492px] w-[260px] shrink-0 flex-col overflow-hidden rounded-[22px] bg-black shadow-[0_1px_2px_rgb(0_0_0/0.1),0_18px_40px_-20px_rgb(0_0_0/0.6)] ${className}`}>
+    <article
+      ref={box}
+      onClick={blocked ? start : undefined}
+      className={`relative flex h-[492px] w-[260px] shrink-0 flex-col overflow-hidden rounded-[22px] bg-black shadow-[0_1px_2px_rgb(0_0_0/0.1),0_18px_40px_-20px_rgb(0_0_0/0.6)] ${className}`}
+    >
       <video ref={ref} src={p.video} poster={sized(p.img, 640)} muted loop playsInline preload="none" className="absolute inset-0 h-full w-full object-cover" />
+      {blocked && p.anim && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={p.anim} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
+      )}
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.45)_0%,transparent_22%,transparent_58%,rgba(0,0,0,.75)_100%)]" />
       <header className="relative flex items-center gap-2.5 px-3.5 pt-3 text-white">
         <Avatar p={p} />

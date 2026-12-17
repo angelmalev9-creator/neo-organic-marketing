@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { sized } from "@/lib/sample-img";
+import { useAutoplay } from "./use-autoplay";
 
 // Real visuals and Reels made by the platform's engine for example businesses (fictional
 // names): the AI picked the layout, wrote the words, painted the picture and checked it.
@@ -73,18 +74,21 @@ export function VisualMarquee({ reverse = false, offset = 0 }: { reverse?: boole
   );
 }
 
-function ReelPhone({ video, cover, biz, big = false }: { video: string; cover: string; biz: string; big?: boolean }) {
+function ReelPhone({ video, cover, biz, anim, big = false }: { video: string; cover: string; biz: string; anim?: string; big?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [sound, setSound] = useState(false);
+  const [seen, setSeen] = useState(false);
   // Plays only while on screen, muted, like a feed; a tap turns the voice on (one video at a time).
+  const { blocked } = useAutoplay(ref, seen);
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
-    const io = new IntersectionObserver(([e]) => (e.isIntersecting ? v.play().catch(() => {}) : v.pause()), { threshold: 0.3 });
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.3 });
     io.observe(v);
     const quiet = (e: Event) => {
       if ((e as CustomEvent<HTMLVideoElement>).detail !== v) {
         v.muted = true;
+        delete v.dataset.sound;
         setSound(false);
       }
     };
@@ -97,13 +101,15 @@ function ReelPhone({ video, cover, biz, big = false }: { video: string; cover: s
   const toggle = () => {
     const v = ref.current;
     if (!v) return;
-    const on = v.muted;
+    // A phone that would not autoplay plays it now, with the voice, because this is a tap.
+    const on = v.muted || blocked;
     v.muted = !on;
     if (on) {
+      v.dataset.sound = "1";
       v.currentTime = 0;
       void v.play().catch(() => {});
       window.dispatchEvent(new CustomEvent("reel-sound", { detail: v }));
-    }
+    } else delete v.dataset.sound;
     setSound(on);
   };
   return (
@@ -111,6 +117,10 @@ function ReelPhone({ video, cover, biz, big = false }: { video: string; cover: s
       <div className="rounded-[42px] bg-[#0b0b0d] p-[9px] shadow-[0_2px_4px_rgb(0_0_0/0.1),0_40px_80px_-30px_rgb(0_0_0/0.5)] ring-1 ring-black/40">
         <button type="button" onClick={toggle} aria-label={sound ? "Спри звука" : "Пусни звука"} className="relative block w-full overflow-hidden rounded-[34px] bg-black">
           <video ref={ref} src={video} poster={sized(cover, 640)} muted loop playsInline preload="none" className="aspect-[9/16] w-full object-cover" />
+          {blocked && !sound && anim && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={anim} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
+          )}
           <span className="absolute left-3 top-3 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">Reel · {biz}</span>
           <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

@@ -131,6 +131,47 @@ export async function GET(request: Request) {
     const r = await list({ prefix: q.get("blobs") ?? "", limit: 200 });
     return Response.json(r.blobs.map((b) => ({ url: b.url, at: b.uploadedAt })));
   }
+  if (q.get("anim") === "1") {
+    // A short moving preview of a sample Reel (animated WebP) for phones that do not autoplay
+    // video, such as an iPhone in Low Power Mode (preview only).
+    try {
+      const { spawn } = await import("node:child_process");
+      const { mkdtemp, readFile, writeFile, rm } = await import("node:fs/promises");
+      const os = await import("node:os");
+      const path = await import("node:path");
+      const mod = (await import("ffmpeg-static")) as unknown as { default?: string | null } | string;
+      const bin = typeof mod === "string" ? mod : mod.default;
+      if (!bin) throw new Error("ffmpeg is not available");
+      const dir = await mkdtemp(path.join(os.tmpdir(), "anim-"));
+      try {
+        const input = path.join(dir, "in.mp4");
+        const output = path.join(dir, "out.webp");
+        await writeFile(input, Buffer.from(await (await fetch(q.get("video") ?? "")).arrayBuffer()));
+        const seconds = Math.min(10, Math.max(2, Number(q.get("seconds") ?? 6)));
+        const width = Math.min(540, Math.max(240, Number(q.get("width") ?? 360)));
+        const fps = Math.min(15, Math.max(6, Number(q.get("fps") ?? 12)));
+        const run = (codec: string) =>
+          new Promise<string>((resolve) => {
+            const args = ["-hide_banner", "-loglevel", "error", "-y", "-ss", String(q.get("from") ?? "0.4"), "-t", String(seconds), "-i", input, "-an", "-vf", `fps=${fps},scale=${width}:-2:flags=lanczos`, "-c:v", codec, "-quality", String(q.get("quality") ?? "58"), "-compression_level", "4", "-loop", "0", output];
+            const pr = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"] });
+            let err = "";
+            pr.stderr.on("data", (d) => (err += String(d)));
+            pr.on("close", (code) => resolve(code === 0 ? "" : err || `exit ${code}`));
+          });
+        let error = await run("libwebp_anim");
+        if (error) error = await run("libwebp");
+        if (error) return Response.json({ error }, { status: 500 });
+        const webp = await readFile(output);
+        const slug = (q.get("save") ?? "anim").replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "anim";
+        const r = await put(`samples/${slug}.webp`, webp, { access: "public", contentType: "image/webp", addRandomSuffix: true });
+        return Response.json({ url: r.url, bytes: webp.length });
+      } finally {
+        await rm(dir, { recursive: true, force: true }).catch(() => {});
+      }
+    } catch (e) {
+      return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    }
+  }
   if (q.get("cover") === "1") {
     // A Reel's cover from its first scene and headline (preview only): from the Reel's files,
     // or from a picture and a headline given by hand.
