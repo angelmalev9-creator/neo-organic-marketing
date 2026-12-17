@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NetworkLogo } from "@/components/network-logo";
 import { WordRotator } from "@/components/landing/word-rotator";
+import { sized } from "@/lib/sample-img";
 
 // Example businesses (made up) with visuals and Reels the platform really made for them.
 const B = "https://tkrbqlpy6dasvct2.public.blob.vercel-storage.com";
@@ -75,7 +76,7 @@ export function FeedCard({ p, playing = true, className = "" }: { p: FeedPost; p
         </div>
       )}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={p.img} alt={`Примерен пост: ${p.biz}`} loading="lazy" draggable={false} className="aspect-[4/5] w-full select-none object-cover" />
+      <img src={sized(p.img, 640)} alt={`Примерен пост: ${p.biz}`} loading="lazy" draggable={false} className="aspect-[4/5] w-full select-none object-cover" />
       {ig ? (
         <>
           <div className="flex items-center gap-3.5 px-3.5 pt-2.5 text-ink">
@@ -119,7 +120,7 @@ function ReelCard({ p, playing, className = "" }: { p: FeedPost; playing: boolea
   }, [playing]);
   return (
     <article className={`relative flex h-[476px] w-[260px] shrink-0 flex-col overflow-hidden rounded-[22px] bg-black shadow-[0_1px_2px_rgb(0_0_0/0.1),0_18px_40px_-20px_rgb(0_0_0/0.6)] ${className}`}>
-      <video ref={ref} src={p.video} poster={p.img} muted loop playsInline preload="none" className="absolute inset-0 h-full w-full object-cover" />
+      <video ref={ref} src={p.video} poster={sized(p.img, 640)} muted loop playsInline preload="none" className="absolute inset-0 h-full w-full object-cover" />
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.45)_0%,transparent_22%,transparent_58%,rgba(0,0,0,.75)_100%)]" />
       <header className="relative flex items-center gap-2.5 px-3.5 pt-3 text-white">
         <Avatar p={p} />
@@ -149,17 +150,30 @@ function ReelCard({ p, playing, className = "" }: { p: FeedPost; playing: boolea
   );
 }
 
-/** The feed under the hero: real posts drifting by, stopping on hover. */
+/**
+ * The feed under the hero. On phones: a strip to swipe (an endless moving strip under a fade
+ * mask is left blank by iPhone Safari). Wider screens: real posts drifting by, stopping on hover,
+ * with soft white edges.
+ */
 export function FeedMarquee() {
   const loop = [...FEED, ...FEED];
   return (
-    <div className="mask-fade-x group overflow-hidden py-6">
-      <div className="flex w-max animate-marquee items-start gap-4 group-hover:[animation-play-state:paused] sm:gap-5" style={{ animationDuration: "90s" }}>
-        {loop.map((p, i) => (
-          <FeedCard key={i} p={p} className="lift h-[476px]" />
+    <>
+      <div className="flex snap-x snap-mandatory items-start gap-3 overflow-x-auto scroll-px-5 px-5 py-6 [scrollbar-width:none] sm:hidden [&::-webkit-scrollbar]:hidden">
+        {FEED.map((p, i) => (
+          <FeedCard key={i} p={p} className="h-[476px] snap-center" />
         ))}
       </div>
-    </div>
+      <div className="group relative hidden overflow-hidden py-6 sm:block">
+        <div className="flex w-max animate-marquee items-start gap-5 group-hover:[animation-play-state:paused]" style={{ animationDuration: "90s" }}>
+          {loop.map((p, i) => (
+            <FeedCard key={i} p={p} className="lift h-[476px]" />
+          ))}
+        </div>
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-[10%] bg-gradient-to-r from-white to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-[10%] bg-gradient-to-l from-white to-transparent" />
+      </div>
+    </>
   );
 }
 
@@ -191,7 +205,7 @@ export function HeroHeadline() {
           // eslint-disable-next-line @next/next/no-img-element
           <img
             key={h.word}
-            src={h.img}
+            src={sized(h.img, 256)}
             alt=""
             aria-hidden
             className={`absolute inset-0 h-full w-full rounded-[0.14em] object-cover shadow-[0_10px_26px_-8px_rgb(0_0_0/0.45)] ring-[0.04em] ring-white transition-all duration-700 ease-out-expo ${k === i ? "rotate-[-7deg] scale-100 opacity-100" : "rotate-[6deg] scale-75 opacity-0"}`}

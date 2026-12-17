@@ -186,12 +186,18 @@
     opacity 0.9s var(--ease-out-expo),
     transform 1.1s var(--ease-out-expo),
     filter 0.9s var(--ease-out-expo);
-  will-change: opacity, transform;
 }
 .reveal.is-in {
   opacity: 1;
   transform: none;
   filter: none;
+}
+/* Phones: no blur on the way in (a blur filter over whole sections is too heavy for them). */
+@media (max-width: 639px) {
+  .reveal {
+    filter: none;
+    transform: translateY(20px);
+  }
 }
 /* animations inside a not-yet-revealed block wait until it scrolls into view */
 .reveal:not(.is-in) * {

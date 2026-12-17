@@ -105,9 +105,10 @@ export default async function Home() {
       {/* ================= HERO ================= */}
       <section className="relative pt-28 sm:pt-36">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[980px] overflow-hidden">
-          <div className="absolute -left-[10%] top-[-12%] h-[620px] w-[620px] animate-drift-a rounded-full bg-[#c9f5d6] opacity-70 blur-[110px]" />
-          <div className="absolute right-[-8%] top-[-6%] h-[560px] w-[560px] animate-drift-b rounded-full bg-[#cfe2ff] opacity-80 blur-[110px]" />
-          <div className="absolute left-[35%] top-[30%] h-[480px] w-[480px] animate-drift-c rounded-full bg-[#ffe1ea] opacity-60 blur-[120px]" />
+          {/* Soft colour glows drawn as gradients: a blur filter this size is too heavy for phones. */}
+          <div className="absolute -left-[22%] top-[-26%] h-[860px] w-[860px] bg-[radial-gradient(closest-side,#c9f5d6,transparent)] opacity-80 sm:animate-drift-a" />
+          <div className="absolute right-[-20%] top-[-20%] h-[800px] w-[800px] bg-[radial-gradient(closest-side,#cfe2ff,transparent)] opacity-90 sm:animate-drift-b" />
+          <div className="absolute left-[25%] top-[18%] h-[720px] w-[720px] bg-[radial-gradient(closest-side,#ffe1ea,transparent)] opacity-70 sm:animate-drift-c" />
           <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-b from-transparent to-white" />
         </div>
 
@@ -156,7 +157,7 @@ export default async function Home() {
 
       {/* ================= REELS ================= */}
       <section className="relative overflow-hidden bg-[#0b0b0d] py-24 text-white sm:py-32">
-        <div className="pointer-events-none absolute left-1/2 top-0 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[#0a84ff] opacity-25 blur-[140px]" />
+        <div className="pointer-events-none absolute left-1/2 top-[-120px] h-[760px] w-[1100px] -translate-x-1/2 bg-[radial-gradient(closest-side,rgb(10_132_255/0.3),transparent)]" />
         <Reveal className="relative mx-auto mb-14 max-w-3xl px-5 text-center">
           <p className="text-[15px] font-semibold text-[#64d2ff]">И видеа</p>
           <h2 className="mt-2 text-[32px] font-semibold leading-[1.08] tracking-[-0.04em] sm:text-[52px]">Reels, които правим сами.</h2>

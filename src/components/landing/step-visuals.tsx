@@ -2,6 +2,7 @@
 import { CountUp, useInViewTick } from "@/components/motion";
 import { IconBubble, IconCheck, IconHeart, IconMessage, IconReel, IconPage, IconSparkles, IconTarget, IconUsers } from "@/components/icons";
 import { PLAN_VISUALS, SAMPLE_VISUALS } from "./showcase";
+import { sized } from "@/lib/sample-img";
 
 /* ------------------------------------------------------------------ */
 /* 01 · The site gets read and a brand profile appears                  */
@@ -202,7 +203,7 @@ export function PlanVisual() {
               className={`relative aspect-[4/5] rounded-[8px] sm:rounded-[14px] ${today ? "ring-2 ring-primary ring-offset-2" : ""} ${has ? "" : "bg-canvas"}`}
             >
               {has && v && (
-                <div key={`${c}-${Math.floor(tick / cycle)}`} className="absolute inset-0 animate-cell-in overflow-hidden rounded-[8px] bg-cover bg-center shadow-card ring-1 ring-black/[0.05] sm:rounded-[14px]" style={{ backgroundImage: `url(${v.src})` }}>
+                <div key={`${c}-${Math.floor(tick / cycle)}`} className="absolute inset-0 animate-cell-in overflow-hidden rounded-[8px] bg-cover bg-center shadow-card ring-1 ring-black/[0.05] sm:rounded-[14px]" style={{ backgroundImage: `url(${sized(v.src, 256)})` }}>
                   {v.net === "reel" ? (
                     // A video's thumbnail: its cover with a play button above the headline.
                     <span className="absolute left-1/2 top-[34%] grid h-5 w-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/25 text-white shadow-[0_4px_14px_rgba(0,0,0,.35)] ring-1 ring-white/60 backdrop-blur-md sm:h-10 sm:w-10">
@@ -287,7 +288,7 @@ export function AutopilotVisual() {
                   i === step ? "bg-canvas ring-1 ring-black/[0.04]" : ""
                 }`}
               >
-                <span className="h-12 w-10 shrink-0 rounded-xl bg-cover bg-center ring-1 ring-black/[0.05]" style={{ backgroundImage: `url(${v.src})` }} />
+                <span className="h-12 w-10 shrink-0 rounded-xl bg-cover bg-center ring-1 ring-black/[0.05]" style={{ backgroundImage: `url(${sized(v.src, 256)})` }} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[14px] font-semibold text-ink">{v.biz}</div>
                   <div className="flex items-center gap-1.5 text-[12px] text-muted">
