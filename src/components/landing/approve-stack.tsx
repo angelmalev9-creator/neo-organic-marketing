@@ -58,7 +58,7 @@ export function ApproveStack() {
 
   return (
     <div className="mx-auto flex max-w-md flex-col items-center">
-      <div className="relative h-[520px] w-[280px]">
+      <div className="relative h-[548px] w-[280px]">
         {done ? (
           <div className="absolute inset-0 grid animate-pop-in place-items-center rounded-[26px] bg-white text-center shadow-float ring-1 ring-black/[0.06]">
             <div className="px-8">
@@ -99,7 +99,7 @@ export function ApproveStack() {
                     zIndex: 10 - depth,
                   }}
                 >
-                  <FeedCard p={p} className="!w-[280px] h-[490px]" />
+                  <FeedCard p={p} playing={top} className="!w-[280px] h-[515px]" />
                   {top && (
                     <>
                       <span className="pointer-events-none absolute left-5 top-16 rotate-[-12deg] rounded-xl border-[3px] border-success px-3 py-1 text-[20px] font-black uppercase tracking-wide text-success" style={{ opacity: leaving === 1 ? 1 : yes }}>

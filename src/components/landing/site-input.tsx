@@ -22,7 +22,7 @@ export function SiteInput({ size = "lg", dark = false }: { size?: "lg" | "md"; d
         setBusy(true);
         router.push("/register");
       }}
-      className={`group relative mx-auto flex w-full items-center gap-2 rounded-full bg-white p-1.5 pl-5 ring-1 transition-all duration-500 ease-out-expo focus-within:ring-4 ${
+      className={`group relative mx-auto flex w-full items-center gap-2 rounded-full bg-white p-1.5 pl-4 ring-1 sm:pl-5 transition-all duration-500 ease-out-expo focus-within:ring-4 ${
         dark ? "ring-black/10 focus-within:ring-primary/25" : "shadow-float ring-black/[0.06] focus-within:ring-primary/20"
       } ${lg ? "max-w-xl" : "max-w-md"}`}
     >
@@ -34,12 +34,12 @@ export function SiteInput({ size = "lg", dark = false }: { size?: "lg" | "md"; d
         autoComplete="url"
         placeholder="вашият-сайт.bg"
         aria-label="Адрес на сайта ви"
-        className={`min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-subtle ${lg ? "py-3 text-[17px]" : "py-2.5 text-[15px]"}`}
+        className={`min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-subtle ${lg ? "py-3 text-[17px]" : "py-2.5 text-[16px]"}`}
       />
       <button
         disabled={busy}
         className={`press group/btn inline-flex shrink-0 items-center gap-2 rounded-full bg-primary font-medium text-white shadow-[0_8px_24px_-10px_rgb(0_113_227/0.9)] hover:bg-primary-hover disabled:opacity-70 ${
-          lg ? "px-6 py-3.5 text-[16px]" : "px-5 py-3 text-[15px]"
+          lg ? "px-5 py-3.5 text-[16px] sm:px-6" : "px-4 py-3 text-[15px] sm:px-5"
         }`}
       >
         <span className="max-sm:hidden">Направи моя план</span>

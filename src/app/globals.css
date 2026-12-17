@@ -51,6 +51,33 @@
   --animate-slide-track: slide-track 4.8s var(--ease-out-expo) infinite;
   --animate-scan: scan 3.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   --animate-cell-in: cell-in 0.7s var(--ease-spring) both;
+  --animate-like-pop: like-pop 0.5s var(--ease-spring) both;
+  --animate-like-burst: like-burst 1s ease-out both;
+  --animate-count-tick: count-tick 0.4s var(--ease-out-expo) both;
+  --animate-heart-float: heart-float 1.9s ease-out both;
+
+  @keyframes like-pop {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.38); }
+    100% { transform: scale(1); }
+  }
+  @keyframes like-burst {
+    0% { opacity: 0; transform: scale(0.3); }
+    15% { opacity: 1; transform: scale(1.15); }
+    30% { transform: scale(0.94); }
+    45% { transform: scale(1); }
+    75% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.06); }
+  }
+  @keyframes count-tick {
+    from { opacity: 0.35; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes heart-float {
+    0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
+    15% { opacity: 1; transform: translate(-50%, -18px) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -150px) scale(1.15); }
+  }
 
   @keyframes fade-up {
     from { opacity: 0; transform: translateY(18px) scale(0.985); filter: blur(6px); }
@@ -192,11 +219,22 @@
   transform: none;
   filter: none;
 }
-/* Phones: no blur on the way in (a blur filter over whole sections is too heavy for them). */
+/* Phones: no blur on the way in (a blur filter over whole sections is too heavy for them), and
+   quicker, so a section is there as soon as it scrolls in. */
+@keyframes fade-up-lite {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
 @media (max-width: 639px) {
   .reveal {
     filter: none;
-    transform: translateY(20px);
+    transform: translateY(16px);
+    transition:
+      opacity 0.55s var(--ease-out-expo),
+      transform 0.65s var(--ease-out-expo);
+  }
+  .animate-fade-up {
+    animation-name: fade-up-lite;
   }
 }
 /* animations inside a not-yet-revealed block wait until it scrolls into view */
@@ -271,7 +309,9 @@ html {
   .animate-slide-track,
   .animate-scan,
   .animate-pulse-ring,
-  .animate-ping {
+  .animate-ping,
+  .animate-heart-float,
+  .animate-like-burst {
     animation: none !important;
   }
   .animate-fade-up,

@@ -291,21 +291,32 @@ export function AutopilotVisual() {
                 <span className="h-12 w-10 shrink-0 rounded-xl bg-cover bg-center ring-1 ring-black/[0.05]" style={{ backgroundImage: `url(${sized(v.src, 256)})` }} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[14px] font-semibold text-ink">{v.biz}</div>
-                  <div className="flex items-center gap-1.5 text-[12px] text-muted">
-                    {q.net === "Facebook" ? <IconPage size={13} /> : <IconReel size={13} />}
-                    {q.net === "Reel" ? "Facebook + Instagram Reel" : q.net} · {q.time}
+                  <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[12px] text-muted">
+                    {q.net === "Facebook" ? <IconPage size={13} className="shrink-0" /> : <IconReel size={13} className="shrink-0" />}
+                    <span className="truncate">
+                      {q.net === "Reel" ? (
+                        <>
+                          <span className="sm:hidden">FB + IG Reel</span>
+                          <span className="hidden sm:inline">Facebook + Instagram Reel</span>
+                        </>
+                      ) : (
+                        q.net
+                      )}
+                      <span className="hidden sm:inline"> · {q.time}</span>
+                    </span>
                   </div>
                 </div>
                 {status === "done" ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-1 text-[11px] font-semibold text-success">
-                    <IconCheck size={11} strokeWidth={3} /> Публикувано
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2.5 py-1 text-[11px] font-semibold text-success">
+                    <IconCheck size={11} strokeWidth={3} /> <span className="sm:hidden">{q.time}</span>
+                    <span className="hidden sm:inline">Публикувано</span>
                   </span>
                 ) : status === "now" ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-info-soft px-2.5 py-1 text-[11px] font-semibold text-info">
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-info-soft px-2.5 py-1 text-[11px] font-semibold text-info">
                     <span className="h-2.5 w-2.5 animate-spin rounded-full border-[1.5px] border-current border-t-transparent" /> Качва се
                   </span>
                 ) : (
-                  <span className="rounded-full bg-black/[0.05] px-2.5 py-1 text-[11px] font-semibold text-muted">{q.time}</span>
+                  <span className="shrink-0 rounded-full bg-black/[0.05] px-2.5 py-1 text-[11px] font-semibold text-muted">{q.time}</span>
                 )}
               </li>
             );
@@ -349,20 +360,21 @@ export function ResultsVisual() {
         <div className="text-[20px] font-semibold tracking-[-0.02em] text-ink">Последните 12 седмици</div>
         <span className="rounded-full bg-canvas px-2.5 py-1 text-[11px] font-semibold text-muted">пример</span>
       </div>
-      <div className="mt-5 grid grid-cols-3 gap-3">
+      <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
         {[
           { label: "Нови последователи", value: 1284, icon: IconHeart, tone: "text-[#d6295f] bg-[#ffeef3]" },
           { label: "Достигнати хора", value: 38600, icon: IconTarget, tone: "text-info bg-info-soft" },
           { label: "Запитвания", value: 72, icon: IconBubble, tone: "text-success bg-success-soft" },
         ].map((k) => (
-          <div key={k.label} className="rounded-[18px] bg-canvas p-3 sm:p-4">
-            <span className={`grid h-8 w-8 place-items-center rounded-xl ${k.tone}`}>
+          // Phones: one row each (icon, number, label); wider screens: three tiles.
+          <div key={k.label} className="flex items-center gap-3 rounded-[18px] bg-canvas px-3.5 py-3 sm:block sm:p-4">
+            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl sm:h-8 sm:w-8 ${k.tone}`}>
               <k.icon size={16} />
             </span>
-            <div className="mt-3 text-[22px] font-semibold tracking-[-0.04em] text-ink sm:text-[30px]">
+            <div className="text-[22px] font-semibold tracking-[-0.04em] text-ink sm:mt-3 sm:text-[30px]">
               <CountUp value={inView ? k.value : 0} duration={1800} />
             </div>
-            <div className="text-[11px] font-medium text-muted sm:text-[12px]">{k.label}</div>
+            <div className="ml-auto text-right text-[12px] font-medium text-muted sm:ml-0 sm:text-left">{k.label}</div>
           </div>
         ))}
       </div>

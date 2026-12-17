@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NetworkLogo } from "@/components/network-logo";
 import { WordRotator } from "@/components/landing/word-rotator";
 import { sized } from "@/lib/sample-img";
@@ -34,19 +34,24 @@ export const FEED: FeedPost[] = [
 
 function Avatar({ p }: { p: FeedPost }) {
   return (
-    <span className="relative shrink-0">
-      <span className="grid h-9 w-9 place-items-center rounded-full text-[12px] font-bold text-white" style={{ background: p.colour }}>
-        {p.initials}
-      </span>
-      <span className="absolute -bottom-0.5 -right-0.5 rounded-full ring-2 ring-white">
-        <NetworkLogo kind={p.net} size={15} />
-      </span>
+    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none text-white" style={{ background: p.colour }}>
+      {p.initials}
     </span>
   );
 }
 
-const Ic = ({ d, size = 19 }: { d: string; size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+/** Where and when: the network's own logo, then the day and hour. */
+function When({ p, light = false }: { p: FeedPost; light?: boolean }) {
+  return (
+    <div className={`flex items-center gap-1 text-[11px] ${light ? "text-white/75" : "text-subtle"}`}>
+      <NetworkLogo kind={p.net} size={12} />
+      <span className="truncate">{p.when}</span>
+    </div>
+  );
+}
+
+const Ic = ({ d, size = 19, fill = "none", className = "" }: { d: string; size?: number; fill?: string; className?: string }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>
     <path d={d} />
   </svg>
 );
@@ -56,17 +61,66 @@ const SEND = "M21 3 10 14M21 3l-7 18-4-7-7-4 18-7z";
 const SAVE = "M6 3h12v18l-6-4-6 4z";
 const THUMB = "M7 10v11H3V10h4zm0 0 4-7a2.5 2.5 0 0 1 2.5 3l-.8 4H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 21H7";
 
-/** A post as it looks in a Facebook or Instagram feed. */
+// Same numbers on the server and in the browser: each post's counts start from its own seed.
+const seedOf = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+const fmt = new Intl.NumberFormat("bg-BG");
+const short = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(".", ",")} хил.` : String(n));
+
+/** True while the element is on screen (and the tab is open). */
+function useOnScreen<T extends Element>(threshold = 0.35) {
+  const ref = useRef<T>(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setOn(e.isIntersecting), { threshold });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [threshold]);
+  return [ref, on] as const;
+}
+
+/** Likes that keep coming in while the post is on screen; `beat` changes with every new one. */
+function useLikes(seed: number, base: number, on: boolean) {
+  const [n, setN] = useState(base);
+  const [beat, setBeat] = useState(0);
+  useEffect(() => {
+    if (!on || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const every = 1700 + (seed % 7) * 230;
+    const first = window.setTimeout(() => setBeat((b) => b + 1), 500 + (seed % 5) * 160);
+    const id = window.setInterval(() => {
+      if (document.hidden) return;
+      setN((v) => v + 1 + ((v + seed) % 3));
+      setBeat((b) => b + 1);
+    }, every);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+    };
+  }, [on, seed]);
+  return { n: n + (beat ? 1 : 0), beat };
+}
+
+/** A post as it looks in a Facebook or Instagram feed, with likes coming in while it is seen. */
 export function FeedCard({ p, playing = true, className = "" }: { p: FeedPost; playing?: boolean; className?: string }) {
   if (p.video) return <ReelCard p={p} playing={playing} className={className} />;
+  return <PhotoCard p={p} live={playing} className={className} />;
+}
+
+function PhotoCard({ p, live, className }: { p: FeedPost; live: boolean; className: string }) {
   const ig = p.net === "instagram";
+  const seed = seedOf(p.img);
+  const [ref, seen] = useOnScreen<HTMLElement>();
+  const { n, beat } = useLikes(seed, ig ? 640 + (seed % 2400) : 90 + (seed % 380), live && seen);
+  const comments = 6 + (seed % 38);
+  const liked = beat > 0;
   return (
-    <article className={`flex w-[260px] shrink-0 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06),0_18px_40px_-22px_rgb(0_0_0/0.35)] ring-1 ring-black/[0.06] ${className}`}>
+    <article ref={ref} className={`flex w-[260px] shrink-0 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06),0_18px_40px_-22px_rgb(0_0_0/0.35)] ring-1 ring-black/[0.06] ${className}`}>
       <header className="flex items-center gap-2.5 px-3.5 pb-2 pt-3">
         <Avatar p={p} />
         <div className="min-w-0 leading-tight">
           <div className="truncate text-[13px] font-semibold text-ink">{p.biz}</div>
-          <div className="text-[11px] text-subtle">{p.when}</div>
+          <When p={p} />
         </div>
         <span className="ml-auto text-[15px] leading-none tracking-wider text-subtle">···</span>
       </header>
@@ -75,12 +129,28 @@ export function FeedCard({ p, playing = true, className = "" }: { p: FeedPost; p
           <p className="line-clamp-2 text-[12.5px] leading-[1.4] text-ink-2">{p.caption}</p>
         </div>
       )}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={sized(p.img, 640)} alt={`Примерен пост: ${p.biz}`} loading="lazy" draggable={false} className="aspect-[4/5] w-full select-none object-cover" />
+      <div className="relative">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={sized(p.img, 640)} alt={`Примерен пост: ${p.biz}`} loading="lazy" draggable={false} className="aspect-[4/5] w-full select-none object-cover" />
+        {/* Every few likes, the heart a double tap shows on Instagram (a thumb on Facebook). */}
+        {beat > 0 && beat % 3 === 1 && (
+          <span key={beat} className="pointer-events-none absolute inset-0 grid animate-like-burst place-items-center">
+            {ig ? (
+              <Ic d={HEART} size={92} fill="#fff" className="text-white drop-shadow-[0_6px_18px_rgb(0_0_0/0.35)]" />
+            ) : (
+              <span className="grid h-20 w-20 place-items-center rounded-full bg-[#0866ff] text-white shadow-[0_10px_30px_-8px_rgb(8_102_255/0.8)]">
+                <Ic d={THUMB} size={40} fill="#fff" />
+              </span>
+            )}
+          </span>
+        )}
+      </div>
       {ig ? (
         <>
           <div className="flex items-center gap-3.5 px-3.5 pt-2.5 text-ink">
-            <Ic d={HEART} />
+            <span key={beat} className={liked ? "animate-like-pop text-[#ff3040]" : ""}>
+              <Ic d={HEART} fill={liked ? "currentColor" : "none"} />
+            </span>
             <Ic d={BUBBLE} />
             <Ic d={SEND} />
             <span className="ml-auto">
@@ -88,86 +158,157 @@ export function FeedCard({ p, playing = true, className = "" }: { p: FeedPost; p
             </span>
           </div>
           <div className="px-3.5 pb-3 pt-1.5">
-            <p className="line-clamp-2 text-[12.5px] leading-[1.4] text-ink-2">
+            <div className="text-[12.5px] font-semibold text-ink">
+              <span key={n} className="inline-block animate-count-tick tabular-nums">{fmt.format(n)}</span> харесвания
+            </div>
+            <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-[1.4] text-ink-2">
               <b className="font-semibold text-ink">{p.biz.toLowerCase().replace(/\s+/g, "")}</b> {p.caption}
             </p>
           </div>
         </>
       ) : (
-        <div className="grid grid-cols-3 border-t border-line py-2 text-[11.5px] font-medium text-muted">
-          <span className="flex items-center justify-center gap-1.5"><Ic d={THUMB} size={15} /> Харесвам</span>
-          <span className="flex items-center justify-center gap-1.5"><Ic d={BUBBLE} size={15} /> Коментар</span>
-          <span className="flex items-center justify-center gap-1.5"><Ic d={SEND} size={15} /> Сподели</span>
-        </div>
+        <>
+          <div className="flex items-center justify-between px-3.5 py-2 text-[11.5px] text-muted">
+            <span className="flex items-center gap-1.5">
+              <span className="flex -space-x-1">
+                <span className="grid h-[17px] w-[17px] place-items-center rounded-full bg-[#0866ff] text-white ring-2 ring-white">
+                  <Ic d={THUMB} size={9} fill="#fff" />
+                </span>
+                <span className="grid h-[17px] w-[17px] place-items-center rounded-full bg-[#f33e58] text-white ring-2 ring-white">
+                  <Ic d={HEART} size={9} fill="#fff" />
+                </span>
+              </span>
+              <span key={n} className="inline-block animate-count-tick tabular-nums">{fmt.format(n)}</span>
+            </span>
+            <span>{comments} коментара</span>
+          </div>
+          <div className="grid grid-cols-3 border-t border-line py-2 text-[11.5px] font-medium text-muted">
+            <span key={beat} className={`flex items-center justify-center gap-1.5 ${liked ? "animate-like-pop text-[#0866ff]" : ""}`}>
+              <Ic d={THUMB} size={15} fill={liked ? "currentColor" : "none"} /> Харесвам
+            </span>
+            <span className="flex items-center justify-center gap-1.5"><Ic d={BUBBLE} size={15} /> Коментар</span>
+            <span className="flex items-center justify-center gap-1.5"><Ic d={SEND} size={15} /> Сподели</span>
+          </div>
+        </>
       )}
     </article>
   );
 }
 
-/** A Reel in the feed: the video plays muted while it is on screen. */
+/** A Reel in the feed: the video plays muted while it is on screen and hearts float up. */
 function ReelCard({ p, playing, className = "" }: { p: FeedPost; playing: boolean; className?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const seed = seedOf(p.img);
+  const [box, seen] = useOnScreen<HTMLElement>(0.2);
+  const { n, beat } = useLikes(seed, 1800 + (seed % 9000), playing && seen);
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
-    if (!playing) {
-      v.pause();
-      return;
-    }
-    const io = new IntersectionObserver(([e]) => (e.isIntersecting ? v.play().catch(() => {}) : v.pause()), { threshold: 0.2 });
-    io.observe(v);
-    return () => io.disconnect();
-  }, [playing]);
+    if (playing && seen) v.play().catch(() => {});
+    else v.pause();
+  }, [playing, seen]);
+  // The last few hearts, each rising from the like button and then gone.
+  const hearts = beat ? [beat - 2, beat - 1, beat].filter((b) => b > 0) : [];
   return (
-    <article className={`relative flex h-[476px] w-[260px] shrink-0 flex-col overflow-hidden rounded-[22px] bg-black shadow-[0_1px_2px_rgb(0_0_0/0.1),0_18px_40px_-20px_rgb(0_0_0/0.6)] ${className}`}>
+    <article ref={box} className={`relative flex h-[492px] w-[260px] shrink-0 flex-col overflow-hidden rounded-[22px] bg-black shadow-[0_1px_2px_rgb(0_0_0/0.1),0_18px_40px_-20px_rgb(0_0_0/0.6)] ${className}`}>
       <video ref={ref} src={p.video} poster={sized(p.img, 640)} muted loop playsInline preload="none" className="absolute inset-0 h-full w-full object-cover" />
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.45)_0%,transparent_22%,transparent_58%,rgba(0,0,0,.75)_100%)]" />
       <header className="relative flex items-center gap-2.5 px-3.5 pt-3 text-white">
         <Avatar p={p} />
         <div className="min-w-0 leading-tight">
           <div className="truncate text-[13px] font-semibold">{p.biz}</div>
-          <div className="text-[11px] text-white/70">{p.when}</div>
+          <When p={p} light />
         </div>
-        <span className="ml-auto rounded-full bg-white/20 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide backdrop-blur">Reel</span>
+        <span className="ml-auto rounded-full bg-white/20 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide">Reel</span>
       </header>
-      <div className="relative mt-auto flex items-end gap-3 p-3.5 text-white">
-        <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-[12.5px] font-medium leading-[1.4]">{p.caption}</p>
-        </div>
-        <div className="flex flex-col items-center gap-3 pb-0.5">
-          <Ic d={HEART} />
-          <Ic d={BUBBLE} />
-          <Ic d={SEND} />
-        </div>
-      </div>
-      <span className="absolute left-3.5 top-[52px] inline-flex items-center gap-1 rounded-full bg-black/40 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur">
+      <span className="relative ml-3.5 mt-2 inline-flex w-fit items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-[11px] font-semibold text-white">
         <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
           <path d="M7 4.5v15l13-7.5z" />
         </svg>
         0:{String(p.seconds ?? 30).padStart(2, "0")}
       </span>
+      <div className="relative mt-auto flex items-end gap-3 p-3.5 text-white">
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-[12.5px] font-medium leading-[1.4]">{p.caption}</p>
+        </div>
+        <div className="relative flex flex-col items-center gap-2.5 pb-0.5 text-[10.5px] font-semibold">
+          {hearts.map((h) => (
+            <span key={h} className="pointer-events-none absolute -top-2 left-1/2 animate-heart-float text-[#ff3040]" style={{ marginLeft: ((h * 37) % 28) - 14 }}>
+              <Ic d={HEART} size={18} fill="currentColor" />
+            </span>
+          ))}
+          <span className="flex flex-col items-center">
+            <span key={beat} className={beat ? "animate-like-pop text-[#ff3040]" : ""}>
+              <Ic d={HEART} size={22} fill={beat ? "currentColor" : "none"} />
+            </span>
+            <span className="tabular-nums">{short(n)}</span>
+          </span>
+          <span className="flex flex-col items-center">
+            <Ic d={BUBBLE} size={20} />
+            <span className="tabular-nums">{12 + (seed % 140)}</span>
+          </span>
+          <Ic d={SEND} size={20} />
+        </div>
+      </div>
     </article>
   );
 }
 
+/** A strip to swipe that also moves on by itself, one post at a time, until it is touched. */
+function AutoStrip({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let visible = false;
+    let pausedUntil = 0;
+    const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting), { threshold: 0.3 });
+    io.observe(el);
+    const pause = () => (pausedUntil = Date.now() + 7000);
+    el.addEventListener("touchstart", pause, { passive: true });
+    el.addEventListener("pointerdown", pause);
+    el.addEventListener("wheel", pause, { passive: true });
+    const id = window.setInterval(() => {
+      if (!visible || document.hidden || Date.now() < pausedUntil) return;
+      const cards = Array.from(el.children) as HTMLElement[];
+      const centre = el.scrollLeft + el.clientWidth / 2;
+      const now = cards.reduce((best, c, i) => (Math.abs(c.offsetLeft + c.offsetWidth / 2 - centre) < Math.abs(cards[best].offsetLeft + cards[best].offsetWidth / 2 - centre) ? i : best), 0);
+      const next = cards[(now + 1) % cards.length];
+      el.scrollTo({ left: next.offsetLeft - (el.clientWidth - next.offsetWidth) / 2, behavior: "smooth" });
+    }, 3200);
+    return () => {
+      window.clearInterval(id);
+      io.disconnect();
+      el.removeEventListener("touchstart", pause);
+      el.removeEventListener("pointerdown", pause);
+      el.removeEventListener("wheel", pause);
+    };
+  }, []);
+  return (
+    <div ref={ref} className="relative flex snap-x snap-mandatory items-start gap-3 overflow-x-auto scroll-px-5 px-5 py-6 [scrollbar-width:none] sm:hidden [&::-webkit-scrollbar]:hidden">
+      {children}
+    </div>
+  );
+}
+
 /**
- * The feed under the hero. On phones: a strip to swipe (an endless moving strip under a fade
- * mask is left blank by iPhone Safari). Wider screens: real posts drifting by, stopping on hover,
- * with soft white edges.
+ * The feed under the hero. On phones: a strip that moves on by itself and can be swiped (an
+ * endless moving strip under a fade mask is left blank by iPhone Safari). Wider screens: real
+ * posts drifting by, stopping on hover, with soft white edges.
  */
 export function FeedMarquee() {
   const loop = [...FEED, ...FEED];
   return (
     <>
-      <div className="flex snap-x snap-mandatory items-start gap-3 overflow-x-auto scroll-px-5 px-5 py-6 [scrollbar-width:none] sm:hidden [&::-webkit-scrollbar]:hidden">
+      <AutoStrip>
         {FEED.map((p, i) => (
-          <FeedCard key={i} p={p} className="h-[476px] snap-center" />
+          <FeedCard key={i} p={p} className="h-[492px] snap-center" />
         ))}
-      </div>
+      </AutoStrip>
       <div className="group relative hidden overflow-hidden py-6 sm:block">
         <div className="flex w-max animate-marquee items-start gap-5 group-hover:[animation-play-state:paused]" style={{ animationDuration: "90s" }}>
           {loop.map((p, i) => (
-            <FeedCard key={i} p={p} className="lift h-[476px]" />
+            <FeedCard key={i} p={p} className="lift h-[492px]" />
           ))}
         </div>
         <div className="pointer-events-none absolute inset-y-0 left-0 w-[10%] bg-gradient-to-r from-white to-transparent" />

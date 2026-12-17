@@ -300,7 +300,7 @@ export default async function Home() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-[13px] text-muted">
           <Brand />
-          <div className="flex gap-6">
+          <div className="flex flex-wrap gap-x-6 gap-y-2 whitespace-nowrap">
             <a href="#how" className="hover:text-ink">Как работи</a>
             <a href="#faq" className="hover:text-ink">Въпроси</a>
             <Link href="/privacy" className="hover:text-ink">Поверителност</Link>
