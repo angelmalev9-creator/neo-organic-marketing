@@ -39,7 +39,7 @@ export default async function StatsPage() {
     <>
       <PageHeader
         title="Статистика"
-        subtitle="Обновява се автоматично на всеки час. Telegram не дава гледания през бот."
+        subtitle="Обновява се автоматично на всеки час."
         actions={
           <form action={refreshStatsAction}>
             <input type="hidden" name="businessId" value={business.id} />
@@ -58,8 +58,8 @@ export default async function StatsPage() {
           {byItem.length ? <Table rows={byItem.map((r) => ({ ...r, key: r.id, name: r.title }))} /> : <Empty>Още няма данни.</Empty>}
         </Card>
         <Card title={<IconTitle tone="green" icon={<IconBroadcast size={18} />}>По канал</IconTitle>}>
-          {byChannel.length ? (
-            <Table rows={byChannel.map((r) => ({ ...r, key: r.id, name: `${CHANNEL_LABELS[r.kind]} · ${r.name}` }))} />
+          {byChannel.some((r) => CHANNEL_LABELS[r.kind]) ? (
+            <Table rows={byChannel.filter((r) => CHANNEL_LABELS[r.kind]).map((r) => ({ ...r, key: r.id, name: `${CHANNEL_LABELS[r.kind]} · ${r.name}` }))} />
           ) : (
             <Empty>Още няма данни.</Empty>
           )}

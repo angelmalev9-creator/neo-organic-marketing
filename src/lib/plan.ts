@@ -14,11 +14,9 @@ import { scanSite } from "./site-scan";
 import type { BrandKit } from "./db/schema";
 import { decrypt } from "./crypto";
 import { publishFacebookPhoto, publishInstagramImage } from "./channels/meta";
-import { telegram, telegramPhoto } from "./channels/telegram";
 import { facebookPage, instagram } from "./channels/meta";
 import { buildReelAssets, renderReel, type ReelAssets } from "./video/reel";
 import type { ContentItem, Publication } from "./db/schema";
-import { discourseTopic } from "./channels/discourse";
 import { youtube } from "./channels/youtube";
 import { tokenFor } from "./publisher";
 
@@ -26,11 +24,11 @@ import { tokenFor } from "./publisher";
 // for each one and publishes them on the business's Facebook Page and Instagram on time.
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
-export const PLAN_KINDS = ["facebook_page", "instagram", "telegram", "discourse", "youtube"];
+export const PLAN_KINDS = ["facebook_page", "instagram", "youtube"];
 /** Networks that take only the plan's videos (YouTube gets the Reels as Shorts). */
 export const VIDEO_ONLY_KINDS = ["youtube"];
-// Without a choice the plan goes to the Facebook Pages and Instagram accounts; Telegram and
-// forums only when the owner picks them.
+// Without a choice the plan goes to every connected Facebook Page, Instagram account and
+// YouTube channel (YouTube gets only the Reels).
 const DEFAULT_KINDS = ["facebook_page", "instagram", "youtube"];
 
 // Posting days for a number of posts a week (0 = Sunday).
@@ -457,11 +455,7 @@ export async function publishPlanPost(postId: string) {
       const r =
         conn.kind === "facebook_page"
           ? await publishFacebookPhoto(conn.externalId, token, image, post.caption)
-          : conn.kind === "instagram"
-            ? await publishInstagramImage(conn.externalId, token, image, post.caption)
-            : conn.kind === "telegram"
-              ? await telegramPhoto(token, conn.externalId, image, post.caption, (conn.meta?.username as string | null) ?? null)
-              : await discourseTopic(conn.url, token, post.topic || post.caption.split("\n")[0], post.caption, image, (conn.meta?.categoryId as string | null) ?? null);
+          : await publishInstagramImage(conn.externalId, token, image, post.caption);
       results[conn.id] = { status: "published", kind: conn.kind, name: conn.name, id: r.id, url: r.url, at };
       if (conn.lastError) await db.update(schema.connections).set({ lastError: null }).where(eq(schema.connections.id, conn.id));
     } catch (e) {
@@ -485,7 +479,7 @@ export async function publishPlanPost(postId: string) {
 }
 
 // ------------------------------------------------------------------ Reels
-// The Reel publishers (Facebook Reels, Instagram Reels, Telegram video) were written for content
+// The Reel publishers (Facebook Reels, Instagram Reels, YouTube Shorts) were written for content
 // items; a plan post is given to them in the same shape.
 function reelItem(post: PlanPost, bytes: number): ContentItem {
   return {
@@ -510,7 +504,7 @@ function reelItem(post: PlanPost, bytes: number): ContentItem {
   };
 }
 type ReelResult = PlanResult & { processing?: boolean; meta?: Record<string, unknown> };
-const reelChannels: Record<string, typeof facebookPage> = { facebook_page: facebookPage, instagram, telegram, youtube };
+const reelChannels: Record<string, typeof facebookPage> = { facebook_page: facebookPage, instagram, youtube };
 
 async function startPlanReel(post: PlanPost, targets: Connection[]) {
   const bytes = Number(((post.design ?? {}) as { video?: { bytes?: number } }).video?.bytes ?? 15_000_000);
@@ -520,11 +514,6 @@ async function startPlanReel(post: PlanPost, targets: Connection[]) {
     const at = new Date().toISOString();
     try {
       const token = await tokenFor(conn);
-      if (conn.kind === "discourse") {
-        const r = await discourseTopic(conn.url, token, post.topic || post.caption.split("\n")[0], `${post.caption}\n\n${post.videoUrl}`, post.imageUrl ?? "", (conn.meta?.categoryId as string | null) ?? null);
-        results[conn.id] = { status: "published", kind: conn.kind, name: conn.name, id: r.id, url: r.url, at };
-        continue;
-      }
       const ch = reelChannels[conn.kind];
       if (!ch) continue;
       // A vertical video under three minutes with #Shorts becomes a YouTube Short.

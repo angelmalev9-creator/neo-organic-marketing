@@ -17,7 +17,7 @@ async function recentVideos(businessId: string, since: Date) {
     .innerJoin(schema.connections, eq(schema.publications.connectionId, schema.connections.id))
     .where(and(eq(schema.publications.businessId, businessId), eq(schema.publications.status, "published"), isNotNull(schema.publications.externalUrl), gte(schema.publications.publishedAt, since)))
     .orderBy(desc(schema.publications.publishedAt));
-  const order = ["youtube", "facebook_page", "instagram", "telegram", "discourse"];
+  const order = ["youtube", "facebook_page", "instagram"];
   const byTitle = new Map<string, { title: string; caption: string; url: string; rank: number }>();
   for (const r of rows) {
     const rank = order.indexOf(r.kind);

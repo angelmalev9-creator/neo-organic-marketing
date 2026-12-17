@@ -7,20 +7,10 @@ import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { BIZ_COOKIE, ownedBusiness } from "@/lib/business";
-import { analyzeBusiness, captionForVideo, findForums, generatePosts } from "@/lib/ai";
+import { analyzeBusiness, captionForVideo, generatePosts } from "@/lib/ai";
 import { computeNextRun } from "@/lib/schedule";
-import { encrypt } from "@/lib/crypto";
 import { publishItemNow, refreshStats } from "@/lib/publisher";
-import { telegramCheck } from "@/lib/channels/telegram";
-import {
-  detectForum,
-  discourseCategories,
-  discourseDecryptPayload,
-  discourseKeyRequest,
-  discourseWhoAmI,
-  normalizeForumUrl,
-} from "@/lib/channels/discourse";
-import { DEFAULT_COOLDOWN, PUBLISH_KINDS } from "@/lib/channel-labels";
+import { PUBLISH_KINDS } from "@/lib/channel-labels";
 import type { FormState } from "./auth";
 
 function msg(e: unknown) {
@@ -106,20 +96,6 @@ export async function deletePost(form: FormData) {
   await ownedBusiness(user.id, p.businessId);
   await db.delete(schema.generatedPosts).where(eq(schema.generatedPosts.id, id));
   revalidatePath("/dashboard/business");
-}
-
-export async function findForumsAction(_: FormState, form: FormData): Promise<FormState> {
-  const user = await requireUser();
-  const b = await ownedBusiness(user.id, String(form.get("businessId")));
-  try {
-    const forums = await findForums(b.analysis ?? null, b.name, b.websiteUrl, b.language);
-    await db.delete(schema.forumSuggestions).where(eq(schema.forumSuggestions.businessId, b.id));
-    if (forums.length) await db.insert(schema.forumSuggestions).values(forums.map((f) => ({ ...f, businessId: b.id })));
-    revalidatePath("/dashboard/communities");
-    return { ok: `Намерени са ${forums.length} общности.` };
-  } catch (e) {
-    return { error: msg(e) };
-  }
 }
 
 // ---------- folders & content ----------
@@ -312,88 +288,6 @@ export async function publishNowAction(_: FormState, form: FormData): Promise<Fo
 
 // ---------- connections ----------
 
-export async function addTelegram(_: FormState, form: FormData): Promise<FormState> {
-  const user = await requireUser();
-  const b = await ownedBusiness(user.id, String(form.get("businessId")));
-  const token = String(form.get("token") ?? "").trim();
-  let chatId = String(form.get("chatId") ?? "").trim();
-  if (!token || !chatId) return { error: "Въведете токен на бота и канал." };
-  if (/^[A-Za-z][\w]{3,}$/.test(chatId)) chatId = `@${chatId}`;
-  try {
-    const info = await telegramCheck(token, chatId);
-    await db.insert(schema.connections).values({
-      businessId: b.id,
-      kind: "telegram",
-      name: info.title,
-      url: info.username ? `https://t.me/${info.username}` : "",
-      externalId: info.id,
-      accessTokenEnc: encrypt(token),
-      meta: { username: info.username, bot: info.bot },
-      repeatCooldownHours: DEFAULT_COOLDOWN.telegram,
-    });
-    revalidatePath("/dashboard/channels");
-    return { ok: `Свързан: ${info.title}` };
-  } catch (e) {
-    return { error: `Telegram: ${msg(e)}. Проверете, че ботът е администратор в канала.` };
-  }
-}
-
-const DISC_COOKIE = "nom_disc";
-
-export async function startDiscourse(_: FormState, form: FormData): Promise<FormState & { url?: string }> {
-  const user = await requireUser();
-  const b = await ownedBusiness(user.id, String(form.get("businessId")));
-  let site: string;
-  try {
-    site = normalizeForumUrl(String(form.get("site") ?? ""));
-  } catch {
-    return { error: "Невалиден адрес на форум." };
-  }
-  try {
-    const f = await detectForum(site);
-    if (!f.discourse)
-      return { error: `${f.name} работи на ${f.engine}. Такива форуми не дават на приложения официален достъп за публикуване, затова не могат да се свържат. Свързват се форуми на Discourse.` };
-  } catch (e) {
-    return { error: msg(e) };
-  }
-  const req = discourseKeyRequest(site, "Neo Organic Marketing");
-  (await cookies()).set(
-    DISC_COOKIE,
-    encrypt(JSON.stringify({ bid: b.id, site, nonce: req.nonce, pk: req.privateKey })),
-    { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 30, secure: process.env.NODE_ENV === "production" },
-  );
-  return { ok: "Отворете форума и потвърдете достъпа.", url: req.url };
-}
-
-export async function finishDiscourse(_: FormState, form: FormData): Promise<FormState> {
-  const user = await requireUser();
-  const raw = (await cookies()).get(DISC_COOKIE)?.value;
-  if (!raw) return { error: "Заявката изтече. Започнете свързването отново." };
-  const { decrypt } = await import("@/lib/crypto");
-  const pending = JSON.parse(decrypt(raw)) as { bid: string; site: string; nonce: string; pk: string };
-  const b = await ownedBusiness(user.id, pending.bid);
-  try {
-    const key = discourseDecryptPayload(String(form.get("payload") ?? ""), pending.pk, pending.nonce);
-    const username = await discourseWhoAmI(pending.site, key);
-    const categories = await discourseCategories(pending.site, key).catch(() => []);
-    await db.insert(schema.connections).values({
-      businessId: b.id,
-      kind: "discourse",
-      name: `${new URL(pending.site).host} (${username})`,
-      url: pending.site,
-      externalId: username,
-      accessTokenEnc: encrypt(key),
-      meta: { categoryId: String(form.get("categoryId") ?? "").trim() || (categories[0] ? String(categories[0].id) : null), categories },
-      repeatCooldownHours: DEFAULT_COOLDOWN.discourse,
-    });
-    (await cookies()).delete(DISC_COOKIE);
-    revalidatePath("/dashboard/channels");
-    return { ok: "Форумът е свързан." };
-  } catch (e) {
-    return { error: `Неуспешно свързване: ${msg(e)}` };
-  }
-}
-
 export async function updateConnection(form: FormData) {
   const user = await requireUser();
   const id = String(form.get("connectionId"));
@@ -544,26 +438,3 @@ export async function sendNewsletterNow(_: FormState, form: FormData): Promise<F
   }
 }
 
-/** What kind of forum a site is, before connecting (Discourse can be connected; others can't). */
-export type ForumCheck = { error?: string; ok?: string; discourse?: boolean; name?: string; site?: string } | undefined;
-export async function checkForum(_: ForumCheck, form: FormData): Promise<ForumCheck> {
-  await requireUser();
-  let site: string;
-  try {
-    site = normalizeForumUrl(String(form.get("site") ?? ""));
-  } catch {
-    return { error: "Въведете адреса на форума, напр. forum.example.com" };
-  }
-  try {
-    const f = await detectForum(site);
-    if (f.discourse) return { ok: `${f.name} е форум на Discourse и може да се свърже.`, discourse: true, name: f.name, site };
-    return {
-      error: `${f.name} работи на ${f.engine}. Такива форуми не дават на приложения официален достъп за публикуване, затова не могат да се свържат автоматично: това би станало само с паролата ви и ботове, което форумите забраняват и наказват с бан. Свързват се форуми на Discourse.`,
-      discourse: false,
-      name: f.name,
-      site,
-    };
-  } catch (e) {
-    return { error: msg(e) };
-  }
-}

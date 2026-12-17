@@ -1,9 +1,8 @@
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireBusiness } from "@/lib/business";
-import { addTelegram, deleteConnection, updateBoost, updateConnection, updateGroup } from "@/app/actions/app";
+import { deleteConnection, updateBoost, updateConnection, updateGroup } from "@/app/actions/app";
 import { ActionForm } from "@/components/action-form";
-import { DiscourseConnect } from "@/components/discourse-connect";
 import { NetworkLogo, networkLabel } from "@/components/network-logo";
 import { IconMegaphone, IconUsers } from "@/components/icons";
 import { Card, Notice, PageHeader, btnCls, btnGhostCls, btnSmCls, fmtDate, inputCls, IconTitle } from "@/components/ui";
@@ -11,11 +10,14 @@ import { Card, Notice, PageHeader, btnCls, btnGhostCls, btnSmCls, fmtDate, input
 export default async function ChannelsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { business } = await requireBusiness();
   const sp = await searchParams;
-  const conns = await db
-    .select()
-    .from(schema.connections)
-    .where(eq(schema.connections.businessId, business.id))
-    .orderBy(asc(schema.connections.kind), asc(schema.connections.createdAt));
+  // Telegram and forums are no longer offered; old links of those kinds stay hidden and unused.
+  const conns = (
+    await db
+      .select()
+      .from(schema.connections)
+      .where(eq(schema.connections.businessId, business.id))
+      .orderBy(asc(schema.connections.kind), asc(schema.connections.createdAt))
+  ).filter((c) => c.kind !== "telegram" && c.kind !== "discourse");
   const has = (k: string) => conns.some((c) => c.kind === k);
 
   return (
@@ -37,7 +39,6 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
           <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.08em] text-subtle">Свързани профили</h2>
           <div className="stagger grid gap-4 md:grid-cols-2">
             {conns.map((c) => {
-              const cats = ((c.meta?.categories as { id: number; name: string }[] | undefined) ?? []).slice(0, 60);
               return (
                 <div key={c.id} className="flex flex-col gap-4 rounded-[22px] bg-surface p-5 shadow-card ring-1 ring-black/[0.04]">
                   <div className="flex items-center gap-4">
@@ -63,18 +64,6 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
                         <label className="flex items-center gap-2 text-ink-2">
                           <input type="checkbox" name="enabled" defaultChecked={c.enabled} className="accent-[var(--color-primary)]" /> публикувай тук
                         </label>
-                        {c.kind === "discourse" &&
-                          (cats.length ? (
-                            <select name="categoryId" defaultValue={String(c.meta?.categoryId ?? "")} className="max-w-48 rounded-xl bg-field px-2.5 py-1.5 text-sm text-ink outline-none">
-                              {cats.map((x) => (
-                                <option key={x.id} value={x.id}>
-                                  {x.name}
-                                </option>
-                              ))}
-                            </select>
-                          ) : (
-                            <input name="categoryId" defaultValue={String(c.meta?.categoryId ?? "")} placeholder="категория ID" className="w-28 rounded-xl bg-field px-2.5 py-1.5 text-sm text-ink outline-none" />
-                          ))}
                         <button className={btnSmCls}>Запази</button>
                       </form>
                       <form action={deleteConnection}>
@@ -102,19 +91,6 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
           <a href="/api/oauth/google/start" className={btnGhostCls}>
             {has("youtube") ? "Свържи отново" : "Свържи YouTube"}
           </a>
-        </ConnectTile>
-        <ConnectTile kinds={["telegram"]} title="Telegram канал или група" text="Ботът ви публикува визията и текста. Създайте бот през @BotFather и го добавете като администратор." done={has("telegram")}>
-          <details className="group">
-            <summary className={`${btnGhostCls} cursor-pointer list-none`}>Свържи Telegram</summary>
-            <ActionForm action={addTelegram} submit="Свържи" className="mt-3 space-y-3">
-              <input type="hidden" name="businessId" value={business.id} />
-              <input name="token" placeholder="Токен на бота (123456:ABC…)" className={inputCls} required />
-              <input name="chatId" placeholder="@имеНаКанала или ID на групата" className={inputCls} required />
-            </ActionForm>
-          </details>
-        </ConnectTile>
-        <ConnectTile kinds={["discourse"]} title="Форум" text="Въведете адреса на форума. Ако е на Discourse, влизате в профила си и разрешавате достъпа. Повечето други форуми не дават такъв достъп на приложения." done={has("discourse")}>
-          <DiscourseConnect businessId={business.id} />
         </ConnectTile>
       </div>
 

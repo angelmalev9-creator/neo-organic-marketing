@@ -5,8 +5,6 @@ const NETWORKS: Record<string, { slug: string; glyph: string; bg: string; ring?:
   facebook: { slug: "facebook", glyph: "white", bg: "#0866FF", label: "Facebook" },
   instagram: { slug: "instagram", glyph: "white", bg: "linear-gradient(45deg,#FEDA75 0%,#FA7E1E 25%,#D62976 50%,#962FBF 75%,#4F5BD5 100%)", label: "Instagram" },
   youtube: { slug: "youtube", glyph: "FF0000", bg: "#FFFFFF", ring: true, label: "YouTube" },
-  telegram: { slug: "telegram", glyph: "white", bg: "#26A5E4", label: "Telegram" },
-  discourse: { slug: "discourse", glyph: "000000", bg: "#FFFFFF", ring: true, label: "Discourse" },
   gmail: { slug: "gmail", glyph: "EA4335", bg: "#FFFFFF", ring: true, label: "Gmail" },
 };
 

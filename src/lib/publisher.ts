@@ -62,9 +62,9 @@ async function cooldownAllows(item: ContentItem, conn: Connection, now: Date) {
   return now.getTime() - last.createdAt.getTime() >= conn.repeatCooldownHours * 3600_000;
 }
 
-/** Adds the "join our group" call to action, except on forums where self-promotion links are often not welcome. */
-export function withCta(caption: string, biz: Business, kind: string) {
-  if (!biz.appendCta || !biz.groupUrl || kind === "discourse" || caption.includes(biz.groupUrl)) return caption;
+/** Adds the "join our group" call to action. */
+export function withCta(caption: string, biz: Business, _kind: string) {
+  if (!biz.appendCta || !biz.groupUrl || caption.includes(biz.groupUrl)) return caption;
   return `${caption.trim()}\n\n${biz.ctaText.trim()} ${biz.groupUrl}`;
 }
 

@@ -136,7 +136,7 @@ export const contentItems = pgTable(
 export const connections = pgTable("connections", {
   id: uuid("id").primaryKey().defaultRandom(),
   businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
-  // facebook_page | instagram | youtube | telegram | discourse
+  // facebook_page | instagram | youtube | gmail (older rows may still say telegram or discourse; they are not used)
   kind: text("kind").notNull(),
   name: text("name").notNull(),
   url: text("url").notNull().default(""),

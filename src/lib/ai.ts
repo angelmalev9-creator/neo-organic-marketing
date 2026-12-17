@@ -139,34 +139,6 @@ The video file is titled "${videoTitle}". Start with a hook, address one custome
   return out.caption;
 }
 
-const ForumsSchema = z.object({
-  forums: z.array(
-    z.object({
-      name: z.string(),
-      url: z.string(),
-      signupUrl: z.string(),
-      platform: z.enum(["discourse", "telegram", "reddit", "other"]),
-      language: z.string(),
-      reason: z.string(),
-    }),
-  ),
-});
-
-export async function findForums(analysis: Analysis | null, name: string, websiteUrl: string, language: string) {
-  const notes = await research(
-    `Find 10-15 active online communities where potential customers of the business "${name}" (${websiteUrl}) discuss topics related to its niche, in its market and language (${language}) first, then international ones.
-Include forums (especially Discourse-based forums), Telegram groups/channels and subreddits. Skip Facebook groups.
-For each: name, main URL, the URL of its registration/sign-up page, the platform (discourse, telegram, reddit or other; check the page footer or markup for Discourse), its language, and one sentence on why it fits and what kind of posts are allowed there (note any rules against self-promotion).
-${analysis ? `Business context: ${analysis.summary}\nKeywords: ${analysis.keywords.join(", ")}` : ""}`,
-  );
-  const out = await structure(
-    ForumsSchema,
-    `Turn this research into the JSON list. Use absolute URLs. If no specific sign-up URL is known, use the main URL. Write "reason" in the language with code "${language}".`,
-    notes,
-  );
-  return out.forums;
-}
-
 const NewsletterSchema = z.object({
   subject: z.string(),
   preheader: z.string(),
