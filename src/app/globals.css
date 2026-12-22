@@ -50,7 +50,7 @@
   --animate-draw: draw 2.2s var(--ease-out-expo) both;
   --animate-blink: blink 1.6s ease-in-out infinite;
   --animate-slide-track: slide-track 4.8s var(--ease-out-expo) infinite;
-  --animate-scan: scan 3.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  --animate-settle: settle 0.45s var(--ease-out-expo) both;
   --animate-cell-in: cell-in 0.7s var(--ease-spring) both;
   --animate-like-pop: like-pop 0.5s var(--ease-spring) both;
   --animate-like-burst: like-burst 1s ease-out both;
@@ -124,9 +124,9 @@
     0%, 100% { opacity: 1; }
     50% { opacity: 0.35; }
   }
-  @keyframes scan {
-    0% { transform: translateY(-100%); }
-    100% { transform: translateY(100%); }
+  @keyframes settle {
+    from { transform: scale(1.07); }
+    to { transform: none; }
   }
   @keyframes cell-in {
     from { opacity: 0; transform: scale(0.6) rotate(-4deg); }
@@ -308,7 +308,6 @@ html {
   .animate-drift-c,
   .animate-marquee,
   .animate-slide-track,
-  .animate-scan,
   .animate-pulse-ring,
   .animate-ping,
   .animate-heart-float,

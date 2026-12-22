@@ -10,7 +10,8 @@ import { SiteHeader } from "@/components/landing/site-header";
 import { SiteInput } from "@/components/landing/site-input";
 import { TRIAL_DAYS } from "@/lib/trial";
 import { StickyTrial } from "@/components/landing/sticky-trial";
-import { AutopilotVisual, PlanVisual, ResultsVisual, ScanVisual } from "@/components/landing/step-visuals";
+import { AutopilotVisual, PlanVisual, ResultsVisual } from "@/components/landing/step-visuals";
+import { ScanStory } from "@/components/landing/scan-story";
 import { Reveal, ScrollRail } from "@/components/motion";
 import { IconBroadcast, IconCalendar, IconCheck, IconChevron, IconPage, IconReel, IconSparkles } from "@/components/icons";
 import { NetworkLogo } from "@/components/network-logo";
@@ -21,7 +22,7 @@ const STEPS = [
     n: "01",
     title: "Въведете сайта си.",
     text: "AI чете сайта и научава какво продавате, на кого и на каква цена. Взима логото и цветовете на бранда ви.",
-    visual: <ScanVisual />,
+    visual: <ScanStory />,
   },
   {
     n: "02",
