@@ -60,7 +60,7 @@ export const SAMPLE_POSTS: SamplePost[] = [
     network: "Reel",
     when: "Чет · 18:00",
     caption: "Кратко видео: кои навици пазят зъбите здрави години наред.",
-    bg: "linear-gradient(160deg,#e7f1ff 0%,#cfe2ff 100%)",
+    bg: "linear-gradient(160deg,#e7f1ff 0%,#ececea 100%)",
     ink: "#123d75",
     kicker: "Видео · 30 сек",
     title: "3 навика за\nздрави зъби",

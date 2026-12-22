@@ -39,7 +39,7 @@ export default async function ContentPage() {
               className="lift press group rounded-[22px] bg-surface p-6 shadow-card ring-1 ring-black/[0.04]"
             >
               <div className="flex items-start justify-between">
-                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-[#e6f0ff] to-[#e9f9ee] text-primary">
+                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary-soft text-primary">
                   <IconFolder size={22} />
                 </span>
                 <IconChevron size={18} className="text-subtle transition-transform duration-300 group-hover:translate-x-0.5" />

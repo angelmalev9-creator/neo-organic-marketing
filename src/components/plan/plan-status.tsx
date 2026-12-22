@@ -27,7 +27,7 @@ export function PlanStatus({
     <div className="@container mb-6">
     <div className="grid gap-4 @2xl:grid-cols-[1.4fr_1fr]">
       <div className="relative overflow-hidden rounded-[22px] bg-ink p-6 text-white shadow-float">
-        <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full opacity-60 blur-3xl" style={{ background: brand?.accent ?? "#0071e3" }} />
+        <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full opacity-60 blur-3xl" style={{ background: brand?.accent ?? "#fe5f04" }} />
         <div className="relative">
           <div className="flex items-center gap-2 text-[13px] font-medium text-white/70">
             <span className="relative flex h-2.5 w-2.5">
@@ -80,7 +80,7 @@ export function PlanStatus({
             )}
             <div className="min-w-0">
               <div className="text-[13px] text-muted">AI научи бранда</div>
-              <div className="truncate text-[15px] font-medium text-ink">{[brand.industry, brand.city].filter(Boolean).join(" · ") || "Профилът е готов"}</div>
+              <div className="line-clamp-2 text-[15px] font-medium leading-snug text-ink">{[brand.industry, brand.city].filter(Boolean).join(" · ") || "Профилът е готов"}</div>
             </div>
           </div>
         )}

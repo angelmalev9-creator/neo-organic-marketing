@@ -44,7 +44,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         {current && (
           <div className="rounded-[20px] bg-white p-3 shadow-card ring-1 ring-black/[0.04]">
             <div className="flex items-center gap-3 p-1">
-              <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-[14px] ring-1 ring-black/[0.06]" style={{ background: current.brand?.logoInfo?.url ? "#fff" : (current.brand?.accent ?? "#0071e3") }}>
+              <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-[14px] ring-1 ring-black/[0.06]" style={{ background: current.brand?.logoInfo?.url ? "#fff" : (current.brand?.accent ?? "#fe5f04") }}>
                 {current.brand?.logoInfo?.url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={current.brand.logoInfo.url} alt="" className="h-[76%] w-[76%] object-contain" />
@@ -82,7 +82,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </Link>
 
         <div className="mt-auto flex items-center gap-3 rounded-2xl px-2 py-2">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#e9f9ee] to-[#e6f0ff] text-sm font-semibold text-ink ring-1 ring-black/[0.05]">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-ink ring-1 ring-black/[0.05]">
             {initial}
           </span>
           <div className="min-w-0 flex-1 truncate text-[13px] text-muted">{user.email}</div>

@@ -4,7 +4,7 @@ import { IconBubble, IconHeart, IconSend, IconSparkles } from "@/components/icon
 export function PhonePreview({
   name,
   logoUrl,
-  accent = "#0071e3",
+  accent = "#fe5f04",
   imageUrl,
   videoUrl,
   caption,
@@ -75,10 +75,12 @@ export function PhonePreview({
           <IconSend size={21} />
           <span className="ml-auto h-[20px] w-[16px] rounded-[2px] border-[1.8px] border-ink [clip-path:polygon(0_0,100%_0,100%_100%,50%_78%,0_100%)]" />
         </div>
-        <p className="line-clamp-3 px-3 pb-5 text-[12.5px] leading-snug text-ink">
-          <span className="font-semibold">{handle || "brand"} </span>
-          {caption}
-        </p>
+        <div className="px-3 pb-5">
+          <p className="line-clamp-3 text-[12.5px] leading-snug text-ink">
+            <span className="font-semibold">{handle || "brand"} </span>
+            {caption}
+          </p>
+        </div>
       </div>
     </div>
   );

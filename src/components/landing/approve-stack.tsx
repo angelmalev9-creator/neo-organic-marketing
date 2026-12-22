@@ -62,7 +62,7 @@ export function ApproveStack() {
         {done ? (
           <div className="absolute inset-0 grid animate-pop-in place-items-center rounded-[26px] bg-white text-center shadow-float ring-1 ring-black/[0.06]">
             <div className="px-8">
-              <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-success text-white shadow-[0_12px_30px_-10px_rgb(26_143_69/0.7)]">
+              <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-primary text-on-primary shadow-[0_12px_30px_-10px_rgb(254_95_4/0.7)]">
                 <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
                   <path d="M5 12.5l4.2 4.2L19 7" />
                 </svg>
@@ -102,10 +102,10 @@ export function ApproveStack() {
                   <FeedCard p={p} playing={top} className="!w-[280px] h-[515px]" />
                   {top && (
                     <>
-                      <span className="pointer-events-none absolute left-5 top-16 rotate-[-12deg] rounded-xl border-[3px] border-success px-3 py-1 text-[20px] font-black uppercase tracking-wide text-success" style={{ opacity: leaving === 1 ? 1 : yes }}>
+                      <span className="pointer-events-none absolute left-5 top-16 rotate-[-12deg] rounded-xl border-[3px] border-primary px-3 py-1 text-[20px] font-black uppercase tracking-wide text-primary" style={{ opacity: leaving === 1 ? 1 : yes }}>
                         Одобрен
                       </span>
-                      <span className="pointer-events-none absolute right-5 top-16 rotate-[12deg] rounded-xl border-[3px] border-danger px-3 py-1 text-[20px] font-black uppercase tracking-wide text-danger" style={{ opacity: leaving === -1 ? 1 : no }}>
+                      <span className="pointer-events-none absolute right-5 top-16 rotate-[12deg] rounded-xl border-[3px] border-ink px-3 py-1 text-[20px] font-black uppercase tracking-wide text-ink" style={{ opacity: leaving === -1 ? 1 : no }}>
                         Махни
                       </span>
                     </>
@@ -117,7 +117,7 @@ export function ApproveStack() {
       </div>
 
       <div className="mt-8 flex items-center gap-3 rounded-full bg-white p-2 shadow-float ring-1 ring-black/[0.06]">
-        <button onClick={() => decide(-1)} disabled={done} aria-label="Махни" className="press grid h-12 w-12 place-items-center rounded-full bg-canvas text-ink-2 transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-40">
+        <button onClick={() => decide(-1)} disabled={done} aria-label="Махни" className="press grid h-12 w-12 place-items-center rounded-full bg-canvas text-ink-2 transition-colors hover:bg-[#ececea] hover:text-ink disabled:opacity-40">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round">
             <path d="M6 6l12 12M18 6 6 18" />
           </svg>
@@ -125,7 +125,7 @@ export function ApproveStack() {
         <span className="px-2 text-center text-[12px] font-medium text-muted tabular-nums">
           {done ? "готово" : `${i + 1} от ${DECK.length} · плъзнете`}
         </span>
-        <button onClick={() => decide(1)} disabled={done} aria-label="Одобри" className="press grid h-12 w-12 place-items-center rounded-full bg-success text-white shadow-[0_10px_24px_-10px_rgb(26_143_69/0.8)] disabled:opacity-40">
+        <button onClick={() => decide(1)} disabled={done} aria-label="Одобри" className="press grid h-12 w-12 place-items-center rounded-full bg-primary text-on-primary shadow-[0_10px_24px_-10px_rgb(254_95_4/0.8)] disabled:opacity-40">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
             <path d="M5 12.5l4.2 4.2L19 7" />
           </svg>

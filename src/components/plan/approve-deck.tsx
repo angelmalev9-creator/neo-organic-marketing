@@ -198,7 +198,7 @@ function Deck({ posts, name, logoUrl, accent, timezone, waitingVisual, onClose }
           </svg>
         </button>
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/[0.07]" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={decided.length}>
-          <div className="h-full rounded-full bg-success transition-[width] duration-500 ease-out-expo" style={{ width: `${total ? (decided.length / total) * 100 : 100}%` }} />
+          <div className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out-expo" style={{ width: `${total ? (decided.length / total) * 100 : 100}%` }} />
         </div>
         <span className="w-14 shrink-0 text-right text-[13px] font-semibold tabular-nums text-muted">
           {Math.min(decided.length + 1, total)} / {total}
@@ -242,10 +242,10 @@ function Deck({ posts, name, logoUrl, accent, timezone, waitingVisual, onClose }
                     <DeckCard p={p} name={name} logoUrl={logoUrl} accent={accent} timezone={timezone} front={front} onEdit={() => setEditing(true)} />
                     {front && (
                       <>
-                        <span className="pointer-events-none absolute left-5 top-20 rotate-[-12deg] rounded-xl border-[3px] border-success bg-white/90 px-3 py-1 text-[20px] font-black uppercase tracking-wide text-success" style={{ opacity: yes }}>
+                        <span className="pointer-events-none absolute left-5 top-20 rotate-[-12deg] rounded-xl border-[3px] border-primary bg-white/90 px-3 py-1 text-[20px] font-black uppercase tracking-wide text-primary" style={{ opacity: yes }}>
                           Одобрена
                         </span>
-                        <span className="pointer-events-none absolute right-5 top-20 rotate-[12deg] rounded-xl border-[3px] border-danger bg-white/90 px-3 py-1 text-[20px] font-black uppercase tracking-wide text-danger" style={{ opacity: no }}>
+                        <span className="pointer-events-none absolute right-5 top-20 rotate-[12deg] rounded-xl border-[3px] border-ink bg-white/90 px-3 py-1 text-[20px] font-black uppercase tracking-wide text-ink" style={{ opacity: no }}>
                           Махни
                         </span>
                       </>
@@ -262,12 +262,12 @@ function Deck({ posts, name, logoUrl, accent, timezone, waitingVisual, onClose }
                 <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
               </svg>
             </button>
-            <button type="button" onClick={() => decide(-1)} aria-label="Махни от плана" title="Махни (←)" className="press grid h-16 w-16 place-items-center rounded-full bg-white text-danger shadow-float ring-1 ring-black/[0.05] hover:bg-danger-soft">
+            <button type="button" onClick={() => decide(-1)} aria-label="Махни от плана" title="Махни (←)" className="press grid h-16 w-16 place-items-center rounded-full bg-white text-ink shadow-float ring-1 ring-black/[0.05] hover:bg-canvas">
               <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round">
                 <path d="M6 6l12 12M18 6 6 18" />
               </svg>
             </button>
-            <button type="button" onClick={() => decide(1)} aria-label="Одобри" title="Одобри (→)" className="press grid h-16 w-16 place-items-center rounded-full bg-success text-white shadow-[0_14px_30px_-12px_rgb(26_143_69/0.9)]">
+            <button type="button" onClick={() => decide(1)} aria-label="Одобри" title="Одобри (→)" className="press grid h-16 w-16 place-items-center rounded-full bg-primary text-on-primary shadow-[0_14px_30px_-12px_rgb(254_95_4/0.9)] hover:bg-primary-hover">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
                 <path d="M5 12.5l4.2 4.2L19 7" />
               </svg>
@@ -299,7 +299,7 @@ function Deck({ posts, name, logoUrl, accent, timezone, waitingVisual, onClose }
 
 function DeckCard({ p, name, logoUrl, accent, timezone, front, onEdit }: { p: DeckPost; name: string; logoUrl?: string | null; accent: string; timezone: string; front: boolean; onEdit: () => void }) {
   const when = p.passed
-    ? "Датата мина: ще излезе в следващия свободен ден"
+    ? "Нова дата: първият свободен ден"
     : new Intl.DateTimeFormat("bg-BG", { timeZone: timezone, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(p.at));
   return (
     <article className="overflow-hidden rounded-[26px] bg-white shadow-float ring-1 ring-black/[0.06]">
@@ -333,7 +333,7 @@ function DeckCard({ p, name, logoUrl, accent, timezone, front, onEdit }: { p: De
         )}
       </div>
       <button type="button" onClick={onEdit} tabIndex={front ? 0 : -1} className="block w-full px-4 pb-4 pt-3 text-left">
-        <span className="line-clamp-3 min-h-[3.9em] whitespace-pre-line text-[13.5px] leading-[1.3] text-ink">{p.caption}</span>
+        <span className="line-clamp-3 min-h-[3.9em] text-[13.5px] leading-[1.3] text-ink">{p.caption}</span>
       </button>
     </article>
   );
@@ -364,7 +364,7 @@ function EditSheet({ post, onClose, onSaved }: { post: DeckPost; onClose: () => 
       <div className="w-full max-w-lg animate-fade-up rounded-t-[28px] bg-white p-5 pb-[max(20px,env(safe-area-inset-bottom))] shadow-float sm:rounded-[28px]">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="truncate text-[17px] font-semibold tracking-tight">{post.topic || "Текст"}</h2>
-          <Link href={`/dashboard/plan/${post.id}`} className="shrink-0 text-[13px] font-medium text-primary">
+          <Link href={`/dashboard/plan/${post.id}`} className="shrink-0 text-[13px] font-medium text-primary-ink">
             Смени и визията
           </Link>
         </div>
@@ -407,7 +407,7 @@ function Finish({ decided, timezone, waitingVisual, saving, onClose, onUndo }: {
           })}
         </div>
       )}
-      <span className="grid h-14 w-14 animate-pop-in place-items-center rounded-full bg-success text-white shadow-[0_12px_30px_-10px_rgb(26_143_69/0.7)]">
+      <span className="grid h-14 w-14 animate-pop-in place-items-center rounded-full bg-primary text-on-primary shadow-[0_12px_30px_-10px_rgb(254_95_4/0.7)]">
         <IconCheck size={28} />
       </span>
       <h2 className="mt-5 text-[28px] font-semibold leading-tight tracking-[-0.03em]">{yes.length ? "Готово. Автопилотът поема." : "Прегледахте всичко."}</h2>

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal-page";
 
-export const metadata: Metadata = { title: "Политика за поверителност | Neo Organic Marketing" };
+export const metadata: Metadata = { title: "Политика за поверителност | NEO Social Pro" };
 
 export default function PrivacyPage() {
   return (
     <LegalPage title="Политика за поверителност">
-      <p>Neo Organic Marketing публикува видеа и постове от името на бизнеса ви в каналите, които сами свържете. Тази страница описва какви данни пазим и как да ги изтриете.</p>
+      <p>NEO Social Pro публикува видеа и постове от името на бизнеса ви в каналите, които сами свържете. Тази страница описва какви данни пазим и как да ги изтриете.</p>
       <h2>Какви данни пазим</h2>
       <ul>
         <li>Имейл и парола (паролата е хеширана) за вход в таблото.</li>

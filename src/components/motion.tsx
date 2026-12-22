@@ -184,7 +184,7 @@ export function ScrollRail({ className = "" }: { className?: string }) {
 
   return (
     <div ref={ref} aria-hidden="true" className={`pointer-events-none absolute w-[2px] overflow-hidden rounded-full bg-black/[0.06] ${className}`}>
-      <div ref={fill} className="h-full w-full origin-top bg-gradient-to-b from-[#30d158] via-[#00c7be] to-[#0a84ff]" style={{ transform: "scaleY(0)" }} />
+      <div ref={fill} className="h-full w-full origin-top bg-primary" style={{ transform: "scaleY(0)" }} />
     </div>
   );
 }

@@ -85,7 +85,7 @@ export default async function PlanHome({ searchParams }: { searchParams: Promise
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {deck.length > 0 && (
-              <ApproveDeck posts={deck} name={b.name} logoUrl={b.brand?.logoInfo?.url} accent={b.brand?.accent ?? "#0071e3"} timezone={b.timezone} waitingVisual={drafts - deck.length} openAtStart={review === "1"} />
+              <ApproveDeck posts={deck} name={b.name} logoUrl={b.brand?.logoInfo?.url} accent={b.brand?.accent ?? "#fe5f04"} timezone={b.timezone} waitingVisual={drafts - deck.length} openAtStart={review === "1"} />
             )}
             {drafts > 0 && (
               <form action={approveAll}>
@@ -182,8 +182,8 @@ export default async function PlanHome({ searchParams }: { searchParams: Promise
 function StageCard({ eyebrow, title, text, accent, children }: { eyebrow: string; title: string; text: string; accent?: string; children: React.ReactNode }) {
   return (
     <div className="relative mx-auto mt-4 max-w-3xl overflow-hidden rounded-[32px] bg-surface p-8 shadow-float ring-1 ring-black/[0.04] md:p-12">
-      <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 animate-drift-a rounded-full opacity-50 blur-3xl" style={{ background: accent ?? "#0a84ff" }} />
-      <div className="pointer-events-none absolute -bottom-32 -left-20 h-72 w-72 animate-drift-b rounded-full bg-brand-teal opacity-30 blur-3xl" />
+      <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 animate-drift-a rounded-full opacity-50 blur-3xl" style={{ background: accent ?? "#fe5f04" }} />
+      <div className="pointer-events-none absolute -bottom-32 -left-20 h-72 w-72 animate-drift-b rounded-full bg-[#ffb27d] opacity-30 blur-3xl" />
       <div className="relative">
         <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-canvas px-3 py-1 text-[12px] font-semibold text-ink-2">
           <IconSparkles size={14} className="text-primary" />

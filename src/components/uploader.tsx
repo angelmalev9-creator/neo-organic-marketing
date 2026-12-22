@@ -71,7 +71,7 @@ export function Uploader({ folderId, blobEnabled }: { folderId: string; blobEnab
       <input id="dir-input" type="file" hidden webkitdirectory="" onChange={(e) => send(Array.from(e.target.files ?? []))} />
       <span
         className={`mx-auto grid h-14 w-14 place-items-center rounded-2xl transition-all duration-500 ease-out-expo ${
-          drag ? "-translate-y-1 bg-primary text-white" : "bg-canvas text-primary"
+          drag ? "-translate-y-1 bg-primary text-on-primary" : "bg-canvas text-primary"
         }`}
       >
         <IconUpload size={24} />

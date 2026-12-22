@@ -58,7 +58,7 @@ export default async function FolderPage({ params }: { params: Promise<{ folderI
   return (
     <>
       <div className="mb-3 text-sm">
-        <Link href="/dashboard/content" className="press group inline-flex items-center gap-1 rounded-full font-medium text-primary">
+        <Link href="/dashboard/content" className="press group inline-flex items-center gap-1 rounded-full font-medium text-primary-ink">
           <IconChevron size={15} className="rotate-180 transition-transform duration-300 group-hover:-translate-x-0.5" /> Съдържание
         </Link>
       </div>

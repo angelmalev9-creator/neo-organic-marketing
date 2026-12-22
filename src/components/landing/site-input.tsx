@@ -13,7 +13,7 @@ export function SiteInput({ size = "lg", dark = false }: { size?: "lg" | "md"; d
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const lg = size === "lg";
-  const btn = `press group/btn items-center justify-center gap-2 rounded-full bg-primary font-semibold text-white shadow-[0_8px_24px_-10px_rgb(0_113_227/0.9)] hover:bg-primary-hover disabled:opacity-70`;
+  const btn = `press group/btn items-center justify-center gap-2 rounded-full bg-primary font-semibold text-on-primary shadow-[0_8px_24px_-10px_rgb(254_95_4/0.9)] hover:bg-primary-hover disabled:opacity-70`;
 
   return (
     <form
@@ -27,11 +27,11 @@ export function SiteInput({ size = "lg", dark = false }: { size?: "lg" | "md"; d
         setBusy(true);
         router.push("/register");
       }}
-      className={`mx-auto w-full ${lg ? "max-w-xl" : "max-w-md"}`}
+      className={`mx-auto w-full ${lg ? "max-w-xl" : "max-w-lg"}`}
     >
       <div
         className={`group relative flex w-full items-center gap-2 rounded-full bg-white p-1.5 pl-4 ring-1 transition-all duration-500 ease-out-expo focus-within:ring-4 sm:pl-5 ${
-          dark ? "ring-black/10 focus-within:ring-primary/25" : "shadow-float ring-black/[0.06] focus-within:ring-primary/20"
+          dark ? "ring-white/20 focus-within:ring-primary/50" : "shadow-float ring-black/[0.06] focus-within:ring-primary/20"
         }`}
       >
         <IconGlobe size={lg ? 20 : 18} className="shrink-0 text-subtle transition-colors duration-300 group-focus-within:text-primary" />
@@ -53,7 +53,7 @@ export function SiteInput({ size = "lg", dark = false }: { size?: "lg" | "md"; d
         Пробвай безплатно {TRIAL_DAYS} дни
         <IconArrowRight size={18} className="transition-transform duration-300 group-hover/btn:translate-x-0.5" />
       </button>
-      <p className={`mt-3 text-[13px] ${dark ? "text-muted" : "text-subtle"}`}>Без карта. Планът ви е готов за минути.</p>
+      <p className={`mt-3 text-[13px] ${dark ? "text-white/60" : "text-muted"}`}>Без карта. Планът ви е готов за минути.</p>
     </form>
   );
 }

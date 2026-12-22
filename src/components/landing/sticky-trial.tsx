@@ -38,7 +38,7 @@ export function StickyTrial() {
       <Link
         href="/register"
         tabIndex={show ? 0 : -1}
-        className="press flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-4 text-[17px] font-semibold text-white shadow-[0_14px_34px_-10px_rgb(0_113_227/0.75)] ring-1 ring-white/40 hover:bg-primary-hover"
+        className="press flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-4 text-[17px] font-semibold text-on-primary shadow-[0_14px_34px_-10px_rgb(254_95_4/0.75)] ring-1 ring-white/40 hover:bg-primary-hover"
       >
         Пробвай безплатно {TRIAL_DAYS} дни
         <IconArrowRight size={18} />

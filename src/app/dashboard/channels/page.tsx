@@ -57,9 +57,9 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 text-[13px] text-muted">
                     Facebook страница
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">✓ Избрана</span>
+                    <span className="inline-flex shrink-0 items-center whitespace-nowrap gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary-ink">✓ Избрана</span>
                   </div>
-                  <a href={chosen.url || undefined} target="_blank" rel="noreferrer" className="block truncate text-[19px] font-semibold tracking-tight text-ink hover:text-primary">
+                  <a href={chosen.url || undefined} target="_blank" rel="noreferrer" className="block truncate text-[19px] font-semibold tracking-tight text-ink hover:text-primary-ink">
                     {chosen.name}
                   </a>
                 </div>
@@ -99,16 +99,16 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
                       <div className="flex items-center gap-3">
                         <Avatar c={pg} size={44} />
                         <div className="min-w-0 flex-1">
-                          <a href={pg.url || undefined} target="_blank" rel="noreferrer" className="block truncate text-[14.5px] font-semibold text-ink hover:text-primary">
+                          <a href={pg.url || undefined} target="_blank" rel="noreferrer" className="block truncate text-[14.5px] font-semibold text-ink hover:text-primary-ink">
                             {pg.name}
                           </a>
                           <div className="truncate text-[12px] text-muted">{ig ? `+ Instagram ${ig.name}` : "Само Facebook"}</div>
                         </div>
-                        {tip && <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-semibold text-primary">Предложение</span>}
+                        {tip && <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-semibold text-primary-ink">Предложение</span>}
                       </div>
                       <form action={selectPage}>
                         <input type="hidden" name="connectionId" value={pg.id} />
-                        <button className={`press w-full rounded-full py-2 text-[13.5px] font-semibold ${tip ? "bg-primary text-white hover:bg-primary-hover" : "bg-canvas text-ink hover:bg-black/[0.06]"}`}>
+                        <button className={`press w-full rounded-full py-2 text-[13.5px] font-semibold ${tip ? "bg-primary text-on-primary hover:bg-primary-hover" : "bg-canvas text-ink hover:bg-black/[0.06]"}`}>
                           Избери
                         </button>
                       </form>
@@ -132,7 +132,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
                     <Avatar c={c} size={48} />
                     <div className="min-w-0 flex-1">
                       <div className="text-[13px] text-muted">{networkLabel(c.kind)}</div>
-                      <a href={c.url || undefined} target="_blank" rel="noreferrer" className="block truncate text-[16px] font-semibold text-ink hover:text-primary">
+                      <a href={c.url || undefined} target="_blank" rel="noreferrer" className="block truncate text-[16px] font-semibold text-ink hover:text-primary-ink">
                         {c.name}
                       </a>
                     </div>

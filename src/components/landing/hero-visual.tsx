@@ -182,8 +182,8 @@ export function HeroVisual() {
                 <div className="text-[14px] font-semibold text-ink">Опашка за днес</div>
                 <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted">
                   <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-green opacity-60" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-green" />
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
                   </span>
                   Автопилотът е включен
                 </div>
@@ -230,13 +230,13 @@ export function HeroVisual() {
             <svg viewBox="0 0 220 64" className="mt-2 h-16 w-full overflow-visible" aria-hidden="true">
               <defs>
                 <linearGradient id="spark" x1="0" x2="1">
-                  <stop offset="0%" stopColor="#30d158" />
-                  <stop offset="55%" stopColor="#00c7be" />
-                  <stop offset="100%" stopColor="#0a84ff" />
+                  <stop offset="0%" stopColor="#ffb27d" />
+                  <stop offset="55%" stopColor="#ff8a45" />
+                  <stop offset="100%" stopColor="#fe5f04" />
                 </linearGradient>
                 <linearGradient id="sparkFill" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stopColor="#0a84ff" stopOpacity="0.16" />
-                  <stop offset="100%" stopColor="#0a84ff" stopOpacity="0" />
+                  <stop offset="0%" stopColor="#fe5f04" stopOpacity="0.16" />
+                  <stop offset="100%" stopColor="#fe5f04" stopOpacity="0" />
                 </linearGradient>
               </defs>
               <path d="M0 56 C 22 54, 34 48, 52 46 S 86 40, 102 34 S 136 30, 152 22 S 190 12, 220 6 L 220 64 L 0 64 Z" fill="url(#sparkFill)" />
@@ -250,12 +250,12 @@ export function HeroVisual() {
                 strokeDasharray="1"
                 className="animate-draw"
               />
-              <circle cx="220" cy="6" r="4.5" fill="#0a84ff" />
-              <circle cx="220" cy="6" r="4.5" fill="#0a84ff" className="origin-[220px_6px] animate-pulse-ring" />
+              <circle cx="220" cy="6" r="4.5" fill="#fe5f04" />
+              <circle cx="220" cy="6" r="4.5" fill="#fe5f04" className="origin-[220px_6px] animate-pulse-ring" />
             </svg>
             <div className="mt-3 flex items-center gap-2">
               <div className="flex -space-x-2">
-                {["#ffd9e3", "#dcfce7", "#dbeafe", "#ede9fe"].map((c) => (
+                {["#ffd8c2", "#e4e4e1", "#ffc09a", "#d1d1cd"].map((c) => (
                   <span key={c} className="h-7 w-7 rounded-full ring-2 ring-white" style={{ background: `linear-gradient(140deg, ${c}, #ffffff)` }} />
                 ))}
               </div>
@@ -272,7 +272,7 @@ export function HeroVisual() {
         }`}
       >
         <div className="glass flex items-start gap-3 rounded-[22px] p-3.5 shadow-float ring-1 ring-black/[0.05]">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#30d158] to-[#00c7be] text-white">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-primary text-on-primary">
             <IconMessage size={19} />
           </span>
           <div className="min-w-0">
@@ -288,7 +288,7 @@ export function HeroVisual() {
       <div className="absolute bottom-20 left-10 hidden lg:block">
         <div className="animate-float" style={{ animationDelay: "-3s" }}>
           <div className="glass flex items-center gap-3 rounded-full py-2 pl-2 pr-4 shadow-float ring-1 ring-black/[0.05]">
-            <span className="relative grid h-9 w-9 place-items-center rounded-full bg-primary text-white">
+            <span className="relative grid h-9 w-9 place-items-center rounded-full bg-primary text-on-primary">
               <span className="absolute inset-0 animate-pulse-ring rounded-full bg-primary" />
               <IconTarget size={17} className="relative" />
             </span>

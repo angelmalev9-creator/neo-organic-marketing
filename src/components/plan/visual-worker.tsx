@@ -52,7 +52,7 @@ export function VisualWorker({ businessId, pending, total }: { businessId: strin
         <span className="text-xs text-subtle">Всяка визия отнема около минута</span>
       </div>
       <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-canvas">
-        <div className="h-full rounded-full bg-gradient-to-r from-brand-blue to-brand-teal transition-[width] duration-700 ease-out-expo" style={{ width: `${Math.round((done / Math.max(1, total)) * 100)}%` }} />
+        <div className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out-expo" style={{ width: `${Math.round((done / Math.max(1, total)) * 100)}%` }} />
       </div>
       {error && <p className="mt-3 text-xs text-warn">{error}</p>}
     </div>

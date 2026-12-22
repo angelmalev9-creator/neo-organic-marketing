@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal-page";
 
-export const metadata: Metadata = { title: "Условия за ползване | Neo Organic Marketing" };
+export const metadata: Metadata = { title: "Условия за ползване | NEO Social Pro" };
 
 export default function TermsPage() {
   return (
     <LegalPage title="Условия за ползване">
-      <p>Neo Organic Marketing е инструмент за планиране и публикуване на съдържание в канали, които притежавате или управлявате.</p>
+      <p>NEO Social Pro е инструмент за планиране и публикуване на съдържание в канали, които притежавате или управлявате.</p>
       <ul>
         <li>Отговаряте за съдържанието, което качвате, и за това да имате права върху него.</li>
         <li>Свързвате само акаунти, страници и канали, които управлявате.</li>

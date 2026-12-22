@@ -70,7 +70,7 @@ export function ScanVisual() {
           {/* scanning band */}
           <div
             className="pointer-events-none absolute inset-0 animate-scan"
-            style={{ background: "linear-gradient(180deg, transparent 0%, rgba(10,132,255,0) 70%, rgba(10,132,255,0.12) 96%, rgba(10,132,255,0.85) 100%)" }}
+            style={{ background: "linear-gradient(180deg, transparent 0%, rgba(254,95,4,0) 70%, rgba(254,95,4,0.12) 96%, rgba(254,95,4,0.85) 100%)" }}
           />
 
           {/* pinned findings */}
@@ -147,7 +147,7 @@ export function ScanVisual() {
         </div>
         <div className="mt-3 h-1 overflow-hidden rounded-full bg-canvas">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#30d158] via-[#00c7be] to-[#0a84ff] transition-[width] duration-700 ease-out-expo"
+            className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out-expo"
             style={{ width: `${((done ? PROFILE.length : shown) / PROFILE.length) * 100}%` }}
           />
         </div>
@@ -214,7 +214,7 @@ export function PlanVisual() {
                   ) : null}
                   <span
                     className="absolute bottom-1 left-1 h-1.5 w-1.5 rounded-full ring-2 ring-white sm:bottom-2 sm:left-2 sm:h-2 sm:w-2"
-                    style={{ background: v.net === "facebook" ? "#0a66ff" : v.net === "instagram" ? "#d62976" : "#7d4cff" }}
+                    style={{ background: v.net === "facebook" ? "#0a66ff" : v.net === "instagram" ? "#d62976" : "#171717" }}
                   />
                   {past && (
                     <span className="absolute bottom-1 right-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-success text-white sm:bottom-1.5 sm:right-1.5 sm:h-5 sm:w-5">
@@ -224,7 +224,7 @@ export function PlanVisual() {
                 </div>
               )}
               {today && (
-                <span className="absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 rounded-full bg-primary px-1.5 py-px text-[9px] font-bold text-white sm:text-[10px]">днес</span>
+                <span className="absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 rounded-full bg-primary px-1.5 py-px text-[9px] font-bold text-on-primary sm:text-[10px]">днес</span>
               )}
             </div>
           );
@@ -234,7 +234,7 @@ export function PlanVisual() {
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] font-medium text-muted">
         <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#0a66ff]" /> Facebook</span>
         <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#d62976]" /> Instagram</span>
-        <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#7d4cff]" /> Reels</span>
+        <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#171717]" /> Reels</span>
         <span className="flex items-center gap-1.5">
           <span className="grid h-4 w-4 place-items-center rounded-full bg-success text-white"><IconCheck size={9} strokeWidth={3.2} /></span> публикувано
         </span>
@@ -272,7 +272,7 @@ export function AutopilotVisual() {
           </div>
           <span className="flex items-center gap-2 rounded-full bg-canvas py-1.5 pl-3 pr-1.5 text-[12px] font-semibold text-ink">
             Автопилот
-            <span className="relative h-6 w-10 rounded-full bg-brand-green">
+            <span className="relative h-6 w-10 rounded-full bg-primary">
               <span className="absolute right-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-pop" />
             </span>
           </span>
@@ -329,11 +329,11 @@ export function AutopilotVisual() {
           <div className="text-[13px] font-medium text-muted">Публикувани днес</div>
           <div className="mt-1 text-[40px] font-semibold leading-none tracking-[-0.05em] text-ink tabular-nums">{Math.min(step, QUEUE.length)}</div>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-canvas">
-            <div className="h-full rounded-full bg-success transition-[width] duration-700 ease-out-expo" style={{ width: `${(Math.min(step, QUEUE.length) / QUEUE.length) * 100}%` }} />
+            <div className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out-expo" style={{ width: `${(Math.min(step, QUEUE.length) / QUEUE.length) * 100}%` }} />
           </div>
           <div className="mt-2 text-[12px] text-muted">от {QUEUE.length} по плана</div>
         </div>
-        <div className="flex flex-1 flex-col justify-between rounded-[24px] bg-gradient-to-br from-[#e9f9ee] to-[#e6f0ff] p-5 ring-1 ring-black/[0.04]">
+        <div className="flex flex-1 flex-col justify-between rounded-[24px] bg-primary-soft p-5 ring-1 ring-black/[0.04]">
           <div className="text-[13px] font-medium text-ink-2">Вие направихте</div>
           <div>
             <div className="mt-1 text-[40px] font-semibold leading-none tracking-[-0.05em] text-ink">0</div>
@@ -362,9 +362,9 @@ export function ResultsVisual() {
       </div>
       <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
         {[
-          { label: "Нови последователи", value: 1284, icon: IconHeart, tone: "text-[#d6295f] bg-[#ffeef3]" },
+          { label: "Нови последователи", value: 1284, icon: IconHeart, tone: "text-primary-ink bg-primary-soft" },
           { label: "Достигнати хора", value: 38600, icon: IconTarget, tone: "text-info bg-info-soft" },
-          { label: "Запитвания", value: 72, icon: IconBubble, tone: "text-success bg-success-soft" },
+          { label: "Запитвания", value: 72, icon: IconBubble, tone: "text-ink bg-[#ececea]" },
         ].map((k) => (
           // Phones: one row each (icon, number, label); wider screens: three tiles.
           <div key={k.label} className="flex items-center gap-3 rounded-[18px] bg-canvas px-3.5 py-3 sm:block sm:p-4">
@@ -382,7 +382,7 @@ export function ResultsVisual() {
         {BARS.map((h, i) => (
           <div key={i} className="flex h-full flex-1 items-end">
             <div
-              className="w-full origin-bottom rounded-t-[8px] bg-gradient-to-t from-[#0a84ff] to-[#00c7be] transition-transform duration-1000 ease-out-expo"
+              className="w-full origin-bottom rounded-t-[8px] bg-primary transition-transform duration-1000 ease-out-expo"
               style={{ height: `${h}%`, transform: inView ? "scaleY(1)" : "scaleY(0)", transitionDelay: `${i * 70}ms`, opacity: 0.35 + (i / BARS.length) * 0.65 }}
             />
           </div>

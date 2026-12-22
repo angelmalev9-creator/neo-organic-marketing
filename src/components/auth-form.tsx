@@ -41,14 +41,14 @@ export function AuthForm({
         {mode === "login" ? (
           <>
             Нямате акаунт?{" "}
-            <Link className="font-medium text-primary hover:underline" href="/register">
+            <Link className="font-medium text-primary-ink hover:underline" href="/register">
               Регистрация
             </Link>
           </>
         ) : (
           <>
             Имате акаунт?{" "}
-            <Link className="font-medium text-primary hover:underline" href="/login">
+            <Link className="font-medium text-primary-ink hover:underline" href="/login">
               Вход
             </Link>
           </>

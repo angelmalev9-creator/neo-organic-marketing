@@ -13,7 +13,7 @@ export function LegalPage({ title, children }: { title: string; children: React.
       </header>
       <main className="mx-auto max-w-3xl animate-fade-up px-6 py-16">
         <h1 className="text-[40px] font-semibold leading-tight tracking-[-0.035em] text-ink">{title}</h1>
-        <div className="mt-8 space-y-4 text-[17px] leading-relaxed text-ink-2 [&_a]:text-primary [&_a]:underline-offset-2 hover:[&_a]:underline [&_h2]:mt-12 [&_h2]:text-[22px] [&_h2]:font-semibold [&_h2]:tracking-tight [&_h2]:text-ink [&_li]:ml-5 [&_li]:list-disc [&_li]:pl-1">
+        <div className="mt-8 space-y-4 text-[17px] leading-relaxed text-ink-2 [&_a]:text-primary-ink [&_a]:underline-offset-2 hover:[&_a]:underline [&_h2]:mt-12 [&_h2]:text-[22px] [&_h2]:font-semibold [&_h2]:tracking-tight [&_h2]:text-ink [&_li]:ml-5 [&_li]:list-disc [&_li]:pl-1">
           {children}
         </div>
       </main>

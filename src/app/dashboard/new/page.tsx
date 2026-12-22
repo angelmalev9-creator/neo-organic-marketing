@@ -24,7 +24,7 @@ export default async function NewBusinessPage() {
   const site = await siteFromLanding();
   return (
     <div className="mx-auto max-w-xl">
-      <div className="mb-6 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-[#e6f0ff] to-[#e9f9ee] text-primary shadow-card">
+      <div className="mb-6 grid h-14 w-14 place-items-center rounded-2xl bg-primary-soft text-primary shadow-card">
         <IconSparkles size={26} />
       </div>
       <PageHeader title="Добавете бизнеса си" subtitle="Въведете сайта си. AI ще научи бизнеса ви и ще направи план за месеца: публикации с визии, които излизат сами във Facebook и Instagram." />

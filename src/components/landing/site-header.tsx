@@ -35,9 +35,9 @@ export function SiteHeader() {
           </Link>
           <Link
             href="/register"
-            className="press rounded-full bg-primary px-4 py-1.5 text-[13px] font-medium text-white shadow-[0_4px_14px_-6px_rgb(0_113_227/0.7)] hover:bg-primary-hover"
+            className="press whitespace-nowrap rounded-full bg-primary px-4 py-1.5 text-[13px] font-medium text-on-primary shadow-[0_4px_14px_-6px_rgb(254_95_4/0.7)] hover:bg-primary-hover"
           >
-            <span className="sm:hidden">Пробвай безплатно</span>
+            <span className="sm:hidden">Пробвай</span>
             <span className="hidden sm:inline">Пробвай {TRIAL_DAYS} дни безплатно</span>
           </Link>
         </div>

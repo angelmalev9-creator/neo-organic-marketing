@@ -35,8 +35,8 @@ export default async function JoinPage({
   return (
     <main className="relative grid min-h-screen place-items-center overflow-hidden bg-white p-6">
       <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-32 -top-32 h-[480px] w-[480px] animate-drift-a rounded-full bg-[#c9f5d6] opacity-70 blur-[110px]" />
-        <div className="absolute -right-32 bottom-0 h-[480px] w-[480px] animate-drift-b rounded-full bg-[#cfe2ff] opacity-80 blur-[110px]" />
+        <div className="absolute -left-32 -top-32 h-[480px] w-[480px] animate-drift-a rounded-full bg-[#ffdcc6] opacity-70 blur-[110px]" />
+        <div className="absolute -right-32 bottom-0 h-[480px] w-[480px] animate-drift-b rounded-full bg-[#ececea] opacity-80 blur-[110px]" />
       </div>
       <div className="glass relative w-full max-w-md animate-fade-up rounded-[28px] p-8 shadow-float ring-1 ring-black/[0.05]">
         <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-ink">{b.name}</h1>
@@ -57,7 +57,7 @@ export default async function JoinPage({
           </>
         )}
         {b.groupUrl && (
-          <a href={b.groupUrl} className="mt-6 block text-center text-sm font-medium text-primary hover:underline">
+          <a href={b.groupUrl} className="mt-6 block text-center text-sm font-medium text-primary-ink hover:underline">
             Влезте и в нашата Facebook група ↗
           </a>
         )}

@@ -88,7 +88,7 @@ function Table({ rows }: { rows: { key: string; name: string; posts: number; vie
             <td className="py-2 pr-3">
               <div className="truncate text-ink">{r.name}</div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-black/[0.05]">
-                <div className="h-full rounded-full bg-gradient-to-r from-[#30d158] via-[#00c7be] to-[#0a84ff]" style={{ width: `${(r.views / max) * 100}%` }} />
+                <div className="h-full rounded-full bg-primary" style={{ width: `${(r.views / max) * 100}%` }} />
               </div>
             </td>
             <td className="py-2 text-right tabular-nums text-muted">{fmtNum(r.posts)}</td>

@@ -21,11 +21,11 @@ export function Nav({ variant = "side", waiting = 0 }: { variant?: "side" | "bar
           {items.map(([href, label, Icon]) => {
             const active = href === "/dashboard" ? path === href || path.startsWith("/dashboard/plan") : path.startsWith(href);
             return (
-              <Link key={href} href={href} className={`press flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${active ? "text-primary" : "text-subtle"}`}>
+              <Link key={href} href={href} className={`press flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${active ? "text-primary-ink" : "text-subtle"}`}>
                 <span className="relative">
                   <Icon size={23} />
                   {href === "/dashboard" && waiting > 0 && (
-                    <span className="absolute -right-3 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-danger px-1 text-[10.5px] font-semibold tabular-nums text-white ring-2 ring-white">{waiting > 99 ? "99+" : waiting}</span>
+                    <span className="absolute -right-3 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[10.5px] font-semibold tabular-nums text-on-primary ring-2 ring-white">{waiting > 99 ? "99+" : waiting}</span>
                   )}
                 </span>
                 {label}
@@ -55,11 +55,11 @@ export function Nav({ variant = "side", waiting = 0 }: { variant?: "side" | "bar
           >
             <Icon
               size={bar ? 15 : 18}
-              className={`shrink-0 transition-colors duration-300 ${active ? (bar ? "text-white" : "text-primary") : "text-subtle group-hover:text-ink-2"}`}
+              className={`shrink-0 transition-colors duration-300 ${active ? (bar ? "text-white" : "text-primary-ink") : "text-subtle group-hover:text-ink-2"}`}
             />
             {label}
             {!bar && href === "/dashboard" && waiting > 0 && (
-              <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1.5 text-[11px] font-semibold tabular-nums text-white">{waiting > 99 ? "99+" : waiting}</span>
+              <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-semibold tabular-nums text-on-primary">{waiting > 99 ? "99+" : waiting}</span>
             )}
           </Link>
         );

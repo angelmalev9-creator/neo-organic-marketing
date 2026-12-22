@@ -103,7 +103,7 @@ export default async function PlanPostPage({ params }: { params: Promise<{ id: s
                 {results.map((r) => (
                   <li key={r.kind + r.name}>
                     {r.status === "published" && r.url ? (
-                      <a href={r.url} target="_blank" rel="noreferrer" className="font-medium text-primary">
+                      <a href={r.url} target="_blank" rel="noreferrer" className="font-medium text-primary-ink">
                         Виж в {networkLabel(r.kind)} ({r.name}) →
                       </a>
                     ) : (

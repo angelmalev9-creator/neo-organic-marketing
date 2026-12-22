@@ -17,6 +17,7 @@ import { facebookPostStats, publishFacebookPhoto, publishInstagramImage } from "
 import { facebookPage, instagram } from "./channels/meta";
 import { buildReelAssets, renderReel, type ReelAssets } from "./video/reel";
 import type { ContentItem, Publication } from "./db/schema";
+import type { Stats } from "./channels/types";
 import { youtube } from "./channels/youtube";
 import { tokenFor } from "./publisher";
 
@@ -703,7 +704,7 @@ export async function refreshPlanStats(limit = 25, budgetMs = 45_000) {
       try {
         const token = await tokenFor(conn);
         const pub = { externalId: r.id, meta: {}, caption: p.caption } as unknown as Publication;
-        const s =
+        const s: Stats =
           conn.kind === "facebook_page" && p.format !== "video"
             ? await facebookPostStats(r.id!, token)
             : ((await reelChannels[conn.kind]?.stats?.({ conn, token }, pub)) ?? {});

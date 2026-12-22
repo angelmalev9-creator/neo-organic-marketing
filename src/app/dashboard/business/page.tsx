@@ -13,30 +13,26 @@ import { Badge, btnGhostCls, fmtDate, inputCls } from "@/components/ui";
 
 export const maxDuration = 300;
 
-// Each part of the profile has its own colour, so the page reads at a glance.
+// The parts of the profile alternate between the brand's orange, black and a light orange.
 const TONES = {
-  blue: { bg: "#e8f1fd", fg: "#0064c8", grad: "linear-gradient(135deg,#0a84ff,#5ac8fa)" },
-  red: { bg: "#fdecee", fg: "#d70015", grad: "linear-gradient(135deg,#ff375f,#ff9f0a)" },
-  amber: { bg: "#fff4e0", fg: "#a05a00", grad: "linear-gradient(135deg,#ff9f0a,#ffd60a)" },
-  violet: { bg: "#f1ecff", fg: "#6e3ff3", grad: "linear-gradient(135deg,#7d4cff,#bf5af2)" },
-  green: { bg: "#e8f7ee", fg: "#1a8f45", grad: "linear-gradient(135deg,#30d158,#00c7be)" },
-  pink: { bg: "#ffeef3", fg: "#d6295f", grad: "linear-gradient(135deg,#ff2d55,#bf5af2)" },
-  teal: { bg: "#e3f8f6", fg: "#0a8a83", grad: "linear-gradient(135deg,#00c7be,#0a84ff)" },
+  orange: { bg: "#fff0e6", fg: "#c24100", grad: "linear-gradient(135deg,#fe5f04,#ff8a45)" },
+  black: { bg: "#ececea", fg: "#171717", grad: "linear-gradient(135deg,#171717,#4a4a47)" },
+  peach: { bg: "#ffe6d6", fg: "#a83800", grad: "linear-gradient(135deg,#ff8a45,#ffb27d)" },
 } as const;
 type Tone = keyof typeof TONES;
-const ROTATE: Tone[] = ["blue", "pink", "amber", "violet", "green", "teal", "red"];
+const ROTATE: Tone[] = ["orange", "black", "peach"];
 
 export default async function BusinessPage() {
   const { business: b } = await requireBusiness();
   const a = b.analysis;
   const k = b.brand;
-  const accent = k?.palette.accent || k?.accent || "#0a84ff";
+  const accent = k?.palette.accent || k?.accent || "#fe5f04";
   const host = b.websiteUrl.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
   const stats: { id: string; label: string; value: number; tone: Tone }[] = [
-    { id: "clients", label: "типа клиенти", value: a?.audience.length ?? 0, tone: "blue" },
-    { id: "offers", label: "продукта и услуги", value: k?.offers.length ?? 0, tone: "green" },
-    { id: "trends", label: "тренда сега", value: a?.trends.length ?? 0, tone: "violet" },
-    { id: "ideas", label: "идеи за постове", value: a?.contentIdeas.length ?? 0, tone: "teal" },
+    { id: "clients", label: "типа клиенти", value: a?.audience.length ?? 0, tone: "orange" },
+    { id: "offers", label: "продукта и услуги", value: k?.offers.length ?? 0, tone: "black" },
+    { id: "trends", label: "тренда сега", value: a?.trends.length ?? 0, tone: "peach" },
+    { id: "ideas", label: "идеи за постове", value: a?.contentIdeas.length ?? 0, tone: "black" },
   ];
   const nav = [
     a && ["clients", "Клиенти"],
@@ -55,7 +51,7 @@ export default async function BusinessPage() {
       {/* ---------------- who the business is ---------------- */}
       <section className="relative mb-5 animate-fade-up overflow-hidden rounded-[28px] bg-white p-6 shadow-float ring-1 ring-black/[0.05] sm:p-8">
         <div className="pointer-events-none absolute -right-24 -top-32 h-80 w-80 rounded-full opacity-25 blur-3xl" style={{ background: accent }} />
-        <div className="pointer-events-none absolute -bottom-40 left-1/3 h-72 w-72 rounded-full bg-brand-teal opacity-[0.12] blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-40 left-1/3 h-72 w-72 rounded-full bg-[#ffb27d] opacity-[0.12] blur-3xl" />
         <div className="relative flex flex-wrap items-start gap-5">
           <span className="grid h-[76px] w-[76px] shrink-0 place-items-center overflow-hidden rounded-[22px] bg-white shadow-card ring-1 ring-black/[0.06]">
             {k?.logoInfo?.url ? (
@@ -72,7 +68,7 @@ export default async function BusinessPage() {
             <h1 className="text-[32px] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[40px]">{b.name}</h1>
             <div className="mt-3 flex flex-wrap gap-2 text-[13px]">
               {host && (
-                <a href={b.websiteUrl} target="_blank" rel="noreferrer" className="press inline-flex items-center gap-1.5 rounded-full bg-canvas px-3 py-1 font-medium text-ink-2 hover:text-primary">
+                <a href={b.websiteUrl} target="_blank" rel="noreferrer" className="press inline-flex items-center gap-1.5 rounded-full bg-canvas px-3 py-1 font-medium text-ink-2 hover:text-primary-ink">
                   <IconGlobe size={14} /> {host}
                 </a>
               )}
@@ -135,7 +131,7 @@ export default async function BusinessPage() {
       {/* ---------------- jump to a part ---------------- */}
       <nav className="sticky top-0 z-20 -mx-1 mb-5 flex gap-2 overflow-x-auto bg-canvas/85 px-1 py-2.5 backdrop-blur-xl [scrollbar-width:none]">
         {nav.map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="press shrink-0 rounded-full bg-white px-3.5 py-1.5 text-[13px] font-medium text-ink-2 shadow-card ring-1 ring-black/[0.04] hover:text-primary">
+          <a key={id} href={`#${id}`} className="press shrink-0 rounded-full bg-white px-3.5 py-1.5 text-[13px] font-medium text-ink-2 shadow-card ring-1 ring-black/[0.04] hover:text-primary-ink">
             {label}
           </a>
         ))}
@@ -143,7 +139,7 @@ export default async function BusinessPage() {
 
       {!a && !k && (
         <div className="mb-6 rounded-[24px] bg-white p-8 text-center shadow-card ring-1 ring-black/[0.04]">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl" style={{ background: TONES.blue.bg, color: TONES.blue.fg }}>
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl" style={{ background: TONES.orange.bg, color: TONES.orange.fg }}>
             <IconSparkles size={26} />
           </div>
           <p className="mx-auto mt-4 max-w-md text-[15px] text-muted">AI още не е научил бизнеса. Натиснете „Научи бизнеса“ горе: чете сайта ви, проучва клиентите и нишата и взима цветовете на бранда.</p>
@@ -153,7 +149,7 @@ export default async function BusinessPage() {
       {/* ---------------- what AI learned ---------------- */}
       <div className="columns-1 gap-5 lg:columns-2">
         {a && (
-          <Block id="clients" tone="blue" icon={<IconUsers size={20} />} title="Кои са клиентите" hint="За тях AI пише всеки пост" count={a.audience.length}>
+          <Block id="clients" tone="orange" icon={<IconUsers size={20} />} title="Кои са клиентите" hint="За тях AI пише всеки пост" count={a.audience.length}>
             <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
               {a.audience.map((s, i) => {
                 const t = TONES[ROTATE[i % ROTATE.length]];
@@ -174,17 +170,17 @@ export default async function BusinessPage() {
         )}
 
         {a?.tone && (
-          <Block id="tone" tone="pink" icon={<IconMessage size={20} />} title="Тон на бранда" hint="Така звучат всички текстове">
+          <Block id="tone" tone="black" icon={<IconMessage size={20} />} title="Тон на бранда" hint="Така звучат всички текстове">
             <p className="text-[15px] leading-relaxed text-ink-2">{a.tone}</p>
           </Block>
         )}
 
         {a && a.problems.length > 0 && (
-          <Block id="pains" tone="red" icon={<IconTarget size={20} />} title="Какво ги боли" hint="Постовете отговарят на това" count={a.problems.length}>
+          <Block id="pains" tone="peach" icon={<IconTarget size={20} />} title="Какво ги боли" hint="Постовете отговарят на това" count={a.problems.length}>
             <Shown items={a.problems} max={6}>
               {(p, i) => (
                 <li key={p} className="flex gap-3 py-1.5">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-bold" style={{ background: TONES.red.bg, color: TONES.red.fg }}>
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-bold" style={{ background: TONES.peach.bg, color: TONES.peach.fg }}>
                     {i + 1}
                   </span>
                   <span className="text-[14px] leading-relaxed text-ink-2">{p}</span>
@@ -195,15 +191,15 @@ export default async function BusinessPage() {
         )}
 
         {a && a.objections.length > 0 && (
-          <Block id="objections" tone="amber" icon={<IconBubble size={20} />} title="Защо не купуват и как отговаряме" count={a.objections.length}>
+          <Block id="objections" tone="black" icon={<IconBubble size={20} />} title="Защо не купуват и как отговаряме" count={a.objections.length}>
             <Shown items={a.objections} max={4} gap="space-y-3">
               {(o) => (
                 <li key={o.objection} className="rounded-2xl bg-canvas/70 p-3.5">
-                  <div className="inline-block rounded-xl px-3 py-1.5 text-[13.5px] font-medium" style={{ background: TONES.amber.bg, color: TONES.amber.fg }}>
+                  <div className="inline-block rounded-xl px-3 py-1.5 text-[13.5px] font-medium" style={{ background: TONES.black.bg, color: TONES.black.fg }}>
                     „{o.objection}“
                   </div>
                   <div className="mt-2 flex gap-2 text-[13.5px] leading-relaxed text-ink-2">
-                    <span className="mt-0.5 shrink-0 font-semibold" style={{ color: TONES.green.fg }}>
+                    <span className="mt-0.5 shrink-0 font-semibold" style={{ color: TONES.orange.fg }}>
                       →
                     </span>
                     <span className="line-clamp-3">{o.answer}</span>
@@ -215,15 +211,15 @@ export default async function BusinessPage() {
         )}
 
         {a && a.trends.length > 0 && (
-          <Block id="trends" tone="violet" icon={<IconBolt size={20} />} title="Трендове в момента" hint="Свежи теми от нишата" count={a.trends.length}>
+          <Block id="trends" tone="orange" icon={<IconBolt size={20} />} title="Трендове в момента" hint="Свежи теми от нишата" count={a.trends.length}>
             <Shown items={a.trends} max={4} gap="space-y-2.5">
               {(t) => (
                 <li key={t.trend} className="relative overflow-hidden rounded-2xl bg-canvas/70 p-3.5 pl-5">
-                  <span className="absolute inset-y-3 left-0 w-1 rounded-r-full" style={{ background: TONES.violet.grad }} />
+                  <span className="absolute inset-y-3 left-0 w-1 rounded-r-full" style={{ background: TONES.orange.grad }} />
                   <div className="text-[14.5px] font-semibold leading-snug text-ink">{t.trend}</div>
                   <p className="mt-0.5 line-clamp-2 text-[13.5px] leading-relaxed text-muted">{t.why}</p>
                   {t.source && (
-                    <a href={t.source} target="_blank" rel="noreferrer" className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-medium hover:underline" style={{ color: TONES.violet.fg }}>
+                    <a href={t.source} target="_blank" rel="noreferrer" className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-medium hover:underline" style={{ color: TONES.orange.fg }}>
                       <IconGlobe size={12} /> {domainOf(t.source)}
                     </a>
                   )}
@@ -234,7 +230,7 @@ export default async function BusinessPage() {
         )}
 
         {k && k.offers.length > 0 && (
-          <Block id="offers" tone="green" icon={<IconFolder size={20} />} title="Какво предлагате" hint="Цените се пишат само в евро" count={k.offers.length}>
+          <Block id="offers" tone="black" icon={<IconFolder size={20} />} title="Какво предлагате" hint="Цените се пишат само в евро" count={k.offers.length}>
             <Shown items={k.offers} max={8} gap="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
               {(o) => {
                 const { name, price } = splitPrice(o);
@@ -242,7 +238,7 @@ export default async function BusinessPage() {
                   <li key={o} className="flex items-center gap-2 rounded-xl bg-canvas/70 px-3 py-2.5">
                     <span className="line-clamp-2 min-w-0 flex-1 text-[13.5px] leading-snug text-ink-2">{name}</span>
                     {price && (
-                      <span className="shrink-0 rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold tabular-nums" style={{ background: TONES.green.bg, color: TONES.green.fg }}>
+                      <span className="shrink-0 rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold tabular-nums" style={{ background: TONES.orange.bg, color: TONES.orange.fg }}>
                         {price}
                       </span>
                     )}
@@ -254,7 +250,7 @@ export default async function BusinessPage() {
         )}
 
         {k && k.pillars.length > 0 && (
-          <Block id="pillars" tone="pink" icon={<IconMegaphone size={20} />} title="Теми на публикациите" hint="Планът се върти около тях">
+          <Block id="pillars" tone="peach" icon={<IconMegaphone size={20} />} title="Теми на публикациите" hint="Планът се върти около тях">
             <div className="flex flex-wrap gap-2">
               {k.pillars.map((x, i) => {
                 const t = TONES[ROTATE[(i + 1) % ROTATE.length]];
@@ -275,11 +271,11 @@ export default async function BusinessPage() {
         )}
 
         {a && a.contentIdeas.length > 0 && (
-          <Block id="ideas" tone="teal" icon={<IconSparkles size={20} />} title="Идеи за публикации" count={a.contentIdeas.length}>
+          <Block id="ideas" tone="orange" icon={<IconSparkles size={20} />} title="Идеи за публикации" count={a.contentIdeas.length}>
             <Shown items={a.contentIdeas} max={6} gap="space-y-2">
               {(x, i) => (
                 <li key={x} className="flex gap-3 rounded-xl bg-canvas/70 p-3">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[12px] font-bold text-white" style={{ background: TONES.teal.grad }}>
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[12px] font-bold text-white" style={{ background: TONES.black.grad }}>
                     {i + 1}
                   </span>
                   <span className="text-[13.5px] leading-relaxed text-ink-2">{x}</span>
@@ -290,7 +286,7 @@ export default async function BusinessPage() {
         )}
 
         {a && a.keywords.length > 0 && (
-          <Block id="keywords" tone="blue" icon={<IconMessage size={20} />} title="Ключови думи" count={a.keywords.length}>
+          <Block id="keywords" tone="black" icon={<IconMessage size={20} />} title="Ключови думи" count={a.keywords.length}>
             <div className="flex flex-wrap gap-1.5">
               {a.keywords.map((w) => (
                 <span key={w} className="rounded-full bg-canvas px-3 py-1 text-[13px] font-medium text-ink-2 ring-1 ring-black/[0.04]">
@@ -302,7 +298,7 @@ export default async function BusinessPage() {
         )}
 
         {k?.style && (
-          <Block id="style" tone="violet" icon={<IconPage size={20} />} title="Как AI рисува снимките" hint="Описание за модела (на английски)">
+          <Block id="style" tone="peach" icon={<IconPage size={20} />} title="Как AI рисува снимките" hint="Описание за модела (на английски)">
             <p className="line-clamp-6 text-[13.5px] leading-relaxed text-muted">{k.style}</p>
           </Block>
         )}
@@ -311,7 +307,7 @@ export default async function BusinessPage() {
       {/* ---------------- the logo ---------------- */}
       {k && (
         <section id="logo" className="mb-5 scroll-mt-20 rounded-[24px] bg-white p-6 shadow-card ring-1 ring-black/[0.04]">
-          <BlockHead tone="pink" icon={<IconSparkles size={20} />} title="Логото върху визиите" hint="От хедъра или футъра на сайта, без собствен фон" />
+          <BlockHead tone="orange" icon={<IconSparkles size={20} />} title="Логото върху визиите" hint="От хедъра или футъра на сайта, без собствен фон" />
           <div className="grid gap-6 md:grid-cols-[minmax(0,340px)_1fr]">
             <div className="grid grid-cols-2 gap-3">
               {(await logoPreviews(k.logoInfo)).map((p) => (
@@ -356,7 +352,7 @@ export default async function BusinessPage() {
 
       {/* ---------------- the business's details ---------------- */}
       <section id="settings" className="scroll-mt-20 rounded-[24px] bg-white p-6 shadow-card ring-1 ring-black/[0.04]">
-        <BlockHead tone="blue" icon={<IconPage size={20} />} title="Данни на бизнеса" hint={[k?.phone, k?.email].filter(Boolean).join(" · ") || undefined} />
+        <BlockHead tone="black" icon={<IconPage size={20} />} title="Данни на бизнеса" hint={[k?.phone, k?.email].filter(Boolean).join(" · ") || undefined} />
         <ActionForm action={updateBusiness} submit="Запази" buttonClass={btnGhostCls} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <input type="hidden" name="businessId" value={b.id} />
           <Field label="Име">

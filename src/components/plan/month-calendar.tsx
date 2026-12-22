@@ -3,9 +3,9 @@ import type { PlanPost } from "@/lib/db/schema";
 import { localDate } from "@/lib/schedule";
 
 const DOT: Record<string, string> = {
-  draft: "bg-warn",
-  approved: "bg-primary",
-  publishing: "bg-primary",
+  draft: "bg-primary",
+  approved: "bg-ink",
+  publishing: "bg-ink",
   published: "bg-success",
   failed: "bg-danger",
   skipped: "bg-subtle",
@@ -51,7 +51,7 @@ export function MonthCalendar({ posts, timezone }: { posts: PlanPost[]; timezone
           return (
             <div key={i} className={`min-h-[132px] border-b border-r border-line p-2 [&:nth-child(7n)]:border-r-0 ${past ? "bg-canvas/40" : ""}`}>
               <div className="mb-1.5 flex items-center justify-between">
-                <span className={`grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-[12px] font-semibold ${isToday ? "bg-primary text-white" : past ? "text-subtle" : "text-ink-2"}`}>{d.getUTCDate()}</span>
+                <span className={`grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-[12px] font-semibold ${isToday ? "bg-primary text-on-primary" : past ? "text-subtle" : "text-ink-2"}`}>{d.getUTCDate()}</span>
                 {d.getUTCDate() === 1 && <span className="text-[10px] font-medium uppercase text-subtle">{month.format(d)}</span>}
               </div>
               <div className="flex flex-col gap-1.5">

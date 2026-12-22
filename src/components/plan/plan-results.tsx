@@ -135,7 +135,7 @@ export function Counts({ likes, comments, views = 0, known = true, className = "
   return (
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-medium tabular-nums text-ink-2 ${className}`}>
       <span className="inline-flex items-center gap-1" title="Харесвания">
-        <IconHeart size={14} className="text-[#ff2d55]" /> {f(likes)}
+        <IconHeart size={14} className="fill-primary text-primary" /> {f(likes)}
       </span>
       <span className="inline-flex items-center gap-1" title="Коментари">
         <IconBubble size={14} /> {f(comments)}

@@ -27,11 +27,11 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 }
 
 export const inputCls =
-  "w-full rounded-xl border border-transparent bg-field px-3.5 py-2.5 text-[15px] text-ink placeholder:text-subtle outline-none transition duration-300 hover:bg-[#efeff2] focus:border-primary/50 focus:bg-white focus:ring-4 focus:ring-primary/15";
+  "w-full rounded-xl border border-transparent bg-field px-3.5 py-2.5 text-[15px] text-ink placeholder:text-subtle outline-none transition duration-300 hover:bg-[#efefed] focus:border-primary/50 focus:bg-white focus:ring-4 focus:ring-primary/15";
 export const selectCls =
-  "rounded-xl border border-transparent bg-field px-3 py-2 text-sm text-ink outline-none transition duration-300 hover:bg-[#efeff2] focus:border-primary/50 focus:bg-white focus:ring-4 focus:ring-primary/15";
+  "rounded-xl border border-transparent bg-field px-3 py-2 text-sm text-ink outline-none transition duration-300 hover:bg-[#efefed] focus:border-primary/50 focus:bg-white focus:ring-4 focus:ring-primary/15";
 export const btnCls =
-  "press inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-[15px] font-medium text-white shadow-[0_1px_2px_rgb(0_0_0/0.08),0_6px_16px_-6px_rgb(0_113_227/0.55)] hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50";
+  "press inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-[15px] font-medium text-on-primary shadow-[0_1px_2px_rgb(0_0_0/0.08),0_6px_16px_-6px_rgb(254_95_4/0.55)] hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50";
 export const btnDarkCls =
   "press inline-flex items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[15px] font-medium text-white shadow-[0_1px_2px_rgb(0_0_0/0.1),0_8px_20px_-8px_rgb(0_0_0/0.45)] hover:bg-black disabled:pointer-events-none disabled:opacity-50";
 export const btnGhostCls =
@@ -39,9 +39,9 @@ export const btnGhostCls =
 export const btnDangerCls =
   "press inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-danger ring-1 ring-danger/25 hover:bg-danger-soft";
 export const btnPrimarySmCls =
-  "press inline-flex items-center justify-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-white hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50";
+  "press inline-flex items-center justify-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-on-primary hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50";
 export const btnPrimaryMdCls =
-  "press inline-flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50";
+  "press inline-flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50";
 export const btnSmCls =
   "press inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-ink ring-1 ring-line-strong hover:bg-canvas disabled:opacity-50";
 
@@ -49,7 +49,7 @@ export function IconTitle({ icon, children, tone = "blue" }: { icon: ReactNode; 
   const tones = {
     blue: "bg-info-soft text-info",
     green: "bg-success-soft text-success",
-    pink: "bg-[#ffeef3] text-[#d6295f]",
+    pink: "bg-primary-soft text-primary-ink",
     amber: "bg-warn-soft text-warn",
     red: "bg-danger-soft text-danger",
     gray: "bg-canvas text-ink-2",

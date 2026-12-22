@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { getUser } from "@/lib/auth";
-import { Brand } from "@/components/brand";
+import { Brand, BrandMark } from "@/components/brand";
 import { ReelsShowcase } from "@/components/landing/showcase";
 import { FeedMarquee, HeroHeadline } from "@/components/landing/feed";
 import { ApproveStack } from "@/components/landing/approve-stack";
@@ -106,9 +106,9 @@ export default async function Home() {
       <section className="relative pt-28 sm:pt-36">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[980px] overflow-hidden">
           {/* Soft colour glows drawn as gradients: a blur filter this size is too heavy for phones. */}
-          <div className="absolute -left-[22%] top-[-26%] h-[860px] w-[860px] bg-[radial-gradient(closest-side,#c9f5d6,transparent)] opacity-80 sm:animate-drift-a" />
-          <div className="absolute right-[-20%] top-[-20%] h-[800px] w-[800px] bg-[radial-gradient(closest-side,#cfe2ff,transparent)] opacity-90 sm:animate-drift-b" />
-          <div className="absolute left-[25%] top-[18%] h-[720px] w-[720px] bg-[radial-gradient(closest-side,#ffe1ea,transparent)] opacity-70 sm:animate-drift-c" />
+          <div className="absolute -left-[22%] top-[-26%] h-[860px] w-[860px] bg-[radial-gradient(closest-side,#ffdcc6,transparent)] opacity-80 sm:animate-drift-a" />
+          <div className="absolute right-[-20%] top-[-20%] h-[800px] w-[800px] bg-[radial-gradient(closest-side,#ececea,transparent)] opacity-90 sm:animate-drift-b" />
+          <div className="absolute left-[25%] top-[18%] h-[720px] w-[720px] bg-[radial-gradient(closest-side,#fff0e6,transparent)] opacity-70 sm:animate-drift-c" />
           <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-b from-transparent to-white" />
         </div>
 
@@ -116,8 +116,8 @@ export default async function Home() {
           <div className="animate-fade-up">
             <span className="glass inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-medium text-ink-2 shadow-card ring-1 ring-black/[0.05]">
               <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-green opacity-60" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-green" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
               </span>
               AI план за месеца<span className="hidden sm:inline"> · визии и видеа · Facebook и Instagram</span><span className="sm:hidden"> · визии и видеа</span>
             </span>
@@ -142,7 +142,7 @@ export default async function Home() {
               <span className="flex items-center gap-1.5"><NetworkLogo kind="facebook_page" size={18} /> Facebook</span>
               <span className="flex items-center gap-1.5"><NetworkLogo kind="instagram" size={18} /> Instagram</span>
               <span className="flex items-center gap-1.5"><NetworkLogo kind="youtube" size={18} /> YouTube</span>
-              <Link href="/login" className="font-medium text-primary hover:underline">Вече имате акаунт? Вход</Link>
+              <Link href="/login" className="font-medium text-primary-ink hover:underline">Вече имате акаунт? Вход</Link>
             </div>
           </div>
         </div>
@@ -155,10 +155,10 @@ export default async function Home() {
       </section>
 
       {/* ================= REELS ================= */}
-      <section className="relative overflow-hidden bg-[#0b0b0d] py-24 text-white sm:py-32">
-        <div className="pointer-events-none absolute left-1/2 top-[-120px] h-[760px] w-[1100px] -translate-x-1/2 bg-[radial-gradient(closest-side,rgb(10_132_255/0.3),transparent)]" />
+      <section className="relative overflow-hidden bg-[#121312] py-24 text-white sm:py-32">
+        <div className="pointer-events-none absolute left-1/2 top-[-120px] h-[760px] w-[1100px] -translate-x-1/2 bg-[radial-gradient(closest-side,rgb(254_95_4/0.28),transparent)]" />
         <Reveal className="relative mx-auto mb-14 max-w-3xl px-5 text-center">
-          <p className="text-[15px] font-semibold text-[#64d2ff]">И видеа</p>
+          <p className="text-[15px] font-semibold text-primary">И видеа</p>
           <h2 className="mt-2 text-[32px] font-semibold leading-[1.08] tracking-[-0.04em] sm:text-[52px]">Reels, които правим сами.</h2>
           <p className="mx-auto mt-4 max-w-2xl text-[17px] leading-relaxed text-white/70">
             AI пише сценария, рисува всеки кадър и го озвучава. После ги сглобява с движение, преходи и субтитри, които светват дума по дума, и слага вашето лого накрая.
@@ -172,7 +172,7 @@ export default async function Home() {
       {/* ================= HOW IT WORKS (timeline) ================= */}
       <section id="how" className="relative scroll-mt-16 px-5 py-28 sm:py-36">
         <Reveal className="mx-auto max-w-3xl text-center">
-          <p className="text-[15px] font-semibold text-primary">Как работи</p>
+          <p className="text-[15px] font-semibold text-primary-ink">Как работи</p>
           <h2 className="mt-3 text-[36px] font-semibold leading-[1.06] tracking-[-0.04em] text-ink sm:text-[56px]">
             От сайт до клиенти.
             <br />
@@ -186,7 +186,7 @@ export default async function Home() {
             {STEPS.map((s) => (
               <div key={s.n} id={s.id} className="relative scroll-mt-24">
                 <Reveal className="relative mx-auto max-w-2xl bg-white pb-10 text-center">
-                  <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-white text-[14px] font-semibold tabular-nums text-primary shadow-card ring-1 ring-black/[0.06]">
+                  <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-white text-[14px] font-semibold tabular-nums text-primary-ink shadow-card ring-1 ring-black/[0.06]">
                     {s.n}
                   </span>
                   <h3 className="mt-6 text-[32px] font-semibold leading-[1.08] tracking-[-0.04em] text-ink sm:text-[46px]">{s.title}</h3>
@@ -231,7 +231,7 @@ export default async function Home() {
       {/* ================= MORE ================= */}
       <section id="features" className="mx-auto max-w-6xl scroll-mt-16 px-5 py-28 sm:py-32">
         <Reveal className="max-w-3xl">
-          <p className="text-[15px] font-semibold text-primary">И още</p>
+          <p className="text-[15px] font-semibold text-primary-ink">И още</p>
           <h2 className="mt-3 text-[34px] font-semibold leading-[1.08] tracking-[-0.04em] text-ink sm:text-[50px]">
             Цял маркетинг отдел.
             <br />
@@ -258,7 +258,7 @@ export default async function Home() {
       <section id="faq" className="scroll-mt-16 border-t border-line bg-white px-5 py-28 sm:py-32">
         <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-[1fr_1.4fr]">
           <Reveal>
-            <p className="text-[15px] font-semibold text-primary">Въпроси</p>
+            <p className="text-[15px] font-semibold text-primary-ink">Въпроси</p>
             <h2 className="mt-3 text-[34px] font-semibold leading-[1.08] tracking-[-0.04em] text-ink sm:text-[46px]">Честите въпроси.</h2>
             <p className="mt-4 max-w-sm text-[17px] text-muted">Не намирате отговора? Започнете и вижте таблото сами, отнема минути.</p>
           </Reveal>
@@ -283,18 +283,19 @@ export default async function Home() {
       {/* ================= CTA ================= */}
       <section id="final-cta" className="px-5 pb-24">
         <Reveal>
-          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[36px] bg-canvas px-6 py-20 text-center sm:py-28">
+          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[36px] bg-[#121312] px-6 py-20 text-center text-white sm:py-28">
             <div className="pointer-events-none absolute inset-0">
-              <div className="absolute -left-40 -top-24 h-[520px] w-[520px] bg-[radial-gradient(closest-side,#c9f5d6,transparent)] sm:animate-drift-a" />
-              <div className="absolute -bottom-32 -right-32 h-[520px] w-[520px] bg-[radial-gradient(closest-side,#cfe2ff,transparent)] sm:animate-drift-b" />
+              <div className="absolute -left-40 -top-24 h-[560px] w-[560px] bg-[radial-gradient(closest-side,rgb(254_95_4/0.3),transparent)] sm:animate-drift-a" />
+              <div className="absolute -bottom-40 -right-32 h-[560px] w-[560px] bg-[radial-gradient(closest-side,rgb(254_95_4/0.18),transparent)] sm:animate-drift-b" />
             </div>
             <div className="relative">
-              <h2 className="mx-auto max-w-3xl text-[34px] font-semibold leading-[1.06] tracking-[-0.04em] text-ink sm:text-[54px]">
+              <BrandMark size={72} className="mx-auto mb-8 text-white" />
+              <h2 className="mx-auto max-w-3xl text-[34px] font-semibold leading-[1.06] tracking-[-0.04em] sm:text-[54px]">
                 Следващият ви клиент
                 <br />
                 <span className="gradient-text">е на един пост разстояние.</span>
               </h2>
-              <p className="mx-auto mt-5 max-w-lg text-[18px] text-muted">Въведете сайта си и пробвайте {TRIAL_DAYS} дни безплатно.</p>
+              <p className="mx-auto mt-5 max-w-lg text-[18px] text-white/70">Въведете сайта си и пробвайте {TRIAL_DAYS} дни безплатно.</p>
               <div className="mt-9">
                 <SiteInput size="md" dark />
               </div>
@@ -314,7 +315,7 @@ export default async function Home() {
             <Link href="/privacy" className="hover:text-ink">Поверителност</Link>
             <Link href="/terms" className="hover:text-ink">Условия</Link>
           </div>
-          <span>© {new Date().getFullYear()} Neo Organic Marketing</span>
+          <span>© {new Date().getFullYear()} NEO Social Pro</span>
         </div>
       </footer>
     </div>
