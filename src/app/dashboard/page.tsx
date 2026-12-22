@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { and, asc, eq, gte } from "drizzle-orm";
+import { and, asc, desc, eq, gte } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireBusiness } from "@/lib/business";
 import { PLAN_KINDS, planTargets, VISUALS_AHEAD_DAYS } from "@/lib/plan";
-import { localDate } from "@/lib/schedule";
 import type { Business, Connection, PlanPost } from "@/lib/db/schema";
 import { approveAll, savePlanSettings, toggleAutopilot } from "@/app/actions/plan";
 import { ActionForm } from "@/components/action-form";
@@ -13,19 +12,22 @@ import { PlanStatus } from "@/components/plan/plan-status";
 import { NetworkLogo } from "@/components/network-logo";
 import { PhonePreview } from "@/components/plan/phone-preview";
 import { MonthCalendar } from "@/components/plan/month-calendar";
-import { IconBroadcast, IconCalendar, IconCheck, IconPlay, IconSparkles } from "@/components/icons";
-import { Card, IconTitle, Notice, PageHeader, btnCls, btnGhostCls, inputCls, selectCls } from "@/components/ui";
+import { ApproveDeck, type DeckPost } from "@/components/plan/approve-deck";
+import { Counts, PlanResults } from "@/components/plan/plan-results";
+import { planSince, postNumbers, weekKey } from "@/lib/plan-math";
+import { IconBroadcast, IconCalendar, IconPlay, IconSparkles } from "@/components/icons";
+import { Card, IconTitle, Notice, PageHeader, btnGhostCls, inputCls, selectCls } from "@/components/ui";
 
 export const maxDuration = 300;
 
-export default async function PlanHome() {
-  const { business: b } = await requireBusiness();
+export default async function PlanHome({ searchParams }: { searchParams: Promise<{ review?: string }> }) {
+  const [{ business: b }, { review }] = await Promise.all([requireBusiness(), searchParams]);
   const learned = !!(b.analysis && b.brand);
 
   if (!learned) return <LearnStage b={b} />;
 
-  const since = new Date(Date.now() - 21 * 86400_000);
-  const [posts, conns, targets] = await Promise.all([
+  const since = planSince();
+  const [posts, conns, targets, published] = await Promise.all([
     db
       .select()
       .from(schema.planPosts)
@@ -37,17 +39,38 @@ export default async function PlanHome() {
       .from(schema.connections)
       .where(eq(schema.connections.businessId, b.id)),
     planTargets(b),
+    // Everything that went out, for the results: newest first.
+    db
+      .select({
+        id: schema.planPosts.id,
+        topic: schema.planPosts.topic,
+        caption: schema.planPosts.caption,
+        imageUrl: schema.planPosts.imageUrl,
+        format: schema.planPosts.format,
+        results: schema.planPosts.results,
+        publishedAt: schema.planPosts.publishedAt,
+      })
+      .from(schema.planPosts)
+      .where(and(eq(schema.planPosts.businessId, b.id), eq(schema.planPosts.status, "published")))
+      .orderBy(desc(schema.planPosts.publishedAt))
+      .limit(400),
   ]);
   if (!posts.length) return <CreateStage b={b} />;
 
-  const plan = posts.filter((p) => p.status !== "skipped" || p.scheduledAt > new Date());
-  const drafts = posts.filter((p) => p.status === "draft").length;
+  const now = new Date();
+  const plan = posts.filter((p) => p.status !== "skipped" || p.scheduledAt > now);
+  const waiting = posts.filter((p) => p.status === "draft");
+  const drafts = waiting.length;
+  const passed = waiting.filter((p) => p.scheduledAt <= now).length;
+  // The deck shows finished posts only; the others join it once AI has drawn them.
+  const deck: DeckPost[] = waiting
+    .filter((p) => p.visualStatus === "done" && p.imageUrl)
+    .map((p) => ({ id: p.id, topic: p.topic, pillar: p.pillar, caption: p.caption, imageUrl: p.imageUrl!, videoUrl: p.videoUrl, at: p.scheduledAt.toISOString(), passed: p.scheduledAt <= now }));
   // Visuals are made for the next five weeks; later posts get theirs as their time comes nearer.
   const horizon = Date.now() + VISUALS_AHEAD_DAYS * 86400_000;
   const near = posts.filter((p) => ["draft", "approved"].includes(p.status) && p.scheduledAt.getTime() < horizon);
   const pending = near.filter((p) => p.visualStatus !== "done").length;
   const withVisual = near.length;
-  const published = posts.filter((p) => p.status === "published").length;
   const next = posts.find((p) => p.status === "approved" && p.scheduledAt > new Date());
   const preview = next ?? posts.find((p) => ["draft", "approved"].includes(p.status) && p.scheduledAt > new Date()) ?? posts[0];
   const previewWhen = new Intl.DateTimeFormat("bg-BG", { timeZone: b.timezone, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(preview.scheduledAt);
@@ -61,13 +84,13 @@ export default async function PlanHome() {
         subtitle={`AI научи ${b.name} и подготви публикациите за месеца. Всяка има визия 4:5 и излиза сама във Facebook и Instagram в своя час.`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {deck.length > 0 && (
+              <ApproveDeck posts={deck} name={b.name} logoUrl={b.brand?.logoInfo?.url} accent={b.brand?.accent ?? "#0071e3"} timezone={b.timezone} waitingVisual={drafts - deck.length} openAtStart={review === "1"} />
+            )}
             {drafts > 0 && (
               <form action={approveAll}>
                 <input type="hidden" name="businessId" value={b.id} />
-                <button className={btnCls}>
-                  <IconCheck size={17} />
-                  Одобри плана ({drafts})
-                </button>
+                <button className={btnGhostCls}>Одобри всички ({drafts})</button>
               </form>
             )}
             <form action={toggleAutopilot}>
@@ -86,7 +109,7 @@ export default async function PlanHome() {
             drafts={drafts}
             next={next ? { at: next.scheduledAt.toISOString(), topic: next.topic } : null}
             timezone={b.timezone}
-            published={published}
+            published={published.length}
             total={plan.length}
             targets={targets.map((t) => ({ kind: t.kind, name: t.name }))}
             brand={b.brand ? { industry: b.brand.industry, accent: b.brand.accent, city: b.brand.city, logoUrl: b.brand.logoInfo?.url ?? "" } : null}
@@ -103,7 +126,13 @@ export default async function PlanHome() {
           )}
           {drafts > 0 && b.planActive && (
             <div className="mb-6">
-              <Notice tone="amber">Публикациите „Чака одобрение“ няма да излязат, докато не ги одобрите. Натиснете „Одобри плана“ горе.</Notice>
+              <Notice tone="amber">
+                {drafts === 1 ? "Една публикация чака" : `${drafts} публикации чакат`} вашето „да“.
+                {passed > 0 &&
+                  (passed === 1
+                    ? " Една е с минала дата: щом я одобрите, отива в следващия свободен ден."
+                    : ` ${passed} са с минала дата: щом ги одобрите, отиват в следващите свободни дни, по една на ден.`)}
+              </Notice>
             </div>
           )}
           <VisualWorker businessId={b.id} pending={pending} total={withVisual} />
@@ -115,6 +144,8 @@ export default async function PlanHome() {
           <p className="mt-4 text-center text-[13px] text-muted">{next ? "Така ще изглежда следващата публикация" : "Така ще изглежда публикацията в Instagram"}</p>
         </div>
       </div>
+
+      <PlanResults businessId={b.id} timezone={b.timezone} posts={published} />
 
       <div className="mb-4 flex items-end justify-between gap-3">
         <h2 className="text-[22px] font-semibold tracking-tight text-ink">Календар</h2>
@@ -197,13 +228,6 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   skipped: { label: "Пропусната", cls: "bg-canvas text-subtle" },
 };
 
-function weekKey(d: Date, tz: string) {
-  const { y, m, d: day } = localDate(d, tz);
-  const local = new Date(Date.UTC(y, m, day));
-  const monday = new Date(local.getTime() - ((local.getUTCDay() + 6) % 7) * 86400_000);
-  return monday.toISOString().slice(0, 10);
-}
-
 function PlanGrid({ posts, timezone }: { posts: PlanPost[]; timezone: string }) {
   const weeks = new Map<string, PlanPost[]>();
   for (const p of posts) {
@@ -234,6 +258,7 @@ function PlanGrid({ posts, timezone }: { posts: PlanPost[]; timezone: string }) 
 
 function PostCard({ p, timezone }: { p: PlanPost; timezone: string }) {
   const s = STATUS[p.status] ?? STATUS.draft;
+  const n = p.status === "published" ? postNumbers(p.results) : null;
   const when = new Intl.DateTimeFormat("bg-BG", { timeZone: timezone, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(p.scheduledAt);
   return (
     <Link href={`/dashboard/plan/${p.id}`} className="lift group block overflow-hidden rounded-[20px] bg-surface shadow-card ring-1 ring-black/[0.04]">
@@ -266,6 +291,7 @@ function PostCard({ p, timezone }: { p: PlanPost; timezone: string }) {
       <div className="p-3.5">
         <div className="text-[12px] font-medium text-subtle">{when}</div>
         <div className="mt-1 line-clamp-2 text-[14px] font-medium leading-snug text-ink">{p.topic || p.caption.slice(0, 80)}</div>
+        {n && <Counts likes={n.likes} comments={n.comments} views={n.views} known={n.measured} className="mt-2" />}
       </div>
     </Link>
   );

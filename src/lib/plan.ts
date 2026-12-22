@@ -1,19 +1,19 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNotNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { del, put } from "@vercel/blob";
 import { db, schema } from "./db";
 import type { Business, Connection, PlanPost, PlanResult } from "./db/schema";
-import { localDate, zonedInstant } from "./schedule";
+import { freeDays, lessons, planSince, planSlots, postNumbers, statsDue } from "./plan-math";
 import { aiConfigured } from "./ai";
 import { geminiImage } from "./gemini";
-import { HERO_LOGIC_OK, learnBusiness, posterBrief, reviewHero, writeMonthlyPlan } from "./plan-ai";
+import { HERO_LOGIC_OK, learnBusiness, posterBrief, reviewHero, writeMonthlyPlan, writeSimilarPost } from "./plan-ai";
 import { fitLayout, heroAspect, heroPrompt, isLayout, keepStated, layoutToAvoid, normalizePost, OTHER_LAYOUT, pickLook, tonesFor, type Layout, type Look, type PosterSpec } from "./design/style";
 import { logoGround, renderPoster, type HeroImage, type LogoImage } from "./design/render";
 import { findLogo, type LogoAsset } from "./design/logo";
 import { scanSite } from "./site-scan";
 import type { BrandKit } from "./db/schema";
 import { decrypt } from "./crypto";
-import { publishFacebookPhoto, publishInstagramImage } from "./channels/meta";
+import { facebookPostStats, publishFacebookPhoto, publishInstagramImage } from "./channels/meta";
 import { facebookPage, instagram } from "./channels/meta";
 import { buildReelAssets, renderReel, type ReelAssets } from "./video/reel";
 import type { ContentItem, Publication } from "./db/schema";
@@ -30,25 +30,6 @@ export const VIDEO_ONLY_KINDS = ["youtube"];
 // Without a choice the plan goes to every connected Facebook Page, Instagram account and
 // YouTube channel (YouTube gets only the Reels).
 const DEFAULT_KINDS = ["facebook_page", "instagram", "youtube"];
-
-// Posting days for a number of posts a week (0 = Sunday).
-const DAY_SETS: Record<number, number[]> = { 1: [3], 2: [2, 4], 3: [1, 3, 5], 4: [1, 2, 4, 6], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
-
-/** The publishing times of the next `days` days after `from`, in the business's time zone. */
-export function planSlots(biz: Pick<Business, "planPostsPerWeek" | "planTime" | "timezone">, from: Date, days = 30): Date[] {
-  const perWeek = Math.min(7, Math.max(1, Math.round(biz.planPostsPerWeek || 4)));
-  const weekdays = DAY_SETS[perWeek];
-  const [hh, mm] = (/^([01]?\d|2[0-3]):([0-5]\d)$/.test(biz.planTime) ? biz.planTime : "10:00").split(":").map(Number);
-  const start = localDate(from, biz.timezone);
-  const out: Date[] = [];
-  for (let i = 1; i <= days; i++) {
-    const d = new Date(Date.UTC(start.y, start.m, start.d + i));
-    if (!weekdays.includes(d.getUTCDay())) continue;
-    const at = zonedInstant(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), hh + mm / 60, biz.timezone);
-    if (at.getTime() > from.getTime() + 30 * 60_000) out.push(at);
-  }
-  return out;
-}
 
 async function loadBusiness(id: string) {
   const [b] = await db.select().from(schema.businesses).where(eq(schema.businesses.id, id));
@@ -176,6 +157,7 @@ export async function createMonthlyPlan(bizId: string, { onlyIfEndsBefore }: { o
         .limit(6)
     ).map((r) => r.caption);
     const targets = await planTargets(b);
+    const { best, weak } = await planLessons(b.id);
     const posts = await writeMonthlyPlan({
       name: b.name,
       website: b.websiteUrl,
@@ -187,6 +169,8 @@ export async function createMonthlyPlan(bizId: string, { onlyIfEndsBefore }: { o
       instagram: !targets.length || targets.some((t) => t.kind === "instagram"),
       recent,
       rejected,
+      best: best.map(lessonLine),
+      weak: weak.map(lessonLine),
     });
     if (!posts.length) throw new Error("AI не върна публикации.");
     // Some posts of every week are Reels (voice-over, captions, cuts): spread evenly.
@@ -422,6 +406,60 @@ export async function nextVisualToDesign(bizId?: string) {
   return p?.id ?? null;
 }
 
+// ------------------------------------------------------------------ approving
+/** The dates already used by posts that are still to come. */
+async function takenDates(bizId: string, except: string[] = []) {
+  const rows = await db
+    .select({ id: schema.planPosts.id, at: schema.planPosts.scheduledAt })
+    .from(schema.planPosts)
+    .where(and(eq(schema.planPosts.businessId, bizId), ne(schema.planPosts.status, "skipped"), gte(schema.planPosts.scheduledAt, new Date(Date.now() - 86400_000))));
+  return rows.filter((r) => !except.includes(r.id)).map((r) => r.at);
+}
+
+/**
+ * Approves one post. A post whose date has passed gets the next free day; one that failed goes out
+ * again on the next run. Returns when it will be published.
+ */
+export async function approvePost(post: PlanPost): Promise<Date | null> {
+  const b = await loadBusiness(post.businessId);
+  const now = new Date();
+  let at = post.scheduledAt;
+  if (at <= now) at = post.status === "failed" ? now : (freeDays(b, now, await takenDates(b.id, [post.id]), 1)[0] ?? at);
+  const [done] = await db
+    .update(schema.planPosts)
+    .set({ status: "approved", scheduledAt: at, error: null, updatedAt: now })
+    .where(and(eq(schema.planPosts.id, post.id), inArray(schema.planPosts.status, ["draft", "approved", "skipped", "failed"])))
+    .returning({ at: schema.planPosts.scheduledAt });
+  if (!done) return null;
+  if (!b.planActive) await db.update(schema.businesses).set({ planActive: true }).where(eq(schema.businesses.id, b.id));
+  return done.at;
+}
+
+/** Approves every waiting post. Those with a passed date move to the next free days, one a day. */
+export async function approvePlan(bizId: string) {
+  const b = await loadBusiness(bizId);
+  const now = new Date();
+  const passed = await db
+    .select({ id: schema.planPosts.id })
+    .from(schema.planPosts)
+    .where(and(eq(schema.planPosts.businessId, b.id), eq(schema.planPosts.status, "draft"), lte(schema.planPosts.scheduledAt, now), gte(schema.planPosts.scheduledAt, planSince(now))))
+    .orderBy(asc(schema.planPosts.scheduledAt));
+  const days = freeDays(b, now, await takenDates(b.id, passed.map((p) => p.id)), passed.length);
+  for (const [i, p] of passed.entries()) {
+    if (!days[i]) break;
+    await db
+      .update(schema.planPosts)
+      .set({ status: "approved", scheduledAt: days[i], updatedAt: now })
+      .where(and(eq(schema.planPosts.id, p.id), eq(schema.planPosts.status, "draft")));
+  }
+  await db
+    .update(schema.planPosts)
+    .set({ status: "approved", updatedAt: now })
+    .where(and(eq(schema.planPosts.businessId, b.id), eq(schema.planPosts.status, "draft"), gt(schema.planPosts.scheduledAt, now)));
+  await db.update(schema.businesses).set({ planActive: true }).where(eq(schema.businesses.id, b.id));
+  return { moved: Math.min(passed.length, days.length) };
+}
+
 // ------------------------------------------------------------------ publishing
 /** Where a business's plan is published: the chosen connections, else every enabled Page and Instagram account. */
 export async function planTargets(b: Business): Promise<Connection[]> {
@@ -583,7 +621,12 @@ export async function continuePlanReels(limit = 10) {
   return done;
 }
 
-/** Publishes approved posts whose time has come. A post that waited over 6 hours for a channel or a visual is skipped. */
+/**
+ * Publishes approved posts whose time has come, at most one per business in a run. A finished post
+ * that is over 6 hours late (the service was down, the date was already in the past) moves to the
+ * next free day, so several never go out together. One that waited that long for a channel or a
+ * visual is skipped.
+ */
 export async function publishDuePlanPosts(now = new Date(), limit = 10) {
   const late = new Date(now.getTime() - 6 * 3600_000);
   const due = await db
@@ -593,22 +636,131 @@ export async function publishDuePlanPosts(now = new Date(), limit = 10) {
     .orderBy(asc(schema.planPosts.scheduledAt))
     .limit(limit * 3);
   let published = 0;
-  const targetCache = new Map<string, number>();
+  const cache = new Map<string, { b: Business; targets: number }>();
+  const sent = new Set<string>();
   for (const p of due) {
     if (published >= limit) break;
-    if (!targetCache.has(p.businessId)) targetCache.set(p.businessId, (await planTargets(await loadBusiness(p.businessId))).length);
-    const ready = p.visualStatus === "done" && !!p.imageUrl && (targetCache.get(p.businessId) ?? 0) > 0;
+    if (!cache.has(p.businessId)) {
+      const b = await loadBusiness(p.businessId);
+      cache.set(p.businessId, { b, targets: (await planTargets(b)).length });
+    }
+    const { b, targets } = cache.get(p.businessId)!;
+    const isLate = p.scheduledAt < late;
+    const ready = p.visualStatus === "done" && !!p.imageUrl && targets > 0;
     if (!ready) {
-      if (p.scheduledAt < late) {
-        const why = (targetCache.get(p.businessId) ?? 0) === 0 ? "Пропусната: нямаше свързана Facebook страница или Instagram профил." : "Пропусната: визията не стана готова навреме.";
+      if (isLate) {
+        const why = targets === 0 ? "Пропусната: нямаше свързана Facebook страница или Instagram профил." : "Пропусната: визията не стана готова навреме.";
         await db.update(schema.planPosts).set({ status: "skipped", error: why, updatedAt: new Date() }).where(and(eq(schema.planPosts.id, p.id), eq(schema.planPosts.status, "approved")));
       }
       continue;
     }
+    if (isLate) {
+      const [day] = freeDays(b, now, await takenDates(b.id, [p.id]), 1);
+      if (day) await db.update(schema.planPosts).set({ scheduledAt: day, updatedAt: new Date() }).where(and(eq(schema.planPosts.id, p.id), eq(schema.planPosts.status, "approved")));
+      continue;
+    }
+    if (sent.has(b.id)) continue;
     const r = await publishPlanPost(p.id).catch(() => null);
-    if (r) published++;
+    if (r) {
+      published++;
+      sent.add(b.id);
+    }
   }
   return published;
+}
+
+// ------------------------------------------------------------------ results
+/** Asks the networks how the published posts are doing (likes, comments, views). */
+export async function refreshPlanStats(limit = 25, budgetMs = 45_000) {
+  const started = Date.now();
+  const rows = await db
+    .select()
+    .from(schema.planPosts)
+    .where(and(eq(schema.planPosts.status, "published"), gte(schema.planPosts.publishedAt, new Date(Date.now() - 60 * 86400_000))))
+    .orderBy(desc(schema.planPosts.publishedAt))
+    .limit(600);
+  const due = rows
+    .map((p) => {
+      const live = Object.entries(p.results ?? {}).filter(([, r]) => r.status === "published" && r.id);
+      return { p, live, last: live.map(([, r]) => r.statsAt ?? "").sort()[0] };
+    })
+    .filter((x) => x.live.length && statsDue(x.p.publishedAt!, x.last || undefined))
+    // Never counted first, then the ones counted longest ago.
+    .sort((a, b) => (a.last ?? "").localeCompare(b.last ?? ""))
+    .slice(0, limit);
+  let updated = 0;
+  for (const { p, live } of due) {
+    if (Date.now() - started > budgetMs) break;
+    const conns = await db.select().from(schema.connections).where(inArray(schema.connections.id, live.map(([id]) => id)));
+    const results = { ...p.results };
+    for (const [id, r] of live) {
+      const conn = conns.find((c) => c.id === id);
+      const statsAt = new Date().toISOString();
+      if (!conn) {
+        results[id] = { ...r, statsAt };
+        continue;
+      }
+      try {
+        const token = await tokenFor(conn);
+        const pub = { externalId: r.id, meta: {}, caption: p.caption } as unknown as Publication;
+        const s =
+          conn.kind === "facebook_page" && p.format !== "video"
+            ? await facebookPostStats(r.id!, token)
+            : ((await reelChannels[conn.kind]?.stats?.({ conn, token }, pub)) ?? {});
+        // A number the network did not give this time stays as it was.
+        results[id] = { ...r, likes: s.likes ?? r.likes, comments: s.comments ?? r.comments, views: s.views ?? r.views, statsAt };
+        updated++;
+      } catch {
+        results[id] = { ...r, statsAt };
+      }
+    }
+    await db.update(schema.planPosts).set({ results }).where(eq(schema.planPosts.id, p.id));
+  }
+  return updated;
+}
+
+/** What the business's published posts teach: the strongest ones, and the weakest when there are enough. */
+export async function planLessons(bizId: string) {
+  const rows = await db
+    .select({ id: schema.planPosts.id, topic: schema.planPosts.topic, pillar: schema.planPosts.pillar, format: schema.planPosts.format, caption: schema.planPosts.caption, results: schema.planPosts.results })
+    .from(schema.planPosts)
+    .where(and(eq(schema.planPosts.businessId, bizId), eq(schema.planPosts.status, "published"), lt(schema.planPosts.publishedAt, new Date(Date.now() - 2 * 86400_000))))
+    .orderBy(desc(schema.planPosts.publishedAt))
+    .limit(40);
+  return lessons(rows.map((r) => ({ ...r, numbers: postNumbers(r.results) })));
+}
+type Lesson = Awaited<ReturnType<typeof planLessons>>["best"][number];
+const lessonLine = (p: Lesson) =>
+  `[${[p.pillar, p.format === "video" ? "видео" : "визия"].filter(Boolean).join(", ")}; ${p.numbers.likes} харесвания, ${p.numbers.comments} коментара${p.numbers.views ? `, ${p.numbers.views} гледания` : ""}] ${p.topic}: ${p.caption}`;
+
+/** Writes one more post in the spirit of a strong one and puts it on the next free day, for approval. */
+export async function moreLikeThis(post: PlanPost) {
+  const b = await loadBusiness(post.businessId);
+  if (!b.analysis || !b.brand) throw new Error("Първо AI трябва да научи бизнеса.");
+  const [at] = freeDays(b, new Date(Date.now() + 12 * 3600_000), await takenDates(b.id), 1);
+  if (!at) throw new Error("Няма свободна дата в плана.");
+  const recent = await db
+    .select({ caption: schema.planPosts.caption })
+    .from(schema.planPosts)
+    .where(and(eq(schema.planPosts.businessId, b.id), ne(schema.planPosts.status, "skipped"), ne(schema.planPosts.id, post.id)))
+    .orderBy(desc(schema.planPosts.scheduledAt))
+    .limit(12);
+  const w = await writeSimilarPost({
+    name: b.name,
+    website: b.websiteUrl,
+    language: b.language,
+    timezone: b.timezone,
+    analysis: b.analysis,
+    brand: b.brand,
+    at,
+    like: post.caption,
+    recent: recent.map((r) => r.caption),
+  });
+  const [made] = await db
+    .insert(schema.planPosts)
+    .values({ businessId: b.id, scheduledAt: at, format: post.format, status: "draft", topic: w.topic, pillar: w.pillar || post.pillar, caption: w.caption, imageIdea: w.imageIdea })
+    .returning({ id: schema.planPosts.id });
+  return { id: made.id, at };
 }
 
 /** Writes the next month for active plans whose last post is less than a week away. */
@@ -657,3 +809,4 @@ export async function fillVisuals(started: number, budgetMs: number) {
 }
 
 export type { PlanPost };
+export { planSlots };

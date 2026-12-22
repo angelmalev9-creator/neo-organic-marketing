@@ -5,8 +5,11 @@ import { db, schema } from "@/lib/db";
 import { requireBusiness } from "@/lib/business";
 import { localDate } from "@/lib/schedule";
 import type { PosterSpec } from "@/lib/design/style";
-import { redrawPlanVisual, setPostStatus, updatePlanPost } from "@/app/actions/plan";
+import { redrawPlanVisual, setPostStatus, similarPost, updatePlanPost } from "@/app/actions/plan";
 import { ActionForm } from "@/components/action-form";
+import { Counts } from "@/components/plan/plan-results";
+import { networkLabel } from "@/components/network-logo";
+import { postNumbers } from "@/lib/plan-math";
 import { VisualAgain } from "@/components/plan/visual-again";
 import { PostWorker } from "@/components/plan/post-worker";
 import { IconChevron, IconSparkles } from "@/components/icons";
@@ -39,6 +42,8 @@ export default async function PlanPostPage({ params }: { params: Promise<{ id: s
   const date = `${ld.y}-${String(ld.m + 1).padStart(2, "0")}-${String(ld.d).padStart(2, "0")}`;
   const when = new Intl.DateTimeFormat("bg-BG", { timeZone: b.timezone, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(p.scheduledAt);
   const results = Object.values(p.results ?? {});
+  const numbers = postNumbers(p.results);
+  const passed = p.status === "draft" && p.scheduledAt <= new Date();
 
   return (
     <>
@@ -99,18 +104,28 @@ export default async function PlanPostPage({ params }: { params: Promise<{ id: s
                   <li key={r.kind + r.name}>
                     {r.status === "published" && r.url ? (
                       <a href={r.url} target="_blank" rel="noreferrer" className="font-medium text-primary">
-                        Виж в {r.kind === "instagram" ? "Instagram" : "Facebook"} ({r.name}) →
+                        Виж в {networkLabel(r.kind)} ({r.name}) →
                       </a>
                     ) : (
                       <span className={r.status === "published" ? "text-success" : "text-danger"}>
-                        {r.kind === "instagram" ? "Instagram" : "Facebook"} ({r.name}): {r.status === "published" ? "публикувана" : r.error}
+                        {networkLabel(r.kind)} ({r.name}): {r.status === "published" ? "публикувана" : r.error}
                       </span>
                     )}
                   </li>
                 ))}
               </ul>
             )}
+            {passed && <p className="mt-3 text-sm text-warn">Датата мина. Щом я одобрите, публикацията отива в следващия свободен ден.</p>}
           </div>
+
+          {p.status === "published" && (
+            <Card title="Как се приема">
+              <Counts likes={numbers.likes} comments={numbers.comments} views={numbers.views} known={numbers.measured} className="!text-[17px]" />
+              <ActionForm action={similarPost} submit="Още като тази" pendingText="AI пише…" className="mt-5" buttonClass={btnGhostCls}>
+                <input type="hidden" name="id" value={p.id} />
+              </ActionForm>
+            </Card>
+          )}
 
           {!locked && (
             <div className="flex flex-wrap gap-2">

@@ -4,7 +4,7 @@ import { and, eq, gt, inArray } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { ownedBusiness } from "@/lib/business";
-import { redrawPostVisual, redrawUpcoming, storeLogo } from "@/lib/plan";
+import { approvePlan, approvePost, moreLikeThis, redrawPostVisual, redrawUpcoming, storeLogo } from "@/lib/plan";
 import { findLogo, logoFromUpload } from "@/lib/design/logo";
 import { isAvif, isJpegFile, isWebp, toPng } from "@/lib/design/webp";
 import { scanSite } from "@/lib/site-scan";
@@ -45,15 +45,53 @@ export async function savePlanSettings(_: FormState, form: FormData): Promise<Fo
   return { ok: "Запазено. Важи за следващия план." };
 }
 
+/** Approves the whole plan. Posts whose date has passed move to the next free days, never all at once. */
 export async function approveAll(form: FormData) {
   const user = await requireUser();
   const b = await ownedBusiness(user.id, String(form.get("businessId")));
-  await db
-    .update(schema.planPosts)
-    .set({ status: "approved", updatedAt: new Date() })
-    .where(and(eq(schema.planPosts.businessId, b.id), eq(schema.planPosts.status, "draft")));
-  await db.update(schema.businesses).set({ planActive: true }).where(eq(schema.businesses.id, b.id));
+  await approvePlan(b.id);
   refresh();
+}
+
+export type Decision = { ok: true; at: string | null } | { ok: false; error: string };
+
+/** One decision from the approval deck: approve, take out, or put back to wait. */
+export async function decidePost(id: string, decision: "approved" | "skipped" | "draft"): Promise<Decision> {
+  try {
+    if (!["approved", "skipped", "draft"].includes(decision)) return { ok: false, error: "Непознато действие." };
+    const { post } = await ownedPost(String(id));
+    if (!["draft", "approved", "skipped", "failed"].includes(post.status)) return { ok: false, error: "Публикацията вече е излязла." };
+    if (decision === "approved") {
+      const at = await approvePost(post);
+      return at ? { ok: true, at: at.toISOString() } : { ok: false, error: "Публикацията вече е излязла." };
+    }
+    const done = await db
+      .update(schema.planPosts)
+      .set({ status: decision, error: null, updatedAt: new Date() })
+      .where(and(eq(schema.planPosts.id, post.id), inArray(schema.planPosts.status, ["draft", "approved", "skipped", "failed"])))
+      .returning({ id: schema.planPosts.id });
+    return done.length ? { ok: true, at: null } : { ok: false, error: "Публикацията вече е излязла." };
+  } catch (e) {
+    return { ok: false, error: msg(e) };
+  }
+}
+
+/** The deck was closed: the dashboard shows the decisions. */
+export async function deckClosed() {
+  await requireUser();
+  refresh();
+}
+
+export async function similarPost(_: FormState, form: FormData): Promise<FormState> {
+  try {
+    const { post, biz } = await ownedPost(String(form.get("id")));
+    const { at } = await moreLikeThis(post);
+    refresh(post.id);
+    const when = new Intl.DateTimeFormat("bg-BG", { timeZone: biz.timezone, weekday: "long", day: "numeric", month: "long" }).format(at);
+    return { ok: `Готово: нов пост за ${when}. Чака одобрение.` };
+  } catch (e) {
+    return { error: msg(e) };
+  }
 }
 
 export async function toggleAutopilot(form: FormData) {
@@ -76,6 +114,11 @@ export async function setPostStatus(form: FormData) {
   if (!["approved", "draft", "skipped"].includes(status)) return;
   const { post } = await ownedPost(id);
   if (!["draft", "approved", "skipped", "failed"].includes(post.status)) return;
+  if (status === "approved") {
+    await approvePost(post);
+    refresh(id);
+    return;
+  }
   await db
     .update(schema.planPosts)
     .set({ status, error: null, updatedAt: new Date() })
@@ -96,6 +139,7 @@ export async function updatePlanPost(_: FormState, form: FormData): Promise<Form
     const d = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     const t = time.match(/^([01]\d|2[0-3]):([0-5]\d)$/);
     if (d && t) scheduledAt = zonedInstant(Number(d[1]), Number(d[2]) - 1, Number(d[3]), Number(t[1]) + Number(t[2]) / 60, biz.timezone);
+    if (scheduledAt.getTime() !== post.scheduledAt.getTime() && scheduledAt < new Date()) return { error: "Тази дата вече мина. Изберете бъдещ ден и час." };
     await db.update(schema.planPosts).set({ caption: caption.slice(0, 2200), scheduledAt, updatedAt: new Date() }).where(eq(schema.planPosts.id, id));
     refresh(id);
     return { ok: "Запазено." };

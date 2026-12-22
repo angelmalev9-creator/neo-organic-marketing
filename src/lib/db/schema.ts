@@ -238,7 +238,20 @@ export const newsletters = pgTable("newsletters", {
   finishedAt: timestamp("finished_at", { withTimezone: true }),
 });
 
-export type PlanResult = { status: "published" | "failed"; kind: string; name: string; id?: string; url?: string; error?: string; at: string };
+export type PlanResult = {
+  status: "published" | "failed";
+  kind: string;
+  name: string;
+  id?: string;
+  url?: string;
+  error?: string;
+  at: string;
+  // What the network counted, and when it was last asked.
+  likes?: number | null;
+  comments?: number | null;
+  views?: number | null;
+  statsAt?: string;
+};
 
 export const planPosts = pgTable(
   "plan_posts",

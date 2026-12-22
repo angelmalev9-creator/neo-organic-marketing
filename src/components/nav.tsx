@@ -10,7 +10,8 @@ const items = [
   ["/dashboard/channels", "Канали", IconBroadcast],
 ] as const;
 
-export function Nav({ variant = "side" }: { variant?: "side" | "bar" | "tabs" }) {
+/** `waiting`: posts that wait for the owner's yes, shown as a number on the plan. */
+export function Nav({ variant = "side", waiting = 0 }: { variant?: "side" | "bar" | "tabs"; waiting?: number }) {
   const path = usePathname();
   const bar = variant === "bar";
   if (variant === "tabs")
@@ -21,7 +22,12 @@ export function Nav({ variant = "side" }: { variant?: "side" | "bar" | "tabs" })
             const active = href === "/dashboard" ? path === href || path.startsWith("/dashboard/plan") : path.startsWith(href);
             return (
               <Link key={href} href={href} className={`press flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${active ? "text-primary" : "text-subtle"}`}>
-                <Icon size={23} />
+                <span className="relative">
+                  <Icon size={23} />
+                  {href === "/dashboard" && waiting > 0 && (
+                    <span className="absolute -right-3 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-danger px-1 text-[10.5px] font-semibold tabular-nums text-white ring-2 ring-white">{waiting > 99 ? "99+" : waiting}</span>
+                  )}
+                </span>
                 {label}
               </Link>
             );
@@ -52,6 +58,9 @@ export function Nav({ variant = "side" }: { variant?: "side" | "bar" | "tabs" })
               className={`shrink-0 transition-colors duration-300 ${active ? (bar ? "text-white" : "text-primary") : "text-subtle group-hover:text-ink-2"}`}
             />
             {label}
+            {!bar && href === "/dashboard" && waiting > 0 && (
+              <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1.5 text-[11px] font-semibold tabular-nums text-white">{waiting > 99 ? "99+" : waiting}</span>
+            )}
           </Link>
         );
       })}

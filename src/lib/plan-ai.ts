@@ -143,6 +143,9 @@ export async function writeMonthlyPlan(opts: {
   instagram: boolean;
   recent: string[];
   rejected: string[];
+  /** What worked with the page's own followers, with its numbers; and what did not. */
+  best?: string[];
+  weak?: string[];
 }): Promise<PlannedPost[]> {
   const fmt = new Intl.DateTimeFormat("bg-BG", { timeZone: opts.timezone, weekday: "long", day: "numeric", month: "long" });
   const lang = LANG[opts.language] ?? opts.language;
@@ -153,7 +156,12 @@ ${opts.instagram ? "Текстът трябва да работи и като In
 Всеки текст: силна кратка първа фраза, едно конкретно полезно послание и кратък призив към действие. До 350–400 знака с хаштаговете, без пълнеж, без AI клишета, без повтаряне на името на бранда, до едно уместно емоджи. Не измисляй линкове, цени или обещания.
 Месецът е план, а не случайни постове: редувай стълбовете на съдържанието и вида публикация — конкретен продукт или услуга, полезен съвет от бранша, отговор на често възражение, как работим / зад кулисите, въпрос към аудиторията, оферта само ако брандът реално има такава. Съобрази се със сезона, датите и актуалното в нишата.
 Върни точно ${opts.slots.length} поста, по един за всяка дата, в същия ред.`;
-  const input = `${brandText(opts.name, opts.website, opts.analysis, opts.brand)}
+  const best = opts.best ?? [];
+  const weak = opts.weak ?? [];
+  const learned = best.length
+    ? `\n\nКакво работи при тази страница (реални числа от нейните последователи). Намери общото между силните постове — тема, ъгъл, начало, дължина, вид — и около половината от новия месец пиши в тази посока, но с нови теми и нови думи; другата половина пробвай различни неща:\n${best.map((r) => "- " + clip(r, 420)).join("\n")}${weak.length ? `\nПо-слабо се приеха — не повтаряй подхода им:\n${weak.map((r) => "- " + clip(r, 260)).join("\n")}` : ""}`
+    : "";
+  const input = `${brandText(opts.name, opts.website, opts.analysis, opts.brand)}${learned}
 
 Дати на публикациите:
 ${opts.slots.map((s, i) => `${i + 1}. ${fmt.format(s)}`).join("\n")}
@@ -164,6 +172,36 @@ ${opts.rejected.length ? `\nПостове, които собственикът 
     .map((p) => ({ topic: clip(p.topic, 120), pillar: clip(p.pillar, 60), caption: String(p.text ?? "").trim().slice(0, 2000), imageIdea: clip(p.image_idea, 300) }))
     .filter((p) => p.caption.length >= 20)
     .slice(0, opts.slots.length);
+}
+
+/** One more post in the direction of a strong one: same kind of idea, a new topic and new words. */
+export async function writeSimilarPost(opts: {
+  name: string;
+  website: string;
+  language: string;
+  timezone: string;
+  analysis: Analysis | null;
+  brand: BrandKit | null;
+  at: Date;
+  like: string;
+  recent: string[];
+}): Promise<PlannedPost> {
+  const lang = LANG[opts.language] ?? opts.language;
+  const day = new Intl.DateTimeFormat("bg-BG", { timeZone: opts.timezone, weekday: "long", day: "numeric", month: "long" }).format(opts.at);
+  const instructions = `Ти си социалният редактор на NEO. Един пост на бранда се хареса на последователите му. Напиши още един в същата посока: същият вид идея, ъгъл, тон и дължина, но с друга конкретна тема от работата на бранда, друго начало и други думи.
+Правила: само факти от контекста на бранда — без измислени цени, промоции, отзиви или обещания; цените са само в евро (€), никога „лв.“ или „лева“; без чужди марки; естествен език (${lang}); до 350–400 знака с 3-4 подходящи хаштага в края; най-много едно емоджи; без линкове; без повтаряне на името на бранда.
+Върни точно един пост.`;
+  const input = `${brandText(opts.name, opts.website, opts.analysis, opts.brand)}
+
+Силният пост:
+${clip(opts.like, 1600)}
+
+Дата на новия: ${day}${opts.recent.length ? `\n\nВече планирани и публикувани — не ги повтаряй:\n${opts.recent.map((r) => "- " + clip(r, 200)).join("\n")}` : ""}`;
+  const out = await structure(PlanSchema, instructions, input);
+  const p = out.posts[0];
+  const caption = String(p?.text ?? "").trim().slice(0, 2000);
+  if (caption.length < 20) throw new Error("AI не върна публикация. Опитайте пак.");
+  return { topic: clip(p.topic, 120), pillar: clip(p.pillar, 60), caption, imageIdea: clip(p.image_idea, 300) };
 }
 
 // ------------------------------------------------------------------ the art director

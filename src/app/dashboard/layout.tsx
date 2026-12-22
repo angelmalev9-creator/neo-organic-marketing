@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { listBusinesses } from "@/lib/business";
+import { planSince } from "@/lib/plan-math";
 import { cookies } from "next/headers";
 import { and, count, eq, gte } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
@@ -23,6 +24,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
         .select({ n: count() })
         .from(schema.planPosts)
         .where(and(eq(schema.planPosts.businessId, current.id), eq(schema.planPosts.status, "approved"), gte(schema.planPosts.scheduledAt, new Date())))
+    : [{ n: 0 }];
+  // Finished posts that wait for a yes: the number on "План".
+  const [waiting] = current
+    ? await db
+        .select({ n: count() })
+        .from(schema.planPosts)
+        .where(and(eq(schema.planPosts.businessId, current.id), eq(schema.planPosts.status, "draft"), eq(schema.planPosts.visualStatus, "done"), gte(schema.planPosts.scheduledAt, planSince())))
     : [{ n: 0 }];
   const status = !current?.planActive ? null : approved.n > 0 ? { dot: "bg-success", label: "Автопилот работи" } : { dot: "bg-warn", label: "Чака одобрение" };
 
@@ -68,7 +76,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </form>
         )}
 
-        <Nav />
+        <Nav waiting={waiting.n} />
         <Link href="/dashboard/new" className="press -mt-4 flex items-center gap-3 rounded-xl px-3 py-2 text-[14px] font-medium text-subtle hover:bg-black/[0.04] hover:text-ink">
           <IconPlus size={18} /> Нов бизнес
         </Link>
@@ -98,7 +106,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </div>
         </div>
         <main className="stagger mx-auto max-w-6xl px-4 pb-28 pt-8 md:px-10 md:py-12">{children}</main>
-        <Nav variant="tabs" />
+        <Nav variant="tabs" waiting={waiting.n} />
       </div>
     </div>
   );

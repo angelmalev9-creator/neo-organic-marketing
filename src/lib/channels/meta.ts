@@ -1,5 +1,5 @@
 import "server-only";
-import type { Channel } from "./types";
+import type { Channel, Stats } from "./types";
 import { ChannelError, readJson } from "./types";
 
 export const GRAPH_VERSION = process.env.META_GRAPH_VERSION ?? "v26.0";
@@ -110,7 +110,7 @@ export const facebookPage: Channel = {
   async stats({ token }, pub) {
     if (!pub.externalId) return {};
     let views: number | null = null;
-    for (const metric of ["fb_reels_total_plays", "total_video_views"]) {
+    for (const metric of ["fb_reels_total_plays", "blue_reels_play_count", "total_video_views"]) {
       try {
         const ins = await graphGet(`${pub.externalId}/video_insights`, token, { metric, period: "lifetime" });
         const v = ins.data?.[0]?.values?.[0]?.value;
@@ -179,6 +179,31 @@ export async function publishFacebookPhoto(pageId: string, token: string, imageU
   const postId = String(data.post_id ?? "");
   const photoId = String(data.id ?? "");
   return { id: postId || photoId, url: postId ? `https://www.facebook.com/${postId}` : `https://www.facebook.com/photo/?fbid=${photoId}` };
+}
+
+/**
+ * How a photo post on the Page is doing. Each number is asked for on its own: when one is not
+ * available (a missing permission, too few views), the others still arrive.
+ */
+export async function facebookPostStats(postId: string, token: string): Promise<Stats> {
+  const summary = async (edge: string) => {
+    try {
+      const d = await graphGet(postId, token, { fields: `${edge}.summary(total_count).limit(0)` });
+      const n = d[edge]?.summary?.total_count;
+      return n == null ? null : Number(n);
+    } catch {
+      return null;
+    }
+  };
+  const [likes, comments] = await Promise.all([summary("reactions"), summary("comments")]);
+  let views: number | null = null;
+  try {
+    const ins = await graphGet(`${postId}/insights`, token, { metric: "post_media_view", period: "lifetime" });
+    const v = ins.data?.[0]?.values?.[0]?.value ?? ins.data?.[0]?.total_value?.value;
+    if (v != null) views = Number(v);
+  } catch {}
+  if (likes == null && comments == null && views == null) throw new ChannelError("Facebook не върна данни за публикацията.");
+  return { likes, comments, views };
 }
 
 /** An Instagram feed post: a media container from the JPEG, published once Instagram has it. */
