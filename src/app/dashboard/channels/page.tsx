@@ -284,7 +284,8 @@ type Conn = typeof schema.connections.$inferSelect;
 
 /** The Page's or account's own picture (its real logo), with the network's mark; the mark alone if none. */
 function Avatar({ c, size }: { c: Conn; size: number }) {
-  const pic = typeof c.meta?.picture === "string" ? c.meta.picture : null;
+  const raw = c.meta?.picture;
+  const pic = typeof raw === "string" ? raw : null;
   if (!pic) return <NetworkLogo kind={c.kind} size={size} />;
   const badge = Math.max(14, Math.round(size * 0.36));
   return (
