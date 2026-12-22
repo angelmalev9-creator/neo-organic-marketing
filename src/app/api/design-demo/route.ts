@@ -6,6 +6,7 @@ import { guessPalette, scanSite } from "@/lib/site-scan";
 import { findLogo, logoFromUpload } from "@/lib/design/logo";
 import { del, list, put } from "@vercel/blob";
 import { reelCoverJpeg } from "@/lib/video/cover";
+import { refreshPictures, resolvePageChoice } from "@/lib/page-choice";
 import { and, asc, count, eq, gt, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { buildReelAssets, renderReel, type ReelAssets } from "@/lib/video/reel";
@@ -130,6 +131,21 @@ export async function GET(request: Request) {
     // Files kept in Blob storage under a prefix (preview only), e.g. a sample Reel's scenes.
     const r = await list({ prefix: q.get("blobs") ?? "", limit: 200 });
     return Response.json(r.blobs.map((b) => ({ url: b.url, at: b.uploadedAt })));
+  }
+  if (q.get("pages")) {
+    // One Page per business (preview only): real Page pictures, then the Page that matches the business.
+    const [b] = await db.select().from(schema.businesses).where(eq(schema.businesses.id, q.get("pages") ?? ""));
+    if (!b) return Response.json({ error: "no business" }, { status: 404 });
+    const pictures = await refreshPictures(b.id, q.get("force") === "1");
+    const { chosen, needsChoice } = await resolvePageChoice(b);
+    const conns = await db.select().from(schema.connections).where(eq(schema.connections.businessId, b.id));
+    return Response.json({
+      pictures,
+      chosen: chosen?.name ?? null,
+      needsChoice,
+      enabled: conns.filter((c) => c.enabled).map((c) => `${c.kind}: ${c.name}`),
+      withPicture: conns.filter((c) => typeof c.meta?.picture === "string").length,
+    });
   }
   if (q.get("anim") === "1") {
     // A short moving preview of a sample Reel (animated WebP) for phones that do not autoplay

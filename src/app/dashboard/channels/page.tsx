@@ -1,7 +1,8 @@
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireBusiness } from "@/lib/business";
-import { deleteConnection, updateBoost, updateConnection, updateGroup } from "@/app/actions/app";
+import { deleteConnection, selectPage, updateBoost, updateConnection, updateGroup } from "@/app/actions/app";
+import { pageMatch } from "@/lib/page-choice";
 import { ActionForm } from "@/components/action-form";
 import { NetworkLogo, networkLabel } from "@/components/network-logo";
 import { IconMegaphone, IconUsers } from "@/components/icons";
@@ -19,6 +20,18 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
       .orderBy(asc(schema.connections.kind), asc(schema.connections.createdAt))
   ).filter((c) => c.kind !== "telegram" && c.kind !== "discourse");
   const has = (k: string) => conns.some((c) => c.kind === k);
+  // One account can run many Pages: the business publishes to the one chosen, with its Instagram.
+  const pages = conns.filter((c) => c.kind === "facebook_page");
+  const igs = conns.filter((c) => c.kind === "instagram");
+  const chosen = pages.find((p) => p.enabled) ?? null;
+  const chosenIg = chosen ? (igs.find((i) => i.meta?.pageId === chosen.externalId) ?? null) : null;
+  const others = pages
+    .filter((p) => p.id !== chosen?.id)
+    .map((p) => ({ p, score: pageMatch(business, p.name) }))
+    .sort((x, y) => y.score - x.score || x.p.name.localeCompare(y.p.name, "bg"))
+    .map((x) => x.p);
+  const suggested = others.length && pageMatch(business, others[0].name) >= 0.5 ? others[0] : null;
+  const rest = conns.filter((c) => c.kind !== "facebook_page" && c.kind !== "instagram");
 
   return (
     <>
@@ -34,25 +47,96 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
         </div>
       )}
 
-      {conns.length > 0 && (
+      {pages.length > 0 && (
         <section className="mb-10">
-          <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.08em] text-subtle">Свързани профили</h2>
+          <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.08em] text-subtle">Facebook страницата на {business.name}</h2>
+          {chosen ? (
+            <div className="rounded-[24px] bg-surface p-5 shadow-card ring-2 ring-primary/30 sm:p-6">
+              <div className="flex items-center gap-4">
+                <Avatar c={chosen} size={64} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-[13px] text-muted">
+                    Facebook страница
+                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">✓ Избрана</span>
+                  </div>
+                  <a href={chosen.url || undefined} target="_blank" rel="noreferrer" className="block truncate text-[19px] font-semibold tracking-tight text-ink hover:text-primary">
+                    {chosen.name}
+                  </a>
+                </div>
+                <Status c={chosen} />
+              </div>
+              {chosen.lastError && <p className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger">{chosen.lastError}</p>}
+              <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
+                {chosenIg ? (
+                  <a href={chosenIg.url || undefined} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-2.5 rounded-full bg-canvas py-1.5 pl-1.5 pr-3.5 hover:bg-black/[0.05]">
+                    <Avatar c={chosenIg} size={30} />
+                    <span className="truncate text-[13.5px] font-medium text-ink">{chosenIg.name}</span>
+                    <span className="text-[12px] text-muted">Instagram</span>
+                  </a>
+                ) : (
+                  <span className="text-[13px] text-subtle">Към тази страница няма вързан Instagram бизнес профил.</span>
+                )}
+                <span className="ml-auto text-[12.5px] text-muted">Планът излиза само тук.</span>
+              </div>
+            </div>
+          ) : (
+            <Notice tone="amber">
+              Изберете коя от страниците е на {business.name}. Планът излиза само в избраната страница и в нейния Instagram.
+            </Notice>
+          )}
+
+          {others.length > 0 && (
+            <>
+              <h3 className="mb-3 mt-8 text-[15px] font-semibold text-ink">
+                {chosen ? "Други страници в профила ви" : "Страниците в профила ви"} <span className="font-normal text-subtle">({others.length})</span>
+              </h3>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {others.map((pg) => {
+                  const ig = igs.find((i) => i.meta?.pageId === pg.externalId);
+                  const tip = !chosen && pg.id === suggested?.id;
+                  return (
+                    <div key={pg.id} className={`flex flex-col gap-3 rounded-[20px] bg-surface p-4 shadow-card ring-1 ${tip ? "ring-2 ring-primary/40" : "ring-black/[0.04]"}`}>
+                      <div className="flex items-center gap-3">
+                        <Avatar c={pg} size={44} />
+                        <div className="min-w-0 flex-1">
+                          <a href={pg.url || undefined} target="_blank" rel="noreferrer" className="block truncate text-[14.5px] font-semibold text-ink hover:text-primary">
+                            {pg.name}
+                          </a>
+                          <div className="truncate text-[12px] text-muted">{ig ? `+ Instagram ${ig.name}` : "Само Facebook"}</div>
+                        </div>
+                        {tip && <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-semibold text-primary">Предложение</span>}
+                      </div>
+                      <form action={selectPage}>
+                        <input type="hidden" name="connectionId" value={pg.id} />
+                        <button className={`press w-full rounded-full py-2 text-[13.5px] font-semibold ${tip ? "bg-primary text-white hover:bg-primary-hover" : "bg-canvas text-ink hover:bg-black/[0.06]"}`}>
+                          Избери
+                        </button>
+                      </form>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      {rest.length > 0 && (
+        <section className="mb-10">
+          <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.08em] text-subtle">Други канали</h2>
           <div className="stagger grid gap-4 md:grid-cols-2">
-            {conns.map((c) => {
+            {rest.map((c) => {
               return (
                 <div key={c.id} className="flex flex-col gap-4 rounded-[22px] bg-surface p-5 shadow-card ring-1 ring-black/[0.04]">
                   <div className="flex items-center gap-4">
-                    <NetworkLogo kind={c.kind} size={48} />
+                    <Avatar c={c} size={48} />
                     <div className="min-w-0 flex-1">
                       <div className="text-[13px] text-muted">{networkLabel(c.kind)}</div>
                       <a href={c.url || undefined} target="_blank" rel="noreferrer" className="block truncate text-[16px] font-semibold text-ink hover:text-primary">
                         {c.name}
                       </a>
                     </div>
-                    <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium ${c.lastError ? "bg-danger-soft text-danger" : c.enabled ? "bg-success-soft text-success" : "bg-canvas text-subtle"}`}>
-                      <span className={`h-1.5 w-1.5 rounded-full ${c.lastError ? "bg-danger" : c.enabled ? "bg-success" : "bg-subtle"}`} />
-                      {c.lastError ? "грешка" : c.enabled ? "активен" : "изключен"}
-                    </span>
+                    <Status c={c} />
                   </div>
                   {c.lastError && <p className="rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger">{c.lastError}</p>}
                   {c.kind !== "gmail" && (
@@ -193,5 +277,32 @@ function ConnectTile({ kinds, title, text, done, children }: { kinds: string[]; 
       <p className="mb-4 text-sm leading-relaxed text-muted">{text}</p>
       <div className="mt-auto">{children}</div>
     </div>
+  );
+}
+
+type Conn = typeof schema.connections.$inferSelect;
+
+/** The Page's or account's own picture (its real logo), with the network's mark; the mark alone if none. */
+function Avatar({ c, size }: { c: Conn; size: number }) {
+  const pic = typeof c.meta?.picture === "string" ? c.meta.picture : null;
+  if (!pic) return <NetworkLogo kind={c.kind} size={size} />;
+  const badge = Math.max(14, Math.round(size * 0.36));
+  return (
+    <span className="relative shrink-0" style={{ width: size, height: size }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={pic} alt="" width={size} height={size} className="h-full w-full rounded-full object-cover ring-1 ring-black/[0.08]" />
+      <span className="absolute -bottom-0.5 -right-0.5 rounded-[6px] ring-2 ring-white">
+        <NetworkLogo kind={c.kind} size={badge} />
+      </span>
+    </span>
+  );
+}
+
+function Status({ c }: { c: Conn }) {
+  return (
+    <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium ${c.lastError ? "bg-danger-soft text-danger" : c.enabled ? "bg-success-soft text-success" : "bg-canvas text-subtle"}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${c.lastError ? "bg-danger" : c.enabled ? "bg-success" : "bg-subtle"}`} />
+      {c.lastError ? "грешка" : c.enabled ? "активен" : "изключен"}
+    </span>
   );
 }

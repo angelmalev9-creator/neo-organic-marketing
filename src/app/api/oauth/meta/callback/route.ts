@@ -6,8 +6,9 @@ import { db, schema } from "@/lib/db";
 import { encrypt } from "@/lib/crypto";
 import { metaAdAccounts, metaExchangeCode, metaListPages } from "@/lib/channels/meta";
 import { DEFAULT_COOLDOWN } from "@/lib/channel-labels";
+import { refreshPictures, resolvePageChoice } from "@/lib/page-choice";
 
-async function upsert(businessId: string, kind: string, externalId: string, values: Partial<typeof schema.connections.$inferInsert>) {
+async function upsert(businessId: string, kind: string, externalId: string, values: Partial<typeof schema.connections.$inferInsert>, onInsert: Partial<typeof schema.connections.$inferInsert> = {}) {
   const [existing] = await db
     .select({ id: schema.connections.id })
     .from(schema.connections)
@@ -21,6 +22,7 @@ async function upsert(businessId: string, kind: string, externalId: string, valu
       externalId,
       name: values.name ?? externalId,
       ...values,
+      ...onInsert,
       repeatCooldownHours: DEFAULT_COOLDOWN[kind] ?? null,
     });
   }
@@ -48,26 +50,40 @@ export async function GET(request: Request) {
       .where(eq(schema.businesses.id, state.bid));
     const pages = await metaListPages(userToken);
     if (!pages.length) return back(`error=${encodeURIComponent("Не са намерени Facebook страници в профила.")}`);
-    let count = 0;
+    // New Pages come in switched off: the business publishes to one Page, chosen below or by the owner.
     for (const p of pages) {
-      await upsert(state.bid, "facebook_page", p.id, {
-        name: p.name,
-        url: p.link ?? `https://www.facebook.com/${p.id}`,
-        accessTokenEnc: encrypt(p.access_token),
-      });
-      count++;
+      await upsert(
+        state.bid,
+        "facebook_page",
+        p.id,
+        {
+          name: p.name,
+          url: p.link ?? `https://www.facebook.com/${p.id}`,
+          accessTokenEnc: encrypt(p.access_token),
+        },
+        { enabled: false },
+      );
       if (p.instagram_business_account?.id) {
         const ig = p.instagram_business_account;
-        await upsert(state.bid, "instagram", ig.id, {
-          name: ig.username ? `@${ig.username}` : `Instagram на ${p.name}`,
-          url: ig.username ? `https://www.instagram.com/${ig.username}` : "",
-          accessTokenEnc: encrypt(p.access_token),
-          meta: { pageId: p.id },
-        });
-        count++;
+        await upsert(
+          state.bid,
+          "instagram",
+          ig.id,
+          {
+            name: ig.username ? `@${ig.username}` : `Instagram на ${p.name}`,
+            url: ig.username ? `https://www.instagram.com/${ig.username}` : "",
+            accessTokenEnc: encrypt(p.access_token),
+            meta: { pageId: p.id },
+          },
+          { enabled: false },
+        );
       }
     }
-    return back(`ok=${encodeURIComponent(`Свързани канали: ${count}`)}`);
+    await refreshPictures(state.bid, true).catch(() => 0);
+    if (!biz) return back("error=state");
+    const { chosen, needsChoice } = await resolvePageChoice(biz);
+    if (needsChoice) return back(`choose=1&ok=${encodeURIComponent(`Свързахме ${pages.length} страници. Изберете коя е на ${biz.name}.`)}`);
+    return back(`ok=${encodeURIComponent(`Публикуваме в страницата „${chosen?.name ?? ""}“${pages.length > 1 ? `. Можете да изберете друга от ${pages.length}-те страници.` : "."}`)}`);
   } catch (e) {
     return back(`error=${encodeURIComponent((e as Error).message)}`);
   }

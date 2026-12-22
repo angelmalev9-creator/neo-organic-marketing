@@ -51,7 +51,8 @@ export default async function PlanHome() {
   const next = posts.find((p) => p.status === "approved" && p.scheduledAt > new Date());
   const preview = next ?? posts.find((p) => ["draft", "approved"].includes(p.status) && p.scheduledAt > new Date()) ?? posts[0];
   const previewWhen = new Intl.DateTimeFormat("bg-BG", { timeZone: b.timezone, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(preview.scheduledAt);
-  const metaConns = conns.filter((c) => PLAN_KINDS.includes(c.kind));
+  // Only what is switched on: the chosen Facebook Page, its Instagram and YouTube.
+  const metaConns = conns.filter((c) => PLAN_KINDS.includes(c.kind) && c.enabled);
 
   return (
     <>

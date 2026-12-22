@@ -11,6 +11,7 @@ import { analyzeBusiness, captionForVideo, generatePosts } from "@/lib/ai";
 import { computeNextRun } from "@/lib/schedule";
 import { publishItemNow, refreshStats } from "@/lib/publisher";
 import { PUBLISH_KINDS } from "@/lib/channel-labels";
+import { choosePage, refreshPictures, resolvePageChoice } from "@/lib/page-choice";
 import type { FormState } from "./auth";
 
 function msg(e: unknown) {
@@ -301,7 +302,8 @@ export async function updateConnection(form: FormData) {
   await db
     .update(schema.connections)
     .set({
-      enabled: form.get("enabled") === "on",
+      // Pages and their Instagram accounts are switched by choosing a Page, not one by one.
+      enabled: ["facebook_page", "instagram"].includes(c.kind) ? c.enabled : form.get("enabled") === "on",
       repeatCooldownHours: mode === "once" ? null : Math.max(0, hours),
       meta,
     })
@@ -314,9 +316,24 @@ export async function deleteConnection(form: FormData) {
   const id = String(form.get("connectionId"));
   const [c] = await db.select().from(schema.connections).where(eq(schema.connections.id, id));
   if (!c) return;
-  await ownedBusiness(user.id, c.businessId);
+  const b = await ownedBusiness(user.id, c.businessId);
   await db.delete(schema.connections).where(eq(schema.connections.id, id));
+  if (c.kind === "facebook_page") await resolvePageChoice(b);
   revalidatePath("/dashboard/channels");
+  revalidatePath("/dashboard");
+}
+
+/** The one Facebook Page (with its Instagram) this business publishes to. */
+export async function selectPage(form: FormData) {
+  const user = await requireUser();
+  const id = String(form.get("connectionId"));
+  const [c] = await db.select().from(schema.connections).where(eq(schema.connections.id, id));
+  if (!c || c.kind !== "facebook_page") return;
+  const b = await ownedBusiness(user.id, c.businessId);
+  await choosePage(b, c.id);
+  if (typeof c.meta?.picture !== "string") await refreshPictures(b.id).catch(() => 0);
+  revalidatePath("/dashboard/channels");
+  revalidatePath("/dashboard");
 }
 
 export async function refreshStatsAction(form: FormData) {
