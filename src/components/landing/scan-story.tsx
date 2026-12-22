@@ -22,7 +22,7 @@ const PALETTE = ["#de8b1f", "#17181c", "#fbf5ec"];
 const PICKS = [
   { key: "logo", tag: "Лого", label: "Лого", say: "Взима логото ви" },
   { key: "colors", tag: "Цветове", label: "Цветове", say: "Взима цветовете на бранда" },
-  { key: "product", tag: "Продукт и цена", label: "Продавате", say: "Вижда какво продавате и на каква цена" },
+  { key: "product", tag: "Продукт и цена", label: "Продавате", say: "Вижда какво продавате и цената" },
   { key: "clients", tag: "Клиенти", label: "На кого", say: "Разбира на кого продавате" },
   { key: "tone", tag: "Тон", label: "Тон", say: "Хваща тона, с който говорите" },
 ] as const;
@@ -280,13 +280,13 @@ function Site({ opened, sources }: { opened: boolean; sources: Partial<Record<Ke
   return (
     <div className="absolute inset-0 flex flex-col text-[#17181c]">
       <div className="flex items-center justify-between px-4 pb-2 pt-3.5 sm:px-6 sm:pt-5" style={part(0)}>
-        <span ref={take("logo")} className="text-[17px] font-extrabold leading-none tracking-[-0.03em] sm:text-[21px]">
+        <span ref={take("logo")} className="whitespace-nowrap text-[17px] font-extrabold leading-none tracking-[-0.03em] sm:text-[21px]">
           Златна питка
         </span>
         <span className="flex items-center gap-4 text-[11.5px] font-medium text-[#17181c]/60">
-          <span className="hidden sm:inline">Хляб</span>
-          <span className="hidden sm:inline">За офиса</span>
-          <span className="hidden sm:inline">Контакти</span>
+          <span className="hidden lg:inline">Хляб</span>
+          <span className="hidden lg:inline">За офиса</span>
+          <span className="hidden lg:inline">Контакти</span>
           <span ref={take("colors")} className="rounded-full bg-[#de8b1f] px-3 py-1.5 text-[11.5px] font-semibold leading-none text-white sm:text-[12.5px]">
             Поръчай
           </span>
@@ -295,12 +295,12 @@ function Site({ opened, sources }: { opened: boolean; sources: Partial<Record<Ke
 
       <div className="grid min-h-0 flex-1 grid-cols-[1.15fr_1fr] gap-3 px-4 pt-1.5 sm:gap-5 sm:px-6 sm:pt-3">
         <div className="flex flex-col justify-center" style={part(1)}>
-          <span ref={take("tone")} className="self-start text-[21px] font-extrabold leading-[1.06] tracking-[-0.035em] sm:text-[31px]">
+          <span ref={take("tone")} className="self-start whitespace-nowrap text-[19px] font-extrabold leading-[1.06] tracking-[-0.035em] min-[380px]:text-[21px] sm:text-[31px] md:text-[25px] lg:text-[31px]">
             Топъл хляб,
             <br />
             като у дома.
           </span>
-          <span ref={take("clients")} className="mt-3 self-start text-[12px] font-medium leading-snug text-[#17181c]/70 sm:mt-4 sm:text-[14px]">
+          <span ref={take("clients")} className="mt-3 self-start whitespace-nowrap text-[11px] font-medium leading-snug text-[#17181c]/70 min-[380px]:text-[12px] sm:mt-4 sm:text-[14px] md:text-[12.5px] lg:text-[14px]">
             Носим закуска до офиса
             <br />
             всяка сутрин до 9:00

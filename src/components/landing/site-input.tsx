@@ -49,7 +49,7 @@ export function SiteInput({ size = "lg", dark = false }: { size?: "lg" | "md"; d
           <IconArrowRight size={17} className="transition-transform duration-300 group-hover/btn:translate-x-0.5" />
         </button>
       </div>
-      <button disabled={busy} className={`${btn} mt-3 flex w-full px-6 py-4 text-[17px] sm:hidden`}>
+      <button disabled={busy} className={`${btn} mt-3 flex w-full px-6 py-4 text-[17px] max-[359px]:text-[15px] sm:hidden`}>
         Пробвай безплатно {TRIAL_DAYS} дни
         <IconArrowRight size={18} className="transition-transform duration-300 group-hover/btn:translate-x-0.5" />
       </button>
