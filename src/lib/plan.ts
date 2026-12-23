@@ -3,7 +3,8 @@ import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lt, lte, ne, or, sql }
 import { del, put } from "@vercel/blob";
 import { db, schema } from "./db";
 import type { Business, Connection, PlanPost, PlanResult } from "./db/schema";
-import { freeDays, lessons, planSince, planSlots, postNumbers, statsDue } from "./plan-math";
+import { accessMap, requireAccess } from "./billing";
+import { dayKey, freeDays, lessons, planSince, planSlots, postNumbers, statsDue } from "./plan-math";
 import { aiConfigured } from "./ai";
 import { geminiImage } from "./gemini";
 import { HERO_LOGIC_OK, learnBusiness, posterBrief, reviewHero, writeMonthlyPlan, writeSimilarPost } from "./plan-ai";
@@ -42,6 +43,7 @@ async function loadBusiness(id: string) {
 /** NEO learns the business from its website and market (analysis + brand kit). */
 export async function learn(bizId: string) {
   const b = await loadBusiness(bizId);
+  await requireAccess(b.id);
   await db.update(schema.businesses).set({ analysisStatus: "running", analysisError: null }).where(eq(schema.businesses.id, b.id));
   try {
     const { analysis, brand, logo } = await learnBusiness(b.websiteUrl, b.name, b.language);
@@ -111,9 +113,27 @@ async function logoFor(b: Business): Promise<LogoImage | null> {
 }
 
 // ------------------------------------------------------------------ the plan
-/** Writes the next 30 days of posts (after the last planned one) and starts the autopilot. */
-export async function createMonthlyPlan(bizId: string, { onlyIfEndsBefore }: { onlyIfEndsBefore?: Date } = {}) {
-  const b = await loadBusiness(bizId);
+/** Publishing times on days that hold no post yet. */
+function openSlots(slots: Date[], taken: Date[], timezone: string) {
+  const busy = new Set(taken.map((t) => dayKey(t, timezone)));
+  return slots.filter((s) => !busy.has(dayKey(s, timezone)));
+}
+
+/** Days before the last planned post that should have one by the plan's settings, and do not. */
+export function openDays(b: Pick<Business, "planPostsPerWeek" | "planTime" | "timezone">, taken: Date[], now = new Date()) {
+  const last = Math.max(0, ...taken.map((t) => t.getTime()));
+  return openSlots(planSlots(b, now, 30), taken, b.timezone).filter((s) => s.getTime() < last).length;
+}
+
+/**
+ * Writes the next 30 days of posts (after the last planned one) and starts the autopilot. With
+ * `fill` it writes posts only for the free days before the last planned one (after moving to a busier plan).
+ */
+export async function createMonthlyPlan(bizId: string, { onlyIfEndsBefore, fill = false }: { onlyIfEndsBefore?: Date; fill?: boolean } = {}) {
+  const { limits } = await requireAccess(bizId);
+  const stored = await loadBusiness(bizId);
+  // Never more than the subscription includes, whatever the settings say.
+  const b = { ...stored, planPostsPerWeek: Math.min(stored.planPostsPerWeek || 4, limits.postsPerWeek), planVideosPerWeek: Math.min(stored.planVideosPerWeek ?? 1, limits.videosPerWeek) };
   if (!b.analysis || !b.brand) throw new Error("Първо AI трябва да научи бизнеса.");
   const claimed = await db
     .update(schema.businesses)
@@ -138,9 +158,10 @@ export async function createMonthlyPlan(bizId: string, { onlyIfEndsBefore }: { o
       await db.update(schema.businesses).set({ planStatus: "done" }).where(eq(schema.businesses.id, b.id));
       return 0;
     }
-    const from = lastAt && lastAt.getTime() > Date.now() ? lastAt : new Date();
-    const slots = planSlots(b, from, 30);
-    if (!slots.length) throw new Error("Няма дати за публикуване.");
+    const from = !fill && lastAt && lastAt.getTime() > Date.now() ? lastAt : new Date();
+    let slots = planSlots(b, from, 30);
+    if (fill) slots = openSlots(slots, await takenDates(b.id), b.timezone).filter((s) => !!lastAt && s < lastAt);
+    if (!slots.length) throw new Error(fill ? "Няма свободни дни в плана." : "Няма дати за публикуване.");
     const recent = (
       await db
         .select({ caption: schema.planPosts.caption })
@@ -223,6 +244,19 @@ async function dropBlobs(urls: (string | null | undefined)[]) {
 
 const extOf = (mime: string) => (/png/.test(mime) ? "png" : /webp/.test(mime) ? "webp" : "jpg");
 
+/** Visuals are the costly part: only with a trial or a subscription, and only for posts before its end. */
+export async function mayDraw(postId: string) {
+  const [p] = await db.select().from(schema.planPosts).where(eq(schema.planPosts.id, postId));
+  if (!p) return;
+  const access = await requireAccess(p.businessId);
+  if (access.visualsUntil && p.scheduledAt >= access.visualsUntil) throw new Error(access.plan ? "Тази публикация е след края на абонамента." : "Тази визия се рисува, щом изберете план от „Абонамент“.");
+  // A Reel is made in two steps; the second one is never refused.
+  const video = (p.design as { video?: { scenes?: unknown[]; rendered?: boolean } } | null)?.video;
+  const halfway = p.format === "video" && !!video?.scenes?.length && !video.rendered;
+  if (access.state === "trial" && !halfway && p.visualAttempts >= TRIAL_ATTEMPTS) throw new Error("В пробния период една визия се прерисува само няколко пъти. С абонамент няма такъв лимит.");
+}
+const TRIAL_ATTEMPTS = 6;
+
 /** Claims a post's visual so two workers never design the same post at once. */
 async function claimVisual(postId: string) {
   const [p] = await db
@@ -239,6 +273,7 @@ async function claimVisual(postId: string) {
  * it (one repaint when something makes no sense), and the poster is drawn in code at 4:5.
  */
 export async function designPostVisual(postId: string, { variant = 0, avoid = "" }: { variant?: number; avoid?: string } = {}) {
+  await mayDraw(postId);
   const post = await claimVisual(postId);
   if (!post) return null;
   if (post.format === "video") return designReel(post);
@@ -387,18 +422,30 @@ export async function redrawPostVisual(postId: string, words: { headline?: strin
 
 /** The next post whose visual is missing (or stuck, or failed fewer than three times). */
 export async function nextVisualToDesign(bizId?: string) {
+  const horizon = new Date(Date.now() + VISUALS_AHEAD_DAYS * 86400_000);
+  const missing = and(
+    inArray(schema.planPosts.status, ["draft", "approved"]),
+    lt(schema.planPosts.scheduledAt, horizon),
+    or(
+      eq(schema.planPosts.visualStatus, "pending"),
+      and(eq(schema.planPosts.visualStatus, "failed"), lt(schema.planPosts.visualAttempts, 4)),
+      and(eq(schema.planPosts.visualStatus, "running"), lt(schema.planPosts.visualStartedAt, new Date(Date.now() - 8 * 60_000))),
+    ),
+  );
+  const ids = bizId ? [bizId] : (await db.selectDistinct({ id: schema.planPosts.businessId }).from(schema.planPosts).where(missing)).map((r) => r.id);
+  // Businesses with a trial or a subscription, each up to its end.
+  const open = [...(await accessMap(ids))].filter(([, a]) => a.allowed);
+  if (!open.length) return null;
+  const free = open.filter(([, a]) => !a.visualsUntil).map(([id]) => id);
   const [p] = await db
     .select({ id: schema.planPosts.id })
     .from(schema.planPosts)
     .where(
       and(
-        bizId ? eq(schema.planPosts.businessId, bizId) : undefined,
-        inArray(schema.planPosts.status, ["draft", "approved"]),
-        lt(schema.planPosts.scheduledAt, new Date(Date.now() + VISUALS_AHEAD_DAYS * 86400_000)),
+        missing,
         or(
-          eq(schema.planPosts.visualStatus, "pending"),
-          and(eq(schema.planPosts.visualStatus, "failed"), lt(schema.planPosts.visualAttempts, 4)),
-          and(eq(schema.planPosts.visualStatus, "running"), lt(schema.planPosts.visualStartedAt, new Date(Date.now() - 8 * 60_000))),
+          free.length ? inArray(schema.planPosts.businessId, free) : undefined,
+          ...open.filter(([, a]) => a.visualsUntil).map(([id, a]) => and(eq(schema.planPosts.businessId, id), lt(schema.planPosts.scheduledAt, a.visualsUntil!))),
         ),
       ),
     )
@@ -626,14 +673,18 @@ export async function continuePlanReels(limit = 10) {
  * Publishes approved posts whose time has come, at most one per business in a run. A finished post
  * that is over 6 hours late (the service was down, the date was already in the past) moves to the
  * next free day, so several never go out together. One that waited that long for a channel or a
- * visual is skipped.
+ * visual is skipped. Businesses without a trial or a subscription are left as they are.
  */
 export async function publishDuePlanPosts(now = new Date(), limit = 10) {
   const late = new Date(now.getTime() - 6 * 3600_000);
+  const isDue = and(eq(schema.planPosts.status, "approved"), lte(schema.planPosts.scheduledAt, now));
+  const waiting = (await db.selectDistinct({ id: schema.planPosts.businessId }).from(schema.planPosts).where(isDue)).map((r) => r.id);
+  const open = [...(await accessMap(waiting, now))].filter(([, a]) => a.allowed).map(([id]) => id);
+  if (!open.length) return 0;
   const due = await db
     .select()
     .from(schema.planPosts)
-    .where(and(eq(schema.planPosts.status, "approved"), lte(schema.planPosts.scheduledAt, now)))
+    .where(and(isDue, inArray(schema.planPosts.businessId, open)))
     .orderBy(asc(schema.planPosts.scheduledAt))
     .limit(limit * 3);
   let published = 0;
@@ -738,7 +789,11 @@ const lessonLine = (p: Lesson) =>
 export async function moreLikeThis(post: PlanPost) {
   const b = await loadBusiness(post.businessId);
   if (!b.analysis || !b.brand) throw new Error("Първо AI трябва да научи бизнеса.");
-  const [at] = freeDays(b, new Date(Date.now() + 12 * 3600_000), await takenDates(b.id), 1);
+  const { limits } = await requireAccess(b.id);
+  const taken = await takenDates(b.id);
+  const month = Date.now() + 30 * 86400_000;
+  if (taken.filter((t) => t.getTime() > Date.now() && t.getTime() < month).length >= limits.ahead) throw new Error("Месецът ви е пълен според плана. Пробвайте пак след няколко дни или минете на „Всеки ден“.");
+  const [at] = freeDays(b, new Date(Date.now() + 12 * 3600_000), taken, 1);
   if (!at) throw new Error("Няма свободна дата в плана.");
   const recent = await db
     .select({ caption: schema.planPosts.caption })
@@ -778,12 +833,18 @@ export async function extendPlans(limit = 1) {
     .from(schema.planPosts)
     .where(and(inArray(schema.planPosts.businessId, active.map((a) => a.id)), ne(schema.planPosts.status, "skipped")))
     .groupBy(schema.planPosts.businessId);
-  let made = 0;
-  for (const a of active) {
-    if (made >= limit) break;
+  const ending = active.filter((a) => {
     const last = ends.find((e) => e.biz === a.id)?.last;
     // Only a plan that has posts and ends within a week gets its next month.
-    if (!last || new Date(last) > soon) continue;
+    return !!last && new Date(last) <= soon;
+  });
+  const access = await accessMap(ending.map((a) => a.id));
+  let made = 0;
+  for (const a of ending) {
+    if (made >= limit) break;
+    const may = access.get(a.id);
+    // No next month for one that is over, or that ends before the next month would begin.
+    if (!may?.allowed || (may.visualsUntil && may.visualsUntil <= soon)) continue;
     try {
       if (await createMonthlyPlan(a.id, { onlyIfEndsBefore: soon })) made++;
     } catch {}

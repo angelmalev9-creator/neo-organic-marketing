@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { designPostVisual, nextVisualToDesign } from "@/lib/plan";
+import { designPostVisual, mayDraw, nextVisualToDesign } from "@/lib/plan";
 import type { PosterSpec } from "@/lib/design/style";
 import { errorText, ownedFromRequest } from "../_auth";
 
@@ -20,6 +20,7 @@ export async function POST(request: Request) {
         .from(schema.planPosts)
         .where(and(eq(schema.planPosts.id, postId), eq(schema.planPosts.businessId, r.business.id)));
       if (!post) return Response.json({ error: "Няма такава публикация." }, { status: 404 });
+      await mayDraw(post.id);
       const spec = (post.design as { spec?: PosterSpec } | null)?.spec;
       opts = { variant: post.visualAttempts, avoid: spec?.layout ?? "" };
       // A new Reel starts from a new script, new scenes and a new voice.

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
+import { accessFor } from "@/lib/billing";
 import { requireBusiness } from "@/lib/business";
 import { localDate } from "@/lib/schedule";
 import type { PosterSpec } from "@/lib/design/style";
@@ -34,6 +35,9 @@ export default async function PlanPostPage({ params }: { params: Promise<{ id: s
     .from(schema.planPosts)
     .where(and(eq(schema.planPosts.id, id), eq(schema.planPosts.businessId, b.id)));
   if (!p) notFound();
+  const access = await accessFor(b.id);
+  // Without a trial or a subscription, and for posts after their end, nothing new is drawn.
+  const mayDraw = access.allowed && (!access.visualsUntil || p.scheduledAt < access.visualsUntil);
   const spec = (p.design as { spec?: PosterSpec } | null)?.spec;
   const heroNote = (p.design as { hero?: { error?: string } } | null)?.hero;
   const locked = ["publishing", "published"].includes(p.status);
@@ -69,6 +73,13 @@ export default async function PlanPostPage({ params }: { params: Promise<{ id: s
                       <span className="text-sm font-medium text-ink-2">{p.visualStatus === "failed" ? (p.format === "video" ? "Видеото не стана" : "Визията не стана") : "Няма визия"}</span>
                       {p.visualError && <span className="max-w-xs text-xs text-danger">{p.visualError}</span>}
                     </>
+                  ) : !mayDraw ? (
+                    <>
+                      <span className="max-w-[240px] text-sm font-medium text-ink-2">{access.plan ? "Рисува се с началото на следващия платен месец" : "Рисува се, щом изберете план"}</span>
+                      <Link href="/dashboard/billing" className="press rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover">
+                        Абонамент
+                      </Link>
+                    </>
                   ) : (
                     <PostWorker businessId={b.id} postId={p.id} video={p.format === "video"} />
                   )}
@@ -78,7 +89,7 @@ export default async function PlanPostPage({ params }: { params: Promise<{ id: s
           </div>
           {!locked && (
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <VisualAgain businessId={b.id} postId={p.id} label={p.format === "video" ? (p.videoUrl ? "Ново видео" : "Направи видеото") : p.imageUrl ? "Нова визия" : "Нарисувай визията"} />
+              {mayDraw && <VisualAgain businessId={b.id} postId={p.id} label={p.format === "video" ? (p.videoUrl ? "Ново видео" : "Направи видеото") : p.imageUrl ? "Нова визия" : "Нарисувай визията"} />}
               {(p.videoUrl || p.imageUrl) && (
                 <a href={p.videoUrl ?? p.imageUrl ?? undefined} download className={btnGhostCls}>
                   Свали

@@ -286,7 +286,41 @@ export const planPosts = pgTable(
   (t) => [index("plan_posts_business_idx").on(t.businessId, t.scheduledAt), index("plan_posts_due_idx").on(t.status, t.scheduledAt)],
 );
 
+/** A business's subscription as Stripe last reported it. Test and live ones are kept apart by `livemode`. */
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    id: text("id").primaryKey(), // sub_…
+    businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    livemode: boolean("livemode").notNull().default(false),
+    customerId: text("customer_id").notNull().default(""),
+    // basic | daily (lib/plans.ts)
+    plan: text("plan").notNull(),
+    // Stripe's own status: trialing | active | past_due | unpaid | canceled | incomplete | …
+    status: text("status").notNull(),
+    periodStart: timestamp("period_start", { withTimezone: true }),
+    periodEnd: timestamp("period_end", { withTimezone: true }),
+    // Set when the owner has cancelled: the plan runs until then.
+    cancelAt: timestamp("cancel_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("subscriptions_business_idx").on(t.businessId, t.livemode), index("subscriptions_user_idx").on(t.userId, t.livemode)],
+);
+
+/** What the app has created in the Stripe account behind a key: prices, customer portal, webhook. */
+export const billingSetup = pgTable("billing_setup", {
+  key: text("key").primaryKey(),
+  livemode: boolean("livemode").notNull().default(false),
+  prices: jsonb("prices").$type<Record<string, string>>().notNull().default({}),
+  portalId: text("portal_id").notNull().default(""),
+  webhookId: text("webhook_id").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type User = typeof users.$inferSelect;
+export type Subscription = typeof subscriptions.$inferSelect;
 export type PlanPost = typeof planPosts.$inferSelect;
 export type Business = typeof businesses.$inferSelect;
 export type Folder = typeof folders.$inferSelect;

@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { db, schema } from "./db";
 import type { Business, Connection, ContentItem, Publication } from "./db/schema";
+import { accessMap } from "./billing";
 import { decrypt, encrypt } from "./crypto";
 import { CHANNELS } from "./channels";
 import { PUBLISH_KINDS } from "./channel-labels";
@@ -132,6 +133,7 @@ export async function runDue(now = new Date(), budgetMs = 200_000) {
     .orderBy(schema.contentItems.nextRunAt)
     .limit(25);
 
+  const access = await accessMap(due.map((d) => d.biz.id), now);
   const summary = { claimed: 0, published: 0, processing: 0, failed: 0, skipped: 0 };
   for (const { item, biz } of due) {
     if (Date.now() - started > budgetMs) break;
@@ -143,6 +145,8 @@ export async function runDue(now = new Date(), budgetMs = 200_000) {
       .where(and(eq(schema.contentItems.id, item.id), eq(schema.contentItems.active, true), lte(schema.contentItems.nextRunAt, now)))
       .returning({ id: schema.contentItems.id });
     if (!claimed.length) continue;
+    // Without a trial or a subscription its turn passes and nothing goes out.
+    if (!access.get(biz.id)?.allowed) continue;
     summary.claimed++;
     for (const conn of await targetsFor(item.id)) {
       if (!(await cooldownAllows(item, conn, now))) {

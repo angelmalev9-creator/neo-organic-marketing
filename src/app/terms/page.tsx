@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal-page";
+import { euro, PLANS } from "@/lib/plans";
+import { TRIAL_DAYS } from "@/lib/trial";
 
 export const metadata: Metadata = { title: "Условия за ползване | NEO Social Pro" };
 
@@ -13,6 +15,17 @@ export default function TermsPage() {
         <li>Спазвате правилата на всяка платформа (Facebook, Instagram, YouTube).</li>
         <li>Не ползвате системата за спам или за съобщения до хора, които не са се съгласили да ги получават.</li>
         <li>Можем да спрем акаунт, който нарушава тези условия.</li>
+      </ul>
+      <h2>Пробен период и абонамент</h2>
+      <ul>
+        <li>Всеки нов акаунт има {TRIAL_DAYS} безплатни дни. За тях не се иска карта.</li>
+        <li>
+          След това всеки бизнес има свой план: „{PLANS.basic.name}“ за {euro(PLANS.basic.cents)} на месец или „{PLANS.daily.name}“ за {euro(PLANS.daily.cents)} на месец.
+        </li>
+        <li>Абонаментът се подновява всеки месец, докато не го откажете. Отказвате по всяко време от страница „Абонамент“ и планът работи до края на платения месец.</li>
+        <li>Плащанията минават през Stripe.</li>
+        <li>Без абонамент след пробния период AI спира да прави и да публикува съдържание. Вече направеното остава в акаунта ви.</li>
+        <li>Ако променим цена, ви пишем предварително и тя важи от следващ месец.</li>
       </ul>
       <p>Поверителност: вижте <a className="underline" href="/privacy">Политиката за поверителност</a>.</p>
     </LegalPage>

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { BIZ_COOKIE, ownedBusiness } from "@/lib/business";
+import { mayAddBusiness, requireAccess, TRIAL_BUSINESSES } from "@/lib/billing";
 import { analyzeBusiness, captionForVideo, generatePosts } from "@/lib/ai";
 import { computeNextRun } from "@/lib/schedule";
 import { publishItemNow, refreshStats } from "@/lib/publisher";
@@ -31,6 +32,7 @@ export async function createBusiness(_: FormState, form: FormData): Promise<Form
   const user = await requireUser();
   const parsed = BizSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!(await mayAddBusiness(user))) return { error: `Без абонамент можете да имате до ${TRIAL_BUSINESSES} бизнеса. Изберете план за някой от тях, за да добавите още.` };
   const [b] = await db.insert(schema.businesses).values({ ...parsed.data, userId: user.id }).returning();
   (await cookies()).set(BIZ_COOKIE, b.id, { path: "/", maxAge: 60 * 60 * 24 * 365 });
   // The plan page starts at once: AI learns the business and writes the month.
@@ -59,8 +61,9 @@ export async function updateBusiness(_: FormState, form: FormData): Promise<Form
 export async function runAnalysis(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
   const b = await ownedBusiness(user.id, String(form.get("businessId")));
-  await db.update(schema.businesses).set({ analysisStatus: "running", analysisError: null }).where(eq(schema.businesses.id, b.id));
   try {
+    await requireAccess(b.id);
+    await db.update(schema.businesses).set({ analysisStatus: "running", analysisError: null }).where(eq(schema.businesses.id, b.id));
     const analysis = await analyzeBusiness(b.websiteUrl, b.name, b.language);
     await db
       .update(schema.businesses)
@@ -80,6 +83,7 @@ export async function generatePostsAction(_: FormState, form: FormData): Promise
   const b = await ownedBusiness(user.id, String(form.get("businessId")));
   if (!b.analysis) return { error: "Първо пуснете анализа на сайта." };
   try {
+    await requireAccess(b.id);
     const posts = await generatePosts(b.analysis, b.name, b.language, Number(form.get("count") ?? 8));
     if (posts.length) await db.insert(schema.generatedPosts).values(posts.map((p) => ({ ...p, businessId: b.id })));
     revalidatePath("/dashboard/business");
@@ -257,6 +261,7 @@ export async function generateCaptionAction(_: FormState, form: FormData): Promi
   const user = await requireUser();
   const { item, business } = await ownedItem(user.id, String(form.get("itemId")));
   try {
+    await requireAccess(business.id);
     const caption = await captionForVideo(business.analysis ?? null, business.name, business.language, item.title);
     await db.update(schema.contentItems).set({ caption }).where(eq(schema.contentItems.id, item.id));
     revalidatePath(`/dashboard/content/${item.folderId}`);
@@ -279,6 +284,11 @@ export async function applyGeneratedPost(form: FormData) {
 export async function publishNowAction(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
   const { item, business } = await ownedItem(user.id, String(form.get("itemId")));
+  try {
+    await requireAccess(business.id);
+  } catch (e) {
+    return { error: msg(e) };
+  }
   const res = await publishItemNow(item, business);
   revalidatePath(`/dashboard/content/${item.folderId}`);
   if (!res.length) return { error: "Няма избрани канали за този файл." };

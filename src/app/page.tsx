@@ -9,6 +9,8 @@ import { ApproveStack } from "@/components/landing/approve-stack";
 import { SiteHeader } from "@/components/landing/site-header";
 import { SiteInput } from "@/components/landing/site-input";
 import { TRIAL_DAYS } from "@/lib/trial";
+import { euro, PLANS } from "@/lib/plans";
+import { PlanCards } from "@/components/billing/plan-cards";
 import { StickyTrial } from "@/components/landing/sticky-trial";
 import { AutopilotVisual, PlanVisual, ResultsVisual } from "@/components/landing/step-visuals";
 import { ScanStory } from "@/components/landing/scan-story";
@@ -89,7 +91,11 @@ const FAQ = [
   },
   {
     q: "Има ли безплатен период?",
-    a: `Да, ${TRIAL_DAYS} дни безплатно и без карта. Пробвате всичко: AI профила, плана за месеца, визиите, видеата и публикуването.`,
+    a: `Да, ${TRIAL_DAYS} дни безплатно и без карта. Пробвате всичко: AI профила, плана за месеца, визиите, видеата и публикуването. Без карта няма как да ви таксуваме: ако не изберете план, публикуването спира, а всичко ви остава запазено.`,
+  },
+  {
+    q: "Колко струва след това?",
+    a: `„${PLANS.basic.name}“ е ${euro(PLANS.basic.cents)} на месец за до 4 публикации на седмица. „${PLANS.daily.name}“ е ${euro(PLANS.daily.cents)} на месец за публикация всеки ден. Плаща се за всеки бизнес отделно и се отказвате по всяко време.`,
   },
   {
     q: "Колко време отнема да започна?",
@@ -255,6 +261,30 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* ================= PRICING ================= */}
+      <section id="pricing" className="scroll-mt-16 border-t border-line bg-canvas/60 px-5 py-28 sm:py-32">
+        <div className="mx-auto max-w-4xl">
+          <Reveal className="mx-auto max-w-2xl text-center">
+            <h2 className="text-[34px] font-semibold leading-[1.08] tracking-[-0.04em] text-ink sm:text-[50px]">
+              Цял месец публикации.
+              <br />
+              <span className="text-subtle">От {euro(PLANS.basic.cents)}.</span>
+            </h2>
+            <p className="mt-5 text-[17px] leading-relaxed text-muted">Първите {TRIAL_DAYS} дни са безплатни и без карта. После избирате план за бизнеса си.</p>
+          </Reveal>
+          <Reveal delay={100} className="mt-14">
+            <PlanCards
+              action={(p, dark) => (
+                <Link href="/register" className={`press flex w-full items-center justify-center rounded-full px-5 py-3 text-[15px] font-semibold ${dark ? "bg-primary text-on-primary hover:bg-primary-hover" : "bg-ink text-white hover:bg-black"}`}>
+                  Пробвай безплатно {TRIAL_DAYS} дни
+                </Link>
+              )}
+              note={() => "Без карта. Отказвате по всяко време."}
+            />
+          </Reveal>
+        </div>
+      </section>
+
       {/* ================= FAQ ================= */}
       <section id="faq" className="scroll-mt-16 border-t border-line bg-white px-5 py-28 sm:py-32">
         <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-[1fr_1.4fr]">
@@ -312,6 +342,7 @@ export default async function Home() {
           <Brand />
           <div className="flex flex-wrap gap-x-6 gap-y-2 whitespace-nowrap">
             <a href="#how" className="hover:text-ink">Как работи</a>
+            <a href="#pricing" className="hover:text-ink">Цени</a>
             <a href="#faq" className="hover:text-ink">Въпроси</a>
             <Link href="/privacy" className="hover:text-ink">Поверителност</Link>
             <Link href="/terms" className="hover:text-ink">Условия</Link>

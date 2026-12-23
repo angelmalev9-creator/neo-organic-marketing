@@ -4,6 +4,7 @@ import { and, eq, gt, inArray } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { ownedBusiness } from "@/lib/business";
+import { accessFor } from "@/lib/billing";
 import { approvePlan, approvePost, moreLikeThis, redrawPostVisual, redrawUpcoming, storeLogo } from "@/lib/plan";
 import { findLogo, logoFromUpload } from "@/lib/design/logo";
 import { isAvif, isJpegFile, isWebp, toPng } from "@/lib/design/webp";
@@ -32,11 +33,12 @@ function refresh(postId?: string) {
 export async function savePlanSettings(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
   const b = await ownedBusiness(user.id, String(form.get("businessId")));
-  const perWeek = Math.min(7, Math.max(1, Number(form.get("postsPerWeek")) || 4));
+  const { limits } = await accessFor(b.id);
+  const perWeek = Math.min(limits.postsPerWeek, Math.max(1, Number(form.get("postsPerWeek")) || 4));
   const time = String(form.get("time") ?? "10:00");
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { error: "Въведете час във формат 10:00." };
   const targets = form.getAll("target").map(String);
-  const videos = Math.min(perWeek, Math.max(0, Number(form.get("videosPerWeek")) || 0));
+  const videos = Math.min(perWeek, limits.videosPerWeek, Math.max(0, Number(form.get("videosPerWeek")) || 0));
   await db
     .update(schema.businesses)
     .set({ planPostsPerWeek: perWeek, planVideosPerWeek: videos, planTime: time, planAutoApprove: form.get("autoApprove") === "on", planNetworks: targets })

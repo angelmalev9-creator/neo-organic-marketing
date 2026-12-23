@@ -6,26 +6,26 @@ import { TRIAL_DAYS } from "@/lib/trial";
 
 /**
  * Phones: the "try it free" button stays at the bottom of the screen once the hero's button has
- * scrolled away, and steps aside while the last call to action (with its own button) is on screen.
+ * scrolled away, and steps aside while the prices or the last call to action (with their own buttons) are on screen.
  */
 export function StickyTrial() {
   const [show, setShow] = useState(false);
   useEffect(() => {
     const hero = document.getElementById("hero-cta");
-    const last = document.getElementById("final-cta");
+    const own = ["pricing", "final-cta"].map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
     if (!hero || typeof IntersectionObserver === "undefined") return;
-    const seen = new Map<Element, boolean>([[hero, true], ...(last ? [[last, false] as [Element, boolean]] : [])]);
+    const seen = new Map<Element, boolean>([[hero, true]]);
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) seen.set(e.target, e.isIntersecting);
-        // Only below the hero (not above it), and not while the last section shows its own button.
+        // Only below the hero (not above it), and not while a section shows its own button.
         const pastHero = !seen.get(hero) && hero.getBoundingClientRect().bottom < 0;
-        setShow(pastHero && !(last && seen.get(last)));
+        setShow(pastHero && !own.some((el) => seen.get(el)));
       },
       { threshold: 0 },
     );
     io.observe(hero);
-    if (last) io.observe(last);
+    own.forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, []);
   return (

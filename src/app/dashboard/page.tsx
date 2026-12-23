@@ -2,10 +2,13 @@ import Link from "next/link";
 import { and, asc, desc, eq, gte } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireBusiness } from "@/lib/business";
-import { PLAN_KINDS, planTargets, VISUALS_AHEAD_DAYS } from "@/lib/plan";
+import { accessFor } from "@/lib/billing";
+import { openDays, PLAN_KINDS, planTargets, VISUALS_AHEAD_DAYS } from "@/lib/plan";
+import { PLANS, type Access } from "@/lib/plans";
 import type { Business, Connection, PlanPost } from "@/lib/db/schema";
 import { approveAll, savePlanSettings, toggleAutopilot } from "@/app/actions/plan";
 import { ActionForm } from "@/components/action-form";
+import { LockedPlan } from "@/components/billing/locked";
 import { PlanRunner } from "@/components/plan/plan-runner";
 import { VisualWorker } from "@/components/plan/visual-worker";
 import { PlanStatus } from "@/components/plan/plan-status";
@@ -23,8 +26,9 @@ export const maxDuration = 300;
 export default async function PlanHome({ searchParams }: { searchParams: Promise<{ review?: string }> }) {
   const [{ business: b }, { review }] = await Promise.all([requireBusiness(), searchParams]);
   const learned = !!(b.analysis && b.brand);
+  const access = await accessFor(b.id);
 
-  if (!learned) return <LearnStage b={b} />;
+  if (!learned) return access.allowed ? <LearnStage b={b} /> : <Locked b={b} access={access} />;
 
   const since = planSince();
   const [posts, conns, targets, published] = await Promise.all([
@@ -55,7 +59,7 @@ export default async function PlanHome({ searchParams }: { searchParams: Promise
       .orderBy(desc(schema.planPosts.publishedAt))
       .limit(400),
   ]);
-  if (!posts.length) return <CreateStage b={b} />;
+  if (!posts.length) return access.allowed ? <CreateStage b={b} /> : <Locked b={b} access={access} />;
 
   const now = new Date();
   const plan = posts.filter((p) => p.status !== "skipped" || p.scheduledAt > now);
@@ -67,8 +71,10 @@ export default async function PlanHome({ searchParams }: { searchParams: Promise
     .filter((p) => p.visualStatus === "done" && p.imageUrl)
     .map((p) => ({ id: p.id, topic: p.topic, pillar: p.pillar, caption: p.caption, imageUrl: p.imageUrl!, videoUrl: p.videoUrl, at: p.scheduledAt.toISOString(), passed: p.scheduledAt <= now }));
   // Visuals are made for the next five weeks; later posts get theirs as their time comes nearer.
-  const horizon = Date.now() + VISUALS_AHEAD_DAYS * 86400_000;
+  // In the free days only those before the end are drawn.
+  const horizon = Math.min(Date.now() + VISUALS_AHEAD_DAYS * 86400_000, access.visualsUntil?.getTime() ?? Infinity);
   const near = posts.filter((p) => ["draft", "approved"].includes(p.status) && p.scheduledAt.getTime() < horizon);
+  const after = access.state === "trial" || access.state === "trialing" ? posts.filter((p) => ["draft", "approved"].includes(p.status) && p.visualStatus !== "done" && p.scheduledAt.getTime() >= horizon).length : 0;
   const pending = near.filter((p) => p.visualStatus !== "done").length;
   const withVisual = near.length;
   const next = posts.find((p) => p.status === "approved" && p.scheduledAt > new Date());
@@ -76,6 +82,23 @@ export default async function PlanHome({ searchParams }: { searchParams: Promise
   const previewWhen = new Intl.DateTimeFormat("bg-BG", { timeZone: b.timezone, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(preview.scheduledAt);
   // Only what is switched on: the chosen Facebook Page, its Instagram and YouTube.
   const metaConns = conns.filter((c) => PLAN_KINDS.includes(c.kind) && c.enabled);
+
+  if (!access.allowed) {
+    // Nothing runs and nothing is lost: what is ready, what went out, the calendar, and the way back.
+    const ready = posts.filter((p) => ["draft", "approved"].includes(p.status) && p.visualStatus === "done" && p.imageUrl);
+    return (
+      <>
+        <PageHeader title="Вашият план" subtitle={`Планът на ${b.name} е спрян. Нищо не излиза, докато не изберете абонамент.`} />
+        <LockedPlan businessId={b.id} access={access} timezone={b.timezone} ready={ready.length} images={ready.map((p) => p.imageUrl!)} />
+        <PlanResults businessId={b.id} timezone={b.timezone} posts={published} />
+        <h2 className="mb-4 text-[22px] font-semibold tracking-tight text-ink">Запазените публикации</h2>
+        <PlanGrid posts={plan} timezone={b.timezone} />
+      </>
+    );
+  }
+  // Days without a post, after moving to a busier plan or taking posts out.
+  const perWeek = Math.min(b.planPostsPerWeek, access.limits.postsPerWeek);
+  const gaps = openDays({ ...b, planPostsPerWeek: perWeek }, posts.filter((p) => p.status !== "skipped" && p.scheduledAt > now).map((p) => p.scheduledAt), now);
 
   return (
     <>
@@ -136,6 +159,28 @@ export default async function PlanHome({ searchParams }: { searchParams: Promise
             </div>
           )}
           <VisualWorker businessId={b.id} pending={pending} total={withVisual} />
+          {gaps >= 4 && (
+            <div className="mb-6 rounded-2xl bg-surface p-5 shadow-card ring-1 ring-black/[0.04]">
+              <p className="mb-4 text-[15px] leading-relaxed text-ink-2">
+                <span className="font-semibold text-ink">{gaps} дни в плана са без публикация.</span> Настройката ви е за {perWeek === 7 ? "публикация всеки ден" : `${perWeek} публикации на седмица`}. AI може да ги допише още сега.
+              </p>
+              <PlanRunner businessId={b.id} steps={["fill"]} label="Попълни свободните дни" />
+            </div>
+          )}
+          {after > 0 && (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-primary-soft px-5 py-4 ring-1 ring-primary/20">
+              <p className="min-w-0 flex-1 basis-64 text-[14.5px] leading-relaxed text-ink">
+                <span className="font-semibold">Още {after === 1 ? "една публикация е написана" : `${after} публикации са написани`}.</span>{" "}
+                {after === 1 ? "Визията ѝ се рисува" : "Визиите им се рисуват"}
+                {access.state === "trialing" ? " с началото на платения месец." : ", щом изберете план."}
+              </p>
+              {access.state === "trial" && (
+                <Link href="/dashboard/billing" className="press rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover">
+                  Избери план
+                </Link>
+              )}
+            </div>
+          )}
         </div>
         <div className="lg:sticky lg:top-10">
           <Link href={`/dashboard/plan/${preview.id}`} className="block transition-transform duration-500 ease-out-expo hover:-translate-y-1">
@@ -166,7 +211,7 @@ export default async function PlanHome({ searchParams }: { searchParams: Promise
       </details>
 
       <div className="mt-10 grid gap-6 lg:grid-cols-2">
-        <PlanSettings b={b} conns={metaConns} />
+        <PlanSettings b={b} conns={metaConns} access={access} />
         <Card title={<IconTitle tone="green" icon={<IconCalendar size={18} />}>Следващият месец</IconTitle>}>
           <p className="mb-4 text-sm leading-relaxed text-muted">
             Седмица преди края на плана AI сам пише следващия месец{b.planAutoApprove ? " и го пуска." : ". Ще го видите тук за одобрение."} Ако искате, можете да го добавите още сега.
@@ -194,6 +239,16 @@ function StageCard({ eyebrow, title, text, accent, children }: { eyebrow: string
         <div className="mt-8">{children}</div>
       </div>
     </div>
+  );
+}
+
+/** A business without a trial or a subscription that has no plan yet. */
+function Locked({ b, access }: { b: Business; access: Access }) {
+  return (
+    <>
+      <PageHeader title={b.name} subtitle="AI започва, щом изберете план: научава бизнеса от сайта, пише месеца и рисува визиите." />
+      <LockedPlan businessId={b.id} access={access} timezone={b.timezone} />
+    </>
   );
 }
 
@@ -298,7 +353,8 @@ function PostCard({ p, timezone }: { p: PlanPost; timezone: string }) {
 }
 
 // ------------------------------------------------------------------ settings
-function PlanSettings({ b, conns }: { b: Business; conns: Connection[] }) {
+function PlanSettings({ b, conns, access }: { b: Business; conns: Connection[]; access: Access }) {
+  const { postsPerWeek, videosPerWeek } = access.limits;
   const chosen = new Set(b.planNetworks ?? []);
   return (
     <Card title={<IconTitle tone="blue" icon={<IconBroadcast size={18} />}>Настройки на плана</IconTitle>}>
@@ -307,8 +363,8 @@ function PlanSettings({ b, conns }: { b: Business; conns: Connection[] }) {
         <div className="grid grid-cols-2 gap-3">
           <label className="block text-sm">
             <span className="mb-1.5 block font-medium text-ink-2">Публикации седмично</span>
-            <select name="postsPerWeek" defaultValue={String(b.planPostsPerWeek)} className={`${selectCls} w-full`}>
-              {[2, 3, 4, 5, 6, 7].map((n) => (
+            <select name="postsPerWeek" defaultValue={String(Math.min(b.planPostsPerWeek, postsPerWeek))} className={`${selectCls} w-full`}>
+              {[2, 3, 4, 5, 6, 7].filter((n) => n <= postsPerWeek).map((n) => (
                 <option key={n} value={n}>
                   {n}
                 </option>
@@ -321,8 +377,8 @@ function PlanSettings({ b, conns }: { b: Business; conns: Connection[] }) {
           </label>
           <label className="col-span-2 block text-sm">
             <span className="mb-1.5 block font-medium text-ink-2">От тях видеа (Reels с глас и субтитри)</span>
-            <select name="videosPerWeek" defaultValue={String(b.planVideosPerWeek)} className={`${selectCls} w-full`}>
-              {[0, 1, 2, 3].map((n) => (
+            <select name="videosPerWeek" defaultValue={String(Math.min(b.planVideosPerWeek, videosPerWeek))} className={`${selectCls} w-full`}>
+              {[0, 1, 2, 3].filter((n) => n <= videosPerWeek).map((n) => (
                 <option key={n} value={n}>
                   {n === 0 ? "без видеа" : `${n} седмично`}
                 </option>
@@ -330,6 +386,14 @@ function PlanSettings({ b, conns }: { b: Business; conns: Connection[] }) {
             </select>
           </label>
         </div>
+        {access.plan === "basic" && access.mode === "live" && (
+          <p className="text-[13px] text-muted">
+            „{PLANS.basic.name}“ включва до {PLANS.basic.limits.postsPerWeek} публикации и {PLANS.basic.limits.videosPerWeek} видео седмично.{" "}
+            <Link href="/dashboard/billing" className="font-medium text-primary-ink">
+              Мини на „{PLANS.daily.name}“
+            </Link>
+          </p>
+        )}
         {conns.length > 0 && (
           <div className="text-sm">
             <span className="mb-1.5 block font-medium text-ink-2">Къде да излизат</span>

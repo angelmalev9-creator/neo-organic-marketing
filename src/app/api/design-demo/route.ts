@@ -9,6 +9,9 @@ import { reelCoverJpeg } from "@/lib/video/cover";
 import { refreshPictures, resolvePageChoice } from "@/lib/page-choice";
 import { and, asc, count, eq, gt, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
+import { accessFor, checkoutUrl, ensureSetup, portalUrl, syncSubscription } from "@/lib/billing";
+import { PLANS } from "@/lib/plans";
+import { billingMode, stripe } from "@/lib/stripe";
 import { buildReelAssets, renderReel, type ReelAssets } from "@/lib/video/reel";
 
 const blobUpload = async (pathname: string, data: Buffer, contentType: string) => (await put(pathname, data, { access: "public", contentType, addRandomSuffix: true })).url;
@@ -24,6 +27,57 @@ async function videoDemo(q: URLSearchParams) {
   const assets = (await (await fetch(q.get("assets") ?? "")).json()) as ReelAssets;
   const r = await renderReel({ postId: slug, bizId: "samples", assets, brand: { name: q.get("brand") ?? "", accent: q.get("accent") ?? "#2f6fed", website: q.get("web") ?? "", phone: q.get("phone") ?? "" }, upload: blobUpload });
   return Response.json(r);
+}
+
+/**
+ * The whole life of a subscription in Stripe's test mode, on a made-up account that is removed at
+ * the end: payment page, a paid plan, the bigger plan, cancelling at the end of the month, the end.
+ */
+async function billingCycle() {
+  if (billingMode() !== "test") return Response.json({ mode: billingMode(), error: "only with a test key" }, { status: 409 });
+  const steps: Record<string, unknown> = {};
+  const setup = await ensureSetup();
+  steps.setup = { prices: setup.prices, portal: setup.portalId, webhook: setup.webhookId || "(only on the real site)" };
+  const tag = `billing-test-${Date.now()}`;
+  const [user] = await db.insert(schema.users).values({ email: `${tag}@example.com`, name: "Тест", passwordHash: "-" }).returning();
+  let customer = "";
+  const team = process.env.BILLING_TEAM;
+  try {
+    process.env.BILLING_TEAM = `${team ?? ""},${user.email}`;
+    const [biz] = await db.insert(schema.businesses).values({ userId: user.id, name: "Тестов бизнес", websiteUrl: "https://example.com" }).returning();
+    const look = async () => {
+      const a = await accessFor(biz.id);
+      return { state: a.state, plan: a.plan, ends: a.sub?.cancelAt ?? null, next: a.sub?.periodEnd ?? null };
+    };
+    steps.checkoutBasic = (await checkoutUrl(user, biz, "basic")).slice(0, 48);
+    steps.checkoutDaily = (await checkoutUrl(user, biz, "daily")).slice(0, 48);
+    const c = await stripe<{ id: string }>("POST", "customers", { email: user.email, name: "NEO Social Pro test", payment_method: "pm_card_visa", invoice_settings: { default_payment_method: "pm_card_visa" } });
+    customer = c.id;
+    const meta = { app: "neo-social-pro", business_id: biz.id, user_id: user.id, plan: "basic" };
+    const sub = await stripe<{ id: string; status: string; items: { data: { id: string }[] } }>("POST", "subscriptions", { customer, items: [{ price: setup.prices.basic }], metadata: meta, description: biz.name });
+    await syncSubscription(sub.id);
+    steps.paid = await look();
+    const inv = await stripe<{ data: { amount_paid: number; currency: string; status: string }[] }>("GET", "invoices", { customer, limit: 3 });
+    steps.invoice = inv.data.map((i) => `${i.amount_paid} ${i.currency} ${i.status}`);
+    steps.portal = (await portalUrl(user, biz)).slice(0, 40);
+    await stripe("POST", `subscriptions/${sub.id}`, { items: [{ id: sub.items.data[0].id, price: setup.prices.daily }], proration_behavior: "always_invoice" });
+    await syncSubscription(sub.id);
+    steps.bigger = await look();
+    await stripe("POST", `subscriptions/${sub.id}`, { cancel_at_period_end: true });
+    await syncSubscription(sub.id);
+    steps.cancelled = await look();
+    await stripe("DELETE", `subscriptions/${sub.id}`);
+    await syncSubscription(sub.id);
+    steps.ended = await look();
+    steps.amounts = [PLANS.basic.cents, PLANS.daily.cents];
+    return Response.json({ ok: true, steps });
+  } catch (e) {
+    return Response.json({ ok: false, steps, error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+  } finally {
+    process.env.BILLING_TEAM = team;
+    await db.delete(schema.users).where(eq(schema.users.id, user.id));
+    if (customer) await stripe("DELETE", `customers/${customer}`).catch(() => {});
+  }
 }
 
 async function demoLogo(url: string | null) {
@@ -82,6 +136,7 @@ async function aiDemo(q: URLSearchParams) {
 export async function GET(request: Request) {
   if (process.env.VERCEL_ENV === "production") return new Response("Not found", { status: 404 });
   const q = new URL(request.url).searchParams;
+  if (q.get("billing") === "cycle") return billingCycle();
   if (q.get("queue")) {
     // Which visuals of a business are still to be made, and where they stand (preview only).
     const rows = await db

@@ -27,6 +27,7 @@ export function SiteHeader() {
           <a href="#how" className="transition-colors hover:text-ink">Как работи</a>
           <a href="#plan" className="transition-colors hover:text-ink">Планът</a>
           <a href="#features" className="transition-colors hover:text-ink">Възможности</a>
+          <a href="#pricing" className="transition-colors hover:text-ink">Цени</a>
           <a href="#faq" className="transition-colors hover:text-ink">Въпроси</a>
         </nav>
         <div className="flex items-center gap-1.5">

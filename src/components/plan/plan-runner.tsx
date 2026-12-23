@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { btnCls } from "@/components/ui";
 
-type Step = "learn" | "create";
+type Step = "learn" | "create" | "fill";
 const LEARN_STEPS = ["Чета сайта ви", "Проучвам клиентите и нишата", "Взимам цветовете и стила на бранда", "Подреждам какво предлагате"];
 const CREATE_STEPS = ["Избирам темите за месеца", "Пиша текстовете в тона на бранда", "Подреждам датите"];
+const FILL_STEPS = ["Намирам свободните дни", "Пиша текстовете в тона на бранда", "Подреждам датите"];
 
 /**
  * Runs the long AI steps (learning the business, writing the month) one after the other and
@@ -28,7 +29,8 @@ export function PlanRunner({ businessId, steps, autoStart = false, label = "За
       for (const step of steps) {
         setCurrent(step);
         setTick(0);
-        const r = await fetch(`/api/plan/${step}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ businessId }) });
+        const fill = step === "fill";
+        const r = await fetch(`/api/plan/${fill ? "create" : step}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ businessId, fill }) });
         const j = (await r.json().catch(() => ({}))) as { error?: string };
         if (!r.ok) throw new Error(j.error || `Грешка ${r.status}`);
       }
@@ -53,8 +55,8 @@ export function PlanRunner({ businessId, steps, autoStart = false, label = "За
     return () => clearInterval(t);
   }, [running]);
 
-  const list = current === "create" ? CREATE_STEPS : LEARN_STEPS;
-  const per = current === "create" ? 12 : 22;
+  const list = current === "create" ? CREATE_STEPS : current === "fill" ? FILL_STEPS : LEARN_STEPS;
+  const per = current === "learn" ? 22 : 12;
   const at = Math.min(list.length - 1, Math.floor(tick / per));
 
   if (running && current) {
