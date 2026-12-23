@@ -12,6 +12,7 @@ import { db, schema } from "@/lib/db";
 import { accessFor, checkoutUrl, ensureSetup, isTeam, portalUrl, syncSubscription } from "@/lib/billing";
 import { PLANS } from "@/lib/plans";
 import { billingMode, stripe } from "@/lib/stripe";
+import { extendPlans, nextVisualToDesign } from "@/lib/plan";
 import { buildReelAssets, renderReel, type ReelAssets } from "@/lib/video/reel";
 
 const blobUpload = async (pathname: string, data: Buffer, contentType: string) => (await put(pathname, data, { access: "public", contentType, addRandomSuffix: true })).url;
@@ -140,7 +141,7 @@ export async function GET(request: Request) {
   if (q.get("billing")) {
     // How a business stands with this deployment's key, and whether its owner is on the team.
     const [row] = await db.select({ email: schema.users.email }).from(schema.businesses).innerJoin(schema.users, eq(schema.users.id, schema.businesses.userId)).where(eq(schema.businesses.id, q.get("billing") ?? ""));
-    return Response.json({ mode: billingMode(), team: !!row && isTeam(row.email), access: await accessFor(q.get("billing") ?? "") });
+    return Response.json({ mode: billingMode(), team: !!row && isTeam(row.email), access: await accessFor(q.get("billing") ?? ""), next: [await nextVisualToDesign(q.get("billing") ?? ""), await nextVisualToDesign()], extend: q.get("extend") ? await extendPlans(0) : null });
   }
   if (q.get("queue")) {
     // Which visuals of a business are still to be made, and where they stand (preview only).
