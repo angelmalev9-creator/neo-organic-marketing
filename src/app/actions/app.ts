@@ -45,6 +45,7 @@ export async function selectBusiness(form: FormData) {
   await ownedBusiness(user.id, id);
   (await cookies()).set(BIZ_COOKIE, id, { path: "/", maxAge: 60 * 60 * 24 * 365 });
   revalidatePath("/dashboard", "layout");
+  if (form.get("to") === "plan") redirect("/dashboard");
 }
 
 export async function updateBusiness(_: FormState, form: FormData): Promise<FormState> {

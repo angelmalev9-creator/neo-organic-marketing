@@ -1,18 +1,18 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { btnCls } from "@/components/ui";
+import { btnCls, btnGhostCls, panelCls } from "@/components/ui";
 
 type Step = "learn" | "create" | "fill";
-const LEARN_STEPS = ["Чета сайта ви", "Проучвам клиентите и нишата", "Взимам цветовете и стила на бранда", "Подреждам какво предлагате"];
-const CREATE_STEPS = ["Избирам темите за месеца", "Пиша текстовете в тона на бранда", "Подреждам датите"];
-const FILL_STEPS = ["Намирам свободните дни", "Пиша текстовете в тона на бранда", "Подреждам датите"];
+const LEARN_STEPS = ["Четем сайта", "Проучваме клиентите и пазара", "Взимаме логото, цветовете и стила", "Подреждаме какво предлагате"];
+const CREATE_STEPS = ["Избираме темите за месеца", "Пишем текстовете", "Подреждаме датите"];
+const FILL_STEPS = ["Намираме свободните дни", "Пишем текстовете", "Подреждаме датите"];
 
 /**
  * Runs the long AI steps (learning the business, writing the month) one after the other and
  * shows where it is. The sub-steps advance with time: the real work is one request each.
  */
-export function PlanRunner({ businessId, steps, autoStart = false, label = "Започни", compact = false }: { businessId: string; steps: Step[]; autoStart?: boolean; label?: string; compact?: boolean }) {
+export function PlanRunner({ businessId, steps, autoStart = false, label = "Започни", quiet = false }: { businessId: string; steps: Step[]; autoStart?: boolean; label?: string; quiet?: boolean }) {
   const router = useRouter();
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
@@ -61,10 +61,10 @@ export function PlanRunner({ businessId, steps, autoStart = false, label = "За
 
   if (running && current) {
     return (
-      <div className={compact ? "" : "rounded-2xl bg-canvas p-5"}>
+      <div className={`${panelCls} w-full p-5`}>
         <ul className="space-y-3">
           {list.map((s, i) => (
-            <li key={s} className={`flex items-center gap-3 text-[15px] transition-opacity duration-500 ${i > at ? "opacity-40" : ""}`}>
+            <li key={s} className={`flex items-center gap-3 text-[15px] ${i > at ? "opacity-45" : ""}`}>
               {i < at ? (
                 <span className="grid h-6 w-6 place-items-center rounded-full bg-success text-white">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.2 4.2L19 7" /></svg>
@@ -78,16 +78,16 @@ export function PlanRunner({ businessId, steps, autoStart = false, label = "За
             </li>
           ))}
         </ul>
-        <p className="mt-4 text-xs text-subtle">{current === "learn" ? "Обикновено отнема 1–3 минути." : "Около минута."} Можете да оставите страницата отворена.</p>
+        <p className="mt-4 border-t border-edge pt-3.5 text-[14px] text-muted">{current === "learn" ? "Обикновено отнема 1–3 минути." : "Около минута."} Не затваряйте страницата.</p>
       </div>
     );
   }
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <button className={btnCls} onClick={() => void run()} disabled={running}>
+      <button className={quiet ? btnGhostCls : btnCls} onClick={() => void run()} disabled={running}>
         {label}
       </button>
-      {error && <span className="animate-pop-in text-sm font-medium text-danger">{error}</span>}
+      {error && <span className="text-[14.5px] text-danger">{error}</span>}
     </div>
   );
 }

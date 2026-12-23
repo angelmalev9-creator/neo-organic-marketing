@@ -34,9 +34,9 @@ export function ActionForm({
             submit
           )}
         </button>
-        {!pending && state?.error && <span className="animate-pop-in text-sm font-medium text-danger">{state.error}</span>}
+        {!pending && state?.error && <span className="text-[14.5px] text-danger">{state.error}</span>}
         {!pending && state?.ok && (
-          <span className="inline-flex animate-pop-in items-center gap-1.5 text-sm font-medium text-success">
+          <span className="inline-flex items-center gap-1.5 text-[14.5px] text-success">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M5 12.5l4.2 4.2L19 7" />
             </svg>

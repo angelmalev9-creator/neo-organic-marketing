@@ -164,7 +164,7 @@ export default async function FolderPage({ params }: { params: Promise<{ folderI
                       </div>
                     </ActionForm>
                     <div className="flex flex-wrap items-start gap-3 border-t border-line pt-4">
-                      <ActionForm action={generateCaptionAction} submit="✨ AI текст" pendingText="Пише…" buttonClass={btnGhostCls}>
+                      <ActionForm action={generateCaptionAction} submit="Напиши текста" pendingText="Пише…" buttonClass={btnGhostCls}>
                         <input type="hidden" name="itemId" value={item.id} />
                       </ActionForm>
                       {posts.length > 0 && (

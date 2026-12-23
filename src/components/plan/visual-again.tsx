@@ -32,13 +32,13 @@ export function VisualAgain({ businessId, postId, label = "Нова визия" 
         {busy ? (
           <>
             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-            AI рисува (около минута)…
+            Прави се, около минута…
           </>
         ) : (
           label
         )}
       </button>
-      {error && <span className="text-sm text-danger">{error}</span>}
+      {error && <span className="text-[14.5px] text-danger">{error}</span>}
     </div>
   );
 }

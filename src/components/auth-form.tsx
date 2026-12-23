@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, type ReactNode } from "react";
 import Link from "next/link";
 import type { FormState } from "@/app/actions/auth";
 import { btnCls, inputCls } from "./ui";
@@ -13,31 +13,27 @@ export function AuthForm({
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   return (
-    <form action={formAction} className="space-y-3">
-      {mode === "register" && <input name="name" placeholder="Име" autoComplete="name" className={inputCls} required />}
-      <input name="email" type="email" placeholder="Имейл" autoComplete="email" className={inputCls} required />
-      <input
-        name="password"
-        type="password"
-        placeholder="Парола"
-        autoComplete={mode === "register" ? "new-password" : "current-password"}
-        className={inputCls}
-        required
-        minLength={mode === "register" ? 8 : 1}
-      />
-      {state?.error && <p className="animate-pop-in rounded-xl bg-danger-soft px-3 py-2 text-sm font-medium text-danger">{state.error}</p>}
-      <button className={`${btnCls} mt-2 w-full py-3!`} disabled={pending}>
-        {pending ? (
-          <>
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> Момент…
-          </>
-        ) : mode === "login" ? (
-          "Вход"
-        ) : (
-          "Създай акаунт"
-        )}
+    <form action={formAction} className="space-y-4">
+      {mode === "register" && (
+        <Field label="Име">
+          <input name="name" autoComplete="name" className={inputCls} required />
+        </Field>
+      )}
+      <Field label="Имейл">
+        <input name="email" type="email" inputMode="email" autoCapitalize="none" autoComplete="email" className={inputCls} required />
+      </Field>
+      <Field label="Парола" hint={mode === "register" ? "Поне 8 символа" : undefined}>
+        <input name="password" type="password" autoComplete={mode === "register" ? "new-password" : "current-password"} className={inputCls} required minLength={mode === "register" ? 8 : 1} />
+      </Field>
+      {state?.error && (
+        <p role="alert" className="rounded-[10px] bg-danger-soft px-3 py-2.5 text-[14.5px] text-danger">
+          {state.error}
+        </p>
+      )}
+      <button className={`${btnCls} w-full`} disabled={pending}>
+        {pending ? "Момент…" : mode === "login" ? "Вход" : "Създай акаунт"}
       </button>
-      <p className="pt-2 text-center text-sm text-muted">
+      <p className="text-center text-[14.5px] text-muted">
         {mode === "login" ? (
           <>
             Нямате акаунт?{" "}
@@ -55,5 +51,17 @@ export function AuthForm({
         )}
       </p>
     </form>
+  );
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 flex items-baseline justify-between gap-3 text-[14px] font-medium text-ink-2">
+        {label}
+        {hint && <span className="text-[13px] font-normal text-muted">{hint}</span>}
+      </span>
+      {children}
+    </label>
   );
 }

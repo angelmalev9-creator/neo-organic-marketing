@@ -673,13 +673,16 @@ export async function continuePlanReels(limit = 10) {
  * Publishes approved posts whose time has come, at most one per business in a run. A finished post
  * that is over 6 hours late (the service was down, the date was already in the past) moves to the
  * next free day, so several never go out together. One that waited that long for a channel or a
- * visual is skipped. Businesses without a trial or a subscription are left as they are.
+ * visual is skipped. Paused businesses, and those without a trial or a subscription, are left as they are.
  */
 export async function publishDuePlanPosts(now = new Date(), limit = 10) {
   const late = new Date(now.getTime() - 6 * 3600_000);
   const isDue = and(eq(schema.planPosts.status, "approved"), lte(schema.planPosts.scheduledAt, now));
   const waiting = (await db.selectDistinct({ id: schema.planPosts.businessId }).from(schema.planPosts).where(isDue)).map((r) => r.id);
-  const open = [...(await accessMap(waiting, now))].filter(([, a]) => a.allowed).map(([id]) => id);
+  const may = [...(await accessMap(waiting, now))].filter(([, a]) => a.allowed).map(([id]) => id);
+  if (!may.length) return 0;
+  // A paused plan holds its approved posts.
+  const open = (await db.select({ id: schema.businesses.id }).from(schema.businesses).where(and(inArray(schema.businesses.id, may), eq(schema.businesses.planActive, true)))).map((r) => r.id);
   if (!open.length) return 0;
   const due = await db
     .select()

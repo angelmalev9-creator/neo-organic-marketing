@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-const VIDEO_STEPS = ["Пиша сценария", "Рисувам кадрите", "Записвам гласа", "Сглобявам видеото"];
-const IMAGE_STEPS = ["Пиша думите на визията", "Рисувам снимката", "Проверявам я", "Подреждам визията"];
+const VIDEO_STEPS = ["Пишем сценария", "Правим кадрите", "Записваме гласа", "Сглобяваме видеото"];
+const IMAGE_STEPS = ["Пишем заглавието", "Правим снимката", "Проверяваме я", "Подреждаме визията"];
 
 /**
  * Makes this post's visual or video while its page is open (it does not wait in the plan's
@@ -56,7 +56,7 @@ export function PostWorker({ businessId, postId, video }: { businessId: string; 
     <div className="flex flex-col items-center gap-3">
       <ul className="space-y-2 text-left">
         {steps.map((s, i) => (
-          <li key={s} className={`flex items-center gap-2.5 text-[14px] transition-opacity duration-500 ${i > step ? "opacity-40" : ""}`}>
+          <li key={s} className={`flex items-center gap-2.5 text-[14px] ${i > step ? "opacity-45" : ""}`}>
             {i < step ? (
               <span className="grid h-5 w-5 place-items-center rounded-full bg-success text-white">
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
@@ -72,8 +72,8 @@ export function PostWorker({ businessId, postId, video }: { businessId: string; 
           </li>
         ))}
       </ul>
-      <span className="text-xs text-subtle">{video ? "Видеото отнема 2–4 минути." : "Около минута."}</span>
-      {error && <span className="max-w-xs text-center text-xs text-danger">{error}</span>}
+      <span className="text-[13.5px] text-muted">{video ? "Видеото отнема 2–4 минути." : "Около минута."}</span>
+      {error && <span className="max-w-xs text-center text-[13.5px] text-danger">{error}</span>}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { db, schema } from "@/lib/db";
 import { requireBusiness } from "@/lib/business";
 import { refreshStatsAction } from "@/app/actions/app";
 import { CHANNEL_LABELS } from "@/lib/channel-labels";
-import { IconBroadcast, IconVideo } from "@/components/icons";
+import { IconShare, IconVideo } from "@/components/icons";
 import { Card, Empty, PageHeader, Stat, btnGhostCls, fmtNum, IconTitle } from "@/components/ui";
 
 export const maxDuration = 300;
@@ -57,7 +57,7 @@ export default async function StatsPage() {
         <Card title={<IconTitle tone="blue" icon={<IconVideo size={18} />}>По видео</IconTitle>}>
           {byItem.length ? <Table rows={byItem.map((r) => ({ ...r, key: r.id, name: r.title }))} /> : <Empty>Още няма данни.</Empty>}
         </Card>
-        <Card title={<IconTitle tone="green" icon={<IconBroadcast size={18} />}>По канал</IconTitle>}>
+        <Card title={<IconTitle tone="green" icon={<IconShare size={18} />}>По канал</IconTitle>}>
           {byChannel.some((r) => CHANNEL_LABELS[r.kind]) ? (
             <Table rows={byChannel.filter((r) => CHANNEL_LABELS[r.kind]).map((r) => ({ ...r, key: r.id, name: `${CHANNEL_LABELS[r.kind]} · ${r.name}` }))} />
           ) : (

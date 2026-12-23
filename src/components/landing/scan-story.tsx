@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { IconArrowRight, IconCheck, IconGlobe, IconSparkles } from "@/components/icons";
+import { IconArrowRight, IconCheck, IconGlobe, IconScan } from "@/components/icons";
 import { sized } from "@/lib/sample-img";
 
 /* ------------------------------------------------------------------ */
@@ -146,7 +146,7 @@ export function ScanStory() {
       {/* what is happening now, in one line */}
       <div className="flex justify-center bg-white pb-5 sm:pb-7" aria-hidden="true">
         <span key={say} className="inline-flex animate-pop-in items-center gap-2 rounded-full bg-ink px-4 py-2 text-[13.5px] font-medium text-white shadow-pop sm:text-[15px]">
-          {ready ? <IconCheck size={16} strokeWidth={3} className="text-primary" /> : <IconSparkles size={16} className="text-primary" />}
+          {ready ? <IconCheck size={16} strokeWidth={3} className="text-primary" /> : <IconScan size={16} className="text-primary" />}
           {say}
         </span>
       </div>

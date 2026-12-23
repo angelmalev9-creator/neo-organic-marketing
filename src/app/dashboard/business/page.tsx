@@ -1,443 +1,276 @@
 import type { ReactNode } from "react";
-import { requireBusiness } from "@/lib/business";
-import { logoPixels } from "@/lib/design/render";
-import { logoReads, outline, READS, relLum } from "@/lib/design/legible";
-import type { BrandKit } from "@/lib/db/schema";
 import { updateBusiness } from "@/app/actions/app";
 import { findLogoOnSite, redrawAllVisuals, uploadLogo } from "@/app/actions/plan";
 import { ActionForm } from "@/components/action-form";
+import { BusinessMark } from "@/components/business-mark";
+import { IconChevron } from "@/components/icons";
+import { LanguageSelect, TimezoneSelect } from "@/components/locale-fields";
+import { LogoUpload } from "@/components/logo-upload";
 import { PlanRunner } from "@/components/plan/plan-runner";
-import { CountUp } from "@/components/motion";
-import { IconBolt, IconBubble, IconFolder, IconGlobe, IconMegaphone, IconMessage, IconPage, IconSparkles, IconTarget, IconUsers } from "@/components/icons";
-import { Badge, btnGhostCls, fmtDate, inputCls } from "@/components/ui";
+import { btnGhostCls, Card, inputCls, panelCls, Section } from "@/components/ui";
+import { requireBusiness } from "@/lib/business";
+import type { BrandKit } from "@/lib/db/schema";
+import { logoReads, outline, READS, relLum } from "@/lib/design/legible";
+import { logoPixels } from "@/lib/design/render";
 
 export const maxDuration = 300;
 
-// The parts of the profile alternate between the brand's orange, black and a light orange.
-const TONES = {
-  orange: { bg: "#fff0e6", fg: "#c24100", grad: "linear-gradient(135deg,#fe5f04,#ff8a45)" },
-  black: { bg: "#ececea", fg: "#171717", grad: "linear-gradient(135deg,#171717,#4a4a47)" },
-  peach: { bg: "#ffe6d6", fg: "#a83800", grad: "linear-gradient(135deg,#ff8a45,#ffb27d)" },
-} as const;
-type Tone = keyof typeof TONES;
-const ROTATE: Tone[] = ["orange", "black", "peach"];
-
+/** What the posts are written from: the business, its customers and what it offers, its logo and its details. */
 export default async function BusinessPage() {
   const { business: b } = await requireBusiness();
   const a = b.analysis;
   const k = b.brand;
-  const accent = k?.palette.accent || k?.accent || "#fe5f04";
   const host = b.websiteUrl.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
-  const stats: { id: string; label: string; value: number; tone: Tone }[] = [
-    { id: "clients", label: "типа клиенти", value: a?.audience.length ?? 0, tone: "orange" },
-    { id: "offers", label: "продукта и услуги", value: k?.offers.length ?? 0, tone: "black" },
-    { id: "trends", label: "тренда сега", value: a?.trends.length ?? 0, tone: "peach" },
-    { id: "ideas", label: "идеи за постове", value: a?.contentIdeas.length ?? 0, tone: "black" },
-  ];
-  const nav = [
-    a && ["clients", "Клиенти"],
-    a && ["pains", "Болки"],
-    a && ["objections", "Възражения"],
-    a && ["trends", "Трендове"],
-    k?.offers.length && ["offers", "Продукти"],
-    k?.pillars.length && ["pillars", "Теми"],
-    a && ["ideas", "Идеи"],
-    k && ["logo", "Лого"],
-    ["settings", "Данни"],
-  ].filter(Boolean) as [string, string][];
+  const updated = b.analyzedAt ? new Intl.DateTimeFormat("bg-BG", { timeZone: b.timezone, day: "numeric", month: "long", year: "numeric" }).format(b.analyzedAt) : "";
+  const colours = k ? [...new Set([k.palette.accent, k.palette.primary, k.palette.dark, k.palette.light].filter(Boolean))] : [];
+  const known = !!(a || k);
 
   return (
     <>
       {/* ---------------- who the business is ---------------- */}
-      <section className="relative mb-5 animate-fade-up overflow-hidden rounded-[28px] bg-white p-6 shadow-float ring-1 ring-black/[0.05] sm:p-8">
-        <div className="pointer-events-none absolute -right-24 -top-32 h-80 w-80 rounded-full opacity-25 blur-3xl" style={{ background: accent }} />
-        <div className="pointer-events-none absolute -bottom-40 left-1/3 h-72 w-72 rounded-full bg-[#ffb27d] opacity-[0.12] blur-3xl" />
-        <div className="relative flex flex-wrap items-start gap-5">
-          <span className="grid h-[76px] w-[76px] shrink-0 place-items-center overflow-hidden rounded-[22px] bg-white shadow-card ring-1 ring-black/[0.06]">
-            {k?.logoInfo?.url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={k.logoInfo.url} alt="" className="h-[80%] w-[80%] object-contain" />
-            ) : (
-              <span className="grid h-full w-full place-items-center text-[30px] font-semibold text-white" style={{ background: accent }}>
-                {b.name.slice(0, 1).toUpperCase()}
-              </span>
-            )}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-medium text-muted">Какво AI знае за</div>
-            <h1 className="text-[32px] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[40px]">{b.name}</h1>
-            <div className="mt-3 flex flex-wrap gap-2 text-[13px]">
-              {host && (
-                <a href={b.websiteUrl} target="_blank" rel="noreferrer" className="press inline-flex items-center gap-1.5 rounded-full bg-canvas px-3 py-1 font-medium text-ink-2 hover:text-primary-ink">
-                  <IconGlobe size={14} /> {host}
-                </a>
-              )}
-              {[k?.industry, k?.city].filter(Boolean).map((t) => (
-                <span key={t} className="rounded-full bg-canvas px-3 py-1 font-medium text-ink-2">
-                  {t}
-                </span>
-              ))}
-            </div>
-          </div>
-          <div className="flex w-full flex-col items-start gap-2 sm:w-auto sm:items-end">
-            <PlanRunner businessId={b.id} steps={["learn"]} label={a ? "Научи наново" : "Научи бизнеса"} />
-            <div className="flex items-center gap-2 text-[12px] text-subtle">
-              {b.analysisStatus === "running" && <Badge tone="blue">учи в момента</Badge>}
-              {b.analysisStatus === "failed" && <Badge tone="red">грешка</Badge>}
-              {b.analyzedAt && <span>обновено {fmtDate(b.analyzedAt, b.timezone)}</span>}
-            </div>
-          </div>
-        </div>
-
-        {b.analysisStatus === "failed" && b.analysisError && <p className="relative mt-4 text-sm text-danger">{b.analysisError}</p>}
-        {a?.summary && <p className="relative mt-6 max-w-3xl text-[16px] leading-relaxed text-ink-2">{a.summary}</p>}
-
-        {k && (
-          <div className="relative mt-6 flex flex-wrap items-center gap-2.5">
-            {(
-              [
-                ["Акцент", k.palette.accent],
-                ["Основен", k.palette.primary],
-                ["Тъмен", k.palette.dark],
-                ["Светъл", k.palette.light],
-              ] as const
-            )
-              .filter(([, c]) => c)
-              .map(([label, c]) => (
-                <span key={label} className="inline-flex items-center gap-2 rounded-full bg-white py-1 pl-1 pr-3 text-[12px] shadow-card ring-1 ring-black/[0.05]">
-                  <span className="h-6 w-6 rounded-full ring-1 ring-black/10" style={{ background: c }} />
-                  <span className="font-medium text-ink-2">{label}</span>
-                  <span className="font-mono text-subtle">{c}</span>
-                </span>
-              ))}
-          </div>
-        )}
-
-        {a && (
-          <div className="relative mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-            {stats.map((st) => (
-              <a key={st.id} href={`#${st.id}`} className="lift press group relative overflow-hidden rounded-[20px] p-4 ring-1 ring-black/[0.04]" style={{ background: TONES[st.tone].bg }}>
-                <span className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full opacity-30 blur-xl transition-opacity duration-500 group-hover:opacity-60" style={{ background: TONES[st.tone].grad }} />
-                <div className="relative text-[34px] font-semibold leading-none tracking-[-0.04em]" style={{ color: TONES[st.tone].fg }}>
-                  <CountUp value={st.value} />
-                </div>
-                <div className="relative mt-1.5 text-[13px] font-medium text-ink-2">{st.label}</div>
+      <header className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-4 md:mb-8">
+        <BusinessMark name={b.name} logoUrl={k?.logoInfo?.url} accent={k?.accent} size={60} />
+        <div className="min-w-0 flex-1 basis-52">
+          <h1 className="truncate text-[26px] font-semibold leading-tight tracking-[-0.025em] text-ink md:text-[30px]">{b.name}</h1>
+          <p className="mt-0.5 text-[15px] leading-snug text-muted">
+            {[k?.industry, k?.city].filter(Boolean).join(", ")}
+            {host && (
+              <a href={b.websiteUrl} target="_blank" rel="noreferrer" className="block w-fit text-ink-2 underline decoration-black/20 underline-offset-2 hover:decoration-black/50">
+                {host}
               </a>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* ---------------- jump to a part ---------------- */}
-      <nav className="sticky top-0 z-20 -mx-1 mb-5 flex gap-2 overflow-x-auto bg-canvas/85 px-1 py-2.5 backdrop-blur-xl [scrollbar-width:none]">
-        {nav.map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="press shrink-0 rounded-full bg-white px-3.5 py-1.5 text-[13px] font-medium text-ink-2 shadow-card ring-1 ring-black/[0.04] hover:text-primary-ink">
-            {label}
-          </a>
-        ))}
-      </nav>
-
-      {!a && !k && (
-        <div className="mb-6 rounded-[24px] bg-white p-8 text-center shadow-card ring-1 ring-black/[0.04]">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl" style={{ background: TONES.orange.bg, color: TONES.orange.fg }}>
-            <IconSparkles size={26} />
-          </div>
-          <p className="mx-auto mt-4 max-w-md text-[15px] text-muted">AI още не е научил бизнеса. Натиснете „Научи бизнеса“ горе: чете сайта ви, проучва клиентите и нишата и взима цветовете на бранда.</p>
-        </div>
-      )}
-
-      {/* ---------------- what AI learned ---------------- */}
-      <div className="columns-1 gap-5 lg:columns-2">
-        {a && (
-          <Block id="clients" tone="orange" icon={<IconUsers size={20} />} title="Кои са клиентите" hint="За тях AI пише всеки пост" count={a.audience.length}>
-            <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
-              {a.audience.map((s, i) => {
-                const t = TONES[ROTATE[i % ROTATE.length]];
-                return (
-                  <li key={s.segment} className="flex gap-3 rounded-2xl bg-canvas/70 p-3.5">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[14px] font-semibold text-white" style={{ background: t.grad }}>
-                      {initials(s.segment)}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[15px] font-semibold leading-snug text-ink">{s.segment}</div>
-                      <p className="mt-0.5 line-clamp-3 text-[13.5px] leading-relaxed text-muted">{s.description}</p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </Block>
-        )}
-
-        {a?.tone && (
-          <Block id="tone" tone="black" icon={<IconMessage size={20} />} title="Тон на бранда" hint="Така звучат всички текстове">
-            <p className="text-[15px] leading-relaxed text-ink-2">{a.tone}</p>
-          </Block>
-        )}
-
-        {a && a.problems.length > 0 && (
-          <Block id="pains" tone="peach" icon={<IconTarget size={20} />} title="Какво ги боли" hint="Постовете отговарят на това" count={a.problems.length}>
-            <Shown items={a.problems} max={6}>
-              {(p, i) => (
-                <li key={p} className="flex gap-3 py-1.5">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-bold" style={{ background: TONES.peach.bg, color: TONES.peach.fg }}>
-                    {i + 1}
-                  </span>
-                  <span className="text-[14px] leading-relaxed text-ink-2">{p}</span>
-                </li>
-              )}
-            </Shown>
-          </Block>
-        )}
-
-        {a && a.objections.length > 0 && (
-          <Block id="objections" tone="black" icon={<IconBubble size={20} />} title="Защо не купуват и как отговаряме" count={a.objections.length}>
-            <Shown items={a.objections} max={4} gap="space-y-3">
-              {(o) => (
-                <li key={o.objection} className="rounded-2xl bg-canvas/70 p-3.5">
-                  <div className="inline-block rounded-xl px-3 py-1.5 text-[13.5px] font-medium" style={{ background: TONES.black.bg, color: TONES.black.fg }}>
-                    „{o.objection}“
-                  </div>
-                  <div className="mt-2 flex gap-2 text-[13.5px] leading-relaxed text-ink-2">
-                    <span className="mt-0.5 shrink-0 font-semibold" style={{ color: TONES.orange.fg }}>
-                      →
-                    </span>
-                    <span className="line-clamp-3">{o.answer}</span>
-                  </div>
-                </li>
-              )}
-            </Shown>
-          </Block>
-        )}
-
-        {a && a.trends.length > 0 && (
-          <Block id="trends" tone="orange" icon={<IconBolt size={20} />} title="Трендове в момента" hint="Свежи теми от нишата" count={a.trends.length}>
-            <Shown items={a.trends} max={4} gap="space-y-2.5">
-              {(t) => (
-                <li key={t.trend} className="relative overflow-hidden rounded-2xl bg-canvas/70 p-3.5 pl-5">
-                  <span className="absolute inset-y-3 left-0 w-1 rounded-r-full" style={{ background: TONES.orange.grad }} />
-                  <div className="text-[14.5px] font-semibold leading-snug text-ink">{t.trend}</div>
-                  <p className="mt-0.5 line-clamp-2 text-[13.5px] leading-relaxed text-muted">{t.why}</p>
-                  {t.source && (
-                    <a href={t.source} target="_blank" rel="noreferrer" className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-medium hover:underline" style={{ color: TONES.orange.fg }}>
-                      <IconGlobe size={12} /> {domainOf(t.source)}
-                    </a>
-                  )}
-                </li>
-              )}
-            </Shown>
-          </Block>
-        )}
-
-        {k && k.offers.length > 0 && (
-          <Block id="offers" tone="black" icon={<IconFolder size={20} />} title="Какво предлагате" hint="Цените се пишат само в евро" count={k.offers.length}>
-            <Shown items={k.offers} max={8} gap="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
-              {(o) => {
-                const { name, price } = splitPrice(o);
-                return (
-                  <li key={o} className="flex items-center gap-2 rounded-xl bg-canvas/70 px-3 py-2.5">
-                    <span className="line-clamp-2 min-w-0 flex-1 text-[13.5px] leading-snug text-ink-2">{name}</span>
-                    {price && (
-                      <span className="shrink-0 rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold tabular-nums" style={{ background: TONES.orange.bg, color: TONES.orange.fg }}>
-                        {price}
-                      </span>
-                    )}
-                  </li>
-                );
-              }}
-            </Shown>
-          </Block>
-        )}
-
-        {k && k.pillars.length > 0 && (
-          <Block id="pillars" tone="peach" icon={<IconMegaphone size={20} />} title="Теми на публикациите" hint="Планът се върти около тях">
-            <div className="flex flex-wrap gap-2">
-              {k.pillars.map((x, i) => {
-                const t = TONES[ROTATE[(i + 1) % ROTATE.length]];
-                return (
-                  <span key={x} className="rounded-full px-3.5 py-1.5 text-[13.5px] font-semibold" style={{ background: t.bg, color: t.fg }}>
-                    {x}
-                  </span>
-                );
-              })}
-            </div>
-            {k.cta && (
-              <div className="mt-4 flex items-center gap-2 text-[13px] text-muted">
-                Призив в постовете:
-                <span className="rounded-full bg-ink px-3 py-1 text-[12.5px] font-semibold text-white">{k.cta}</span>
-              </div>
             )}
-          </Block>
-        )}
-
-        {a && a.contentIdeas.length > 0 && (
-          <Block id="ideas" tone="orange" icon={<IconSparkles size={20} />} title="Идеи за публикации" count={a.contentIdeas.length}>
-            <Shown items={a.contentIdeas} max={6} gap="space-y-2">
-              {(x, i) => (
-                <li key={x} className="flex gap-3 rounded-xl bg-canvas/70 p-3">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[12px] font-bold text-white" style={{ background: TONES.black.grad }}>
-                    {i + 1}
-                  </span>
-                  <span className="text-[13.5px] leading-relaxed text-ink-2">{x}</span>
-                </li>
-              )}
-            </Shown>
-          </Block>
-        )}
-
-        {a && a.keywords.length > 0 && (
-          <Block id="keywords" tone="black" icon={<IconMessage size={20} />} title="Ключови думи" count={a.keywords.length}>
-            <div className="flex flex-wrap gap-1.5">
-              {a.keywords.map((w) => (
-                <span key={w} className="rounded-full bg-canvas px-3 py-1 text-[13px] font-medium text-ink-2 ring-1 ring-black/[0.04]">
-                  {w}
-                </span>
-              ))}
-            </div>
-          </Block>
-        )}
-
-        {k?.style && (
-          <Block id="style" tone="peach" icon={<IconPage size={20} />} title="Как AI рисува снимките" hint="Описание за модела (на английски)">
-            <p className="line-clamp-6 text-[13.5px] leading-relaxed text-muted">{k.style}</p>
-          </Block>
-        )}
-      </div>
-
-      {/* ---------------- the logo ---------------- */}
-      {k && (
-        <section id="logo" className="mb-5 scroll-mt-20 rounded-[24px] bg-white p-6 shadow-card ring-1 ring-black/[0.04]">
-          <BlockHead tone="orange" icon={<IconSparkles size={20} />} title="Логото върху визиите" hint="От хедъра или футъра на сайта, без собствен фон" />
-          <div className="grid gap-6 md:grid-cols-[minmax(0,340px)_1fr]">
-            <div className="grid grid-cols-2 gap-3">
-              {(await logoPreviews(k.logoInfo)).map((p) => (
-                <div key={p.label} className="text-center">
-                  <div className={`relative grid aspect-[4/3] place-items-center overflow-hidden rounded-2xl p-4 ring-1 ring-black/[0.06] ${p.bg}`}>
-                    {k.logoInfo?.url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.src} alt="Лого" className={`relative max-h-[88px] max-w-full object-contain ${p.plate ? "rounded-xl bg-white p-2.5 shadow-card" : ""} ${p.reads === false ? "opacity-60" : ""}`} />
-                    ) : (
-                      <span className="text-xs text-subtle">няма лого</span>
-                    )}
-                  </div>
-                  <div className={`mt-1.5 text-xs ${p.reads === false ? "text-danger" : "text-subtle"}`}>
-                    {p.reads === true ? "✓ " : p.reads === false ? "✕ " : ""}
-                    {p.label}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="space-y-4 text-sm">
-              <p className="text-muted">
-                {k.logoInfo?.url
-                  ? "Логото е точно както на сайта: без собствен фон и без промени в цветовете. Фонът на цялата визия се избира според логото: ако логото е за светъл фон, визиите са светли, ако е за тъмен, тъмни. На всяка визия системата проверява пикселите под логото, че се чете."
-                  : "AI не намери лого на сайта. Качете го като PNG, SVG или WebP (най-добре с прозрачен фон)."}
-              </p>
-              <ActionForm action={uploadLogo} submit="Качи лого" pendingText="Чистя логото…" buttonClass={btnGhostCls} className="space-y-3">
-                <input type="hidden" name="businessId" value={b.id} />
-                <input type="file" name="logo" accept="image/png,image/svg+xml,image/webp,image/jpeg" className="block w-full text-sm text-ink-2 file:mr-3 file:rounded-full file:border-0 file:bg-canvas file:px-4 file:py-2 file:text-sm file:font-medium file:text-ink" />
-              </ActionForm>
-              <div className="flex flex-wrap gap-3">
-                <ActionForm action={findLogoOnSite} submit="Намери логото от сайта" pendingText="Търся…" buttonClass={btnGhostCls}>
-                  <input type="hidden" name="businessId" value={b.id} />
-                </ActionForm>
-                <ActionForm action={redrawAllVisuals} submit="Обнови визиите с логото" pendingText="Пречертавам (до 4 минути)…" buttonClass={btnGhostCls}>
-                  <input type="hidden" name="businessId" value={b.id} />
-                </ActionForm>
-              </div>
-            </div>
+          </p>
+        </div>
+        {known && (
+          <div className="w-full sm:flex sm:w-auto sm:flex-col sm:items-end">
+            <PlanRunner businessId={b.id} steps={["learn"]} label="Прочети сайта отново" quiet />
+            {updated && <p className="mt-1.5 text-[13.5px] text-muted">Последно на {updated}</p>}
           </div>
-        </section>
+        )}
+      </header>
+
+      {b.analysisStatus === "failed" && b.analysisError && <p className="mb-5 rounded-[12px] bg-danger-soft px-4 py-3 text-[14.5px] text-danger">{b.analysisError}</p>}
+      {!known && (
+        <Card className="mb-8">
+          <h2 className="text-[17px] font-semibold text-ink">Още не сме прочели сайта</h2>
+          <p className="mb-5 mt-1.5 max-w-[60ch] text-[15px] leading-relaxed text-muted">Оттам взимаме какво предлагате, на кого и на какви цени, и логото и цветовете за визиите.</p>
+          <PlanRunner businessId={b.id} steps={["learn"]} label="Прочети сайта" />
+        </Card>
       )}
 
-      {/* ---------------- the business's details ---------------- */}
-      <section id="settings" className="scroll-mt-20 rounded-[24px] bg-white p-6 shadow-card ring-1 ring-black/[0.04]">
-        <BlockHead tone="black" icon={<IconPage size={20} />} title="Данни на бизнеса" hint={[k?.phone, k?.email].filter(Boolean).join(" · ") || undefined} />
-        <ActionForm action={updateBusiness} submit="Запази" buttonClass={btnGhostCls} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <input type="hidden" name="businessId" value={b.id} />
-          <Field label="Име">
-            <input name="name" defaultValue={b.name} className={inputCls} />
-          </Field>
-          <Field label="Сайт">
-            <input name="websiteUrl" defaultValue={b.websiteUrl} className={inputCls} />
-          </Field>
-          <Field label="Език на постовете">
-            <input name="language" defaultValue={b.language} className={inputCls} placeholder="bg" />
-          </Field>
-          <Field label="Часова зона">
-            <input name="timezone" defaultValue={b.timezone} className={inputCls} placeholder="Europe/Sofia" />
-          </Field>
-        </ActionForm>
-      </section>
-    </>
-  );
-}
+      <div className="grid items-start gap-x-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0">
+          {a?.summary && (
+            <Section title="Накратко">
+              <div className={`${panelCls} px-4 py-3.5 text-[15.5px] leading-relaxed text-ink-2 sm:px-5`}>{a.summary}</div>
+            </Section>
+          )}
+          {known && (
+            <Section title="Какво знаем" hint="По това се пишат публикациите.">
+              <div className={`${panelCls} divide-y divide-edge`}>
+                {a && a.audience.length > 0 && (
+                  <Fold title="Клиенти" preview={a.audience.map((s) => s.segment)}>
+                    <Pairs items={a.audience.map((s) => [s.segment, s.description])} />
+                  </Fold>
+                )}
+                {k && k.offers.length > 0 && (
+                  <Fold title="Продукти и услуги" preview={k.offers.map((o) => splitPrice(o).name)}>
+                    <ul className="divide-y divide-edge">
+                      {k.offers.map((o) => {
+                        const { name, price } = splitPrice(o);
+                        return (
+                          <li key={o} className="flex items-baseline justify-between gap-4 py-2 text-[15px] leading-snug">
+                            <span className="min-w-0 text-ink-2">{name}</span>
+                            {price && <span className="shrink-0 font-medium tabular-nums text-ink">{price}</span>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </Fold>
+                )}
+                {a && a.problems.length > 0 && (
+                  <Fold title="Какво им пречи" preview={a.problems}>
+                    <Lines items={a.problems} />
+                  </Fold>
+                )}
+                {a && a.objections.length > 0 && (
+                  <Fold title="Възражения и отговори" preview={a.objections.map((o) => o.objection)}>
+                    <Pairs items={a.objections.map((o) => [`„${o.objection}“`, o.answer])} />
+                  </Fold>
+                )}
+                {k && k.pillars.length > 0 && (
+                  <Fold title="Теми на публикациите" preview={k.pillars}>
+                    <Lines items={k.pillars} />
+                    {k.cta && (
+                      <p className="mt-3 text-[15px] text-muted">
+                        Публикациите канят хората с „<span className="text-ink">{k.cta}</span>“.
+                      </p>
+                    )}
+                  </Fold>
+                )}
+                {a?.tone && (
+                  <Fold title="Тон" preview={[a.tone]}>
+                    <p className="text-[15px] leading-relaxed text-ink-2">{a.tone}</p>
+                  </Fold>
+                )}
+                {a && a.trends.length > 0 && (
+                  <Fold title="Актуално в бранша" preview={a.trends.map((t) => t.trend)}>
+                    <ul className="space-y-3">
+                      {a.trends.map((t) => (
+                        <li key={t.trend} className="text-[15px] leading-relaxed">
+                          <span className="font-medium text-ink">{t.trend}</span>
+                          <span className="block text-muted">
+                            {t.why}{" "}
+                            {t.source && (
+                              <a href={t.source} target="_blank" rel="noreferrer" className="text-ink-2 underline decoration-black/20 underline-offset-2">
+                                {domainOf(t.source)}
+                              </a>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </Fold>
+                )}
+                {a && a.contentIdeas.length > 0 && (
+                  <Fold title="Идеи за публикации" preview={a.contentIdeas}>
+                    <Lines items={a.contentIdeas} />
+                  </Fold>
+                )}
+                {a && a.keywords.length > 0 && (
+                  <Fold title="Ключови думи" preview={a.keywords}>
+                    <p className="text-[15px] leading-relaxed text-ink-2">{a.keywords.join(", ")}</p>
+                  </Fold>
+                )}
+              </div>
+            </Section>
+          )}
+        </div>
 
-function BlockHead({ tone, icon, title, hint, count }: { tone: Tone; icon: ReactNode; title: string; hint?: string; count?: number }) {
-  const t = TONES[tone];
-  return (
-    <header className="mb-4 flex items-center gap-3">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl text-white shadow-card" style={{ background: t.grad }}>
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <h2 className="text-[17px] font-semibold leading-tight tracking-tight text-ink">{title}</h2>
-        {hint && <p className="mt-0.5 text-[13px] text-muted">{hint}</p>}
+        <div className="min-w-0">
+          {/* ---------------- the look of the visuals ---------------- */}
+          {k && (
+            <Section title="Лого и цветове" className="scroll-mt-20">
+              <Card>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(await logoPreviews(k.logoInfo)).map((p) => (
+                    <figure key={p.label}>
+                      <div className={`grid aspect-[4/3] place-items-center overflow-hidden rounded-[10px] border border-edge p-3 ${p.bg}`}>
+                        {k.logoInfo?.url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={p.src} alt="Лого" className={`max-h-[72px] max-w-full object-contain ${p.plate ? "rounded-lg bg-white p-2" : ""} ${p.reads === false ? "opacity-50" : ""}`} />
+                        ) : (
+                          <span className="text-[13.5px] text-subtle">няма лого</span>
+                        )}
+                      </div>
+                      <figcaption className={`mt-1.5 text-[13px] leading-snug ${p.reads === false ? "text-danger" : "text-muted"}`}>{p.label}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+                <p className="mt-3 text-[14px] leading-relaxed text-muted">
+                  {k.logoInfo?.url ? "Логото не се променя. Фонът на всяка визия се избира така, че то да се чете." : "Не намерихме лого на сайта. Качете го като PNG, SVG или WebP, най-добре с прозрачен фон."}
+                </p>
+                <div className="mt-3.5 flex flex-wrap items-start gap-2.5">
+                  <LogoUpload action={uploadLogo} businessId={b.id} label={k.logoInfo?.url ? "Смени логото" : "Качи лого"} />
+                  <ActionForm action={findLogoOnSite} submit="Вземи от сайта" pendingText="Търси се…" buttonClass={btnGhostCls}>
+                    <input type="hidden" name="businessId" value={b.id} />
+                  </ActionForm>
+                </div>
+                {k.logoInfo?.url && (
+                  <ActionForm action={redrawAllVisuals} submit="Сложи го на готовите визии" pendingText="До 4 минути…" buttonClass="press min-h-10 text-left text-[14.5px] font-medium text-primary-ink disabled:opacity-50" className="mt-1.5">
+                    <input type="hidden" name="businessId" value={b.id} />
+                  </ActionForm>
+                )}
+                {colours.length > 0 && (
+                  <div className="mt-3 flex items-center justify-between gap-3 border-t border-edge pt-3.5 text-[14.5px] text-ink-2">
+                    Цветове
+                    <span className="flex gap-1.5">
+                      {colours.map((c) => (
+                        <span key={c} title={c} className="h-7 w-7 rounded-[7px] border border-black/10" style={{ background: c }} />
+                      ))}
+                    </span>
+                  </div>
+                )}
+              </Card>
+            </Section>
+          )}
+
+          {/* ---------------- the business's details ---------------- */}
+          <Section title="Данни">
+            <Card>
+              <ActionForm action={updateBusiness} submit="Запази" buttonClass={btnGhostCls} className="space-y-3.5">
+                <input type="hidden" name="businessId" value={b.id} />
+                <Field label="Име">
+                  <input name="name" defaultValue={b.name} className={inputCls} />
+                </Field>
+                <Field label="Сайт">
+                  <input name="websiteUrl" type="url" inputMode="url" autoCapitalize="none" defaultValue={b.websiteUrl} className={inputCls} />
+                </Field>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Език">
+                    <LanguageSelect value={b.language} />
+                  </Field>
+                  <Field label="Часова зона">
+                    <TimezoneSelect value={b.timezone} />
+                  </Field>
+                </div>
+              </ActionForm>
+            </Card>
+          </Section>
+        </div>
       </div>
-      {count != null && (
-        <span className="ml-auto shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold tabular-nums" style={{ background: t.bg, color: t.fg }}>
-          {count}
-        </span>
-      )}
-    </header>
-  );
-}
-
-function Block({ id, children, ...head }: { id: string; tone: Tone; icon: ReactNode; title: string; hint?: string; count?: number; children: ReactNode }) {
-  return (
-    <section id={id} className="mb-5 animate-fade-up break-inside-avoid scroll-mt-20 rounded-[24px] bg-white p-6 shadow-card ring-1 ring-black/[0.04]">
-      <BlockHead {...head} />
-      {children}
-    </section>
-  );
-}
-
-/** The first items, and the rest one click away. */
-function Shown<T>({ items, max, gap = "", children }: { items: T[]; max: number; gap?: string; children: (item: T, i: number) => ReactNode }) {
-  const first = items.slice(0, max);
-  const rest = items.slice(max);
-  return (
-    <>
-      <ul className={gap}>{first.map((x, i) => children(x, i))}</ul>
-      {rest.length > 0 && (
-        <details className="group mt-2">
-          <summary className="press inline-flex cursor-pointer list-none items-center gap-1 rounded-full bg-canvas px-3 py-1 text-[12.5px] font-semibold text-ink-2 [&::-webkit-details-marker]:hidden">
-            <span className="group-open:hidden">Още {rest.length}</span>
-            <span className="hidden group-open:inline">По-малко</span>
-          </summary>
-          <ul className={`mt-2 ${gap}`}>{rest.map((x, i) => children(x, i + max))}</ul>
-        </details>
-      )}
     </>
+  );
+}
+
+/** A row that says what is inside and opens in place. */
+function Fold({ title, preview, children }: { title: string; preview: string[]; children: ReactNode }) {
+  return (
+    <details className="group">
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-canvas/60 sm:px-5 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15.5px] font-medium text-ink">{title}</span>
+          <span className="block truncate text-[14px] text-muted group-open:hidden">{preview.join(", ")}</span>
+        </span>
+        {preview.length > 1 && <span className="shrink-0 text-[14px] tabular-nums text-muted">{preview.length}</span>}
+        <IconChevron size={18} className="shrink-0 text-subtle transition-transform group-open:rotate-90" />
+      </summary>
+      <div className="px-4 pb-4 pt-0.5 sm:px-5">{children}</div>
+    </details>
+  );
+}
+
+function Pairs({ items }: { items: [string, string][] }) {
+  return (
+    <dl className="space-y-3 text-[15px] leading-relaxed">
+      {items.map(([t, d]) => (
+        <div key={t}>
+          <dt className="font-medium text-ink">{t}</dt>
+          <dd className="text-muted">{d}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Lines({ items }: { items: string[] }) {
+  return (
+    <ul className="list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed text-ink-2 marker:text-black/25">
+      {items.map((x) => (
+        <li key={x}>{x}</li>
+      ))}
+    </ul>
   );
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="block text-sm">
-      <span className="mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-subtle">{label}</span>
+    <label className="block">
+      <span className="mb-1.5 block text-[14px] font-medium text-ink-2">{label}</span>
       {children}
     </label>
   );
 }
-
-const initials = (s: string) =>
-  s
-    .split(/\s+/)
-    .filter((w) => /^[A-Za-zА-Яа-яЁё0-9]/.test(w) && w.length > 2)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join("") || s.slice(0, 1).toUpperCase();
 
 function domainOf(url: string) {
   try {
@@ -460,19 +293,19 @@ function splitPrice(offer: string) {
  */
 async function logoPreviews(info: BrandKit["logoInfo"] | undefined) {
   const bases = [
-    { bg: "bg-[repeating-conic-gradient(#f2f2f5_0_25%,#ffffff_0_50%)] bg-[length:18px_18px]", rgb: [243, 242, 238], label: "на светло" },
-    { bg: "bg-[#111214]", rgb: [16, 16, 20], label: "на тъмно" },
+    { bg: "bg-[repeating-conic-gradient(#f4f4f3_0_25%,#ffffff_0_50%)] bg-[length:18px_18px]", rgb: [243, 242, 238], label: "На светъл фон" },
+    { bg: "bg-[#111214]", rgb: [16, 16, 20], label: "На тъмен фон" },
   ];
   type Preview = (typeof bases)[number] & { src: string; plate: boolean; reads: boolean | null };
   if (!info?.url) return bases.map((p): Preview => ({ ...p, src: "", plate: false, reads: null }));
   // A logo that could not be separated from its own background keeps it.
-  if (info.plate || info.kind === "jpeg") return bases.map((p): Preview => ({ ...p, src: info.url, plate: true, reads: null, label: `${p.label} · със собствен фон` }));
+  if (info.plate || info.kind === "jpeg") return bases.map((p): Preview => ({ ...p, src: info.url, plate: true, reads: null, label: `${p.label}, със собствен фон` }));
   const size = info.aspect >= 1 ? { w: 320, h: Math.max(24, Math.round(320 / info.aspect)) } : { w: Math.max(24, Math.round(320 * info.aspect)), h: 320 };
   const px = await logoPixels(info.url, size.w, size.h).catch(() => null);
   if (!px) return bases.map((p): Preview => ({ ...p, src: info.url, plate: false, reads: null }));
   const edge = outline(px);
   return bases.map((p): Preview => {
     const reads = logoReads(px, () => relLum(p.rgb[0], p.rgb[1], p.rgb[2]), edge) >= READS;
-    return { ...p, src: info.url, plate: false, reads, label: reads ? `${p.label}: чете се` : `${p.label}: слива се, визиите няма да са тъмни`.replace("тъмни", p.rgb[0] > 128 ? "светли" : "тъмни") };
+    return { ...p, src: info.url, plate: false, reads, label: reads ? `${p.label} се чете` : `${p.label} се слива и не се ползва` };
   });
 }

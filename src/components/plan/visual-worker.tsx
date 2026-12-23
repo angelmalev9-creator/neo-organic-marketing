@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { panelCls } from "@/components/ui";
 
 /**
  * While the plan page is open, designs the missing visuals two at a time (the cron does the
@@ -41,20 +42,17 @@ export function VisualWorker({ businessId, pending, total }: { businessId: strin
   if (!pending) return null;
   const done = Math.max(0, total - pending);
   return (
-    <div className="mb-6 overflow-hidden rounded-2xl bg-surface p-5 shadow-card ring-1 ring-black/[0.04]">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="h-5 w-5 animate-spin rounded-full border-[2.5px] border-primary border-t-transparent" />
-          <span className="text-[15px] font-medium text-ink">
-            AI рисува визиите: {done} от {total}
-          </span>
-        </div>
-        <span className="text-xs text-subtle">Всяка визия отнема около минута</span>
+    <section className={`${panelCls} mb-4 p-4`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-[15px] font-semibold text-ink">Правим визиите</h2>
+        <span className="text-[14px] tabular-nums text-muted">
+          {done} от {total}
+        </span>
       </div>
-      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-canvas">
-        <div className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out-expo" style={{ width: `${Math.round((done / Math.max(1, total)) * 100)}%` }} />
+      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-black/[0.07]">
+        <div className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out-expo" style={{ width: `${Math.max(3, Math.round((done / Math.max(1, total)) * 100))}%` }} />
       </div>
-      {error && <p className="mt-3 text-xs text-warn">{error}</p>}
-    </div>
+      <p className="mt-2.5 text-[14px] leading-snug text-muted">{error || "Около минута за всяка. Можете да затворите страницата, продължаваме и без нея."}</p>
+    </section>
   );
 }

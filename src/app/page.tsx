@@ -15,7 +15,7 @@ import { StickyTrial } from "@/components/landing/sticky-trial";
 import { AutopilotVisual, PlanVisual, ResultsVisual } from "@/components/landing/step-visuals";
 import { ScanStory } from "@/components/landing/scan-story";
 import { Reveal, ScrollRail } from "@/components/motion";
-import { IconBroadcast, IconCalendar, IconCheck, IconChevron, IconPage, IconReel, IconSparkles } from "@/components/icons";
+import { IconCalendar, IconCheck, IconChevron, IconImage, IconPlay, IconReel, IconStore } from "@/components/icons";
 import { NetworkLogo } from "@/components/network-logo";
 
 
@@ -111,31 +111,14 @@ export default async function Home() {
 
       {/* ================= HERO ================= */}
       <section className="relative pt-28 sm:pt-36">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[980px] overflow-hidden">
-          {/* Soft colour glows drawn as gradients: a blur filter this size is too heavy for phones. */}
-          <div className="absolute -left-[22%] top-[-26%] h-[860px] w-[860px] bg-[radial-gradient(closest-side,#ffdcc6,transparent)] opacity-80 sm:animate-drift-a" />
-          <div className="absolute right-[-20%] top-[-20%] h-[800px] w-[800px] bg-[radial-gradient(closest-side,#ececea,transparent)] opacity-90 sm:animate-drift-b" />
-          <div className="absolute left-[25%] top-[18%] h-[720px] w-[720px] bg-[radial-gradient(closest-side,#fff0e6,transparent)] opacity-70 sm:animate-drift-c" />
-          <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-b from-transparent to-white" />
-        </div>
-
         <div className="relative mx-auto max-w-5xl px-5 text-center">
-          <div className="animate-fade-up">
-            <span className="glass inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-medium text-ink-2 shadow-card ring-1 ring-black/[0.05]">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-              </span>
-              AI план за месеца<span className="hidden sm:inline"> · визии и видеа · Facebook и Instagram</span><span className="sm:hidden"> · визии и видеа</span>
-            </span>
-          </div>
           <h1
             className="mt-7 animate-fade-up text-[38px] font-semibold leading-[1.06] tracking-[-0.045em] text-ink sm:text-[58px] lg:text-[70px]"
             style={{ animationDelay: "90ms" }}
           >
             <HeroHeadline />
             <br />
-            <span className="gradient-text">Публикуват се сами.</span>
+            <span className="text-primary">Публикуват се сами.</span>
           </h1>
           <p
             className="mx-auto mt-7 max-w-2xl animate-fade-up text-[18px] leading-relaxed text-muted sm:text-[21px]"
@@ -247,12 +230,12 @@ export default async function Home() {
         </Reveal>
         <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {[
-            { icon: <IconSparkles size={22} />, t: "AI научава бизнеса", d: "Какво продавате, на кого и на каква цена. Пише в тона на вашия бранд." },
-            { icon: <IconPage size={22} />, t: "Визии с вашето лого", d: "Всяка визия 4:5 е нарисувана за поста: снимка, заглавие, цена в евро и логото ви." },
+            { icon: <IconStore size={22} />, t: "AI научава бизнеса", d: "Какво продавате, на кого и на каква цена. Пише в тона на вашия бранд." },
+            { icon: <IconImage size={22} />, t: "Визии с вашето лого", d: "Всяка визия 4:5 е нарисувана за поста: снимка, заглавие, цена в евро и логото ви." },
             { icon: <IconReel size={22} />, t: "Reels с глас", d: "Сценарий, кадри, озвучаване, субтитри дума по дума и преходи. Без камера." },
             { icon: <IconCalendar size={22} />, t: "Месечен календар", d: "Колко поста на седмица и в колко часа. Целият месец пред очите ви." },
             { icon: <IconCheck size={22} />, t: "Одобрение с един клик", d: "Първия месец одобрявате плана. После автопилотът може да работи сам." },
-            { icon: <IconBroadcast size={22} />, t: "YouTube Shorts", d: "Видеата от плана излизат и като Shorts във вашия YouTube канал." },
+            { icon: <IconPlay size={22} />, t: "YouTube Shorts", d: "Видеата от плана излизат и като Shorts във вашия YouTube канал." },
           ].map((f, i) => (
             <Reveal key={f.t} delay={(i % 3) * 90}>
               <Feature icon={f.icon} title={f.t} text={f.d} />
@@ -315,16 +298,12 @@ export default async function Home() {
       <section id="final-cta" className="px-5 pb-24">
         <Reveal>
           <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[36px] bg-[#121312] px-6 py-20 text-center text-white sm:py-28">
-            <div className="pointer-events-none absolute inset-0">
-              <div className="absolute -left-40 -top-24 h-[560px] w-[560px] bg-[radial-gradient(closest-side,rgb(254_95_4/0.3),transparent)] sm:animate-drift-a" />
-              <div className="absolute -bottom-40 -right-32 h-[560px] w-[560px] bg-[radial-gradient(closest-side,rgb(254_95_4/0.18),transparent)] sm:animate-drift-b" />
-            </div>
             <div className="relative">
               <BrandMark size={72} className="mx-auto mb-8 text-white" />
               <h2 className="mx-auto max-w-3xl text-[34px] font-semibold leading-[1.06] tracking-[-0.04em] sm:text-[54px]">
                 Следващият ви клиент
                 <br />
-                <span className="gradient-text">е на един пост разстояние.</span>
+                <span className="text-primary">е на един пост разстояние.</span>
               </h2>
               <p className="mx-auto mt-5 max-w-lg text-[18px] text-white/70">Въведете сайта си и пробвайте {TRIAL_DAYS} дни безплатно.</p>
               <div className="mt-9">
@@ -356,9 +335,9 @@ export default async function Home() {
 
 function Feature({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
   return (
-    <div className="lift h-full rounded-[28px] bg-canvas p-7">
-      <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-primary shadow-card">{icon}</span>
-      <h3 className="mt-6 text-[20px] font-semibold tracking-[-0.02em] text-ink">{title}</h3>
+    <div className="h-full rounded-[18px] bg-canvas p-6 sm:p-7">
+      <span className="block text-primary">{icon}</span>
+      <h3 className="mt-5 text-[20px] font-semibold tracking-[-0.02em] text-ink">{title}</h3>
       <p className="mt-2 text-[15px] leading-relaxed text-muted">{text}</p>
     </div>
   );

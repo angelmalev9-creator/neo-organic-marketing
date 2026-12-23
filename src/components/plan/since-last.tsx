@@ -28,8 +28,8 @@ export function SinceLast({ businessId, totals }: { businessId: string; totals: 
   const gained = [part(likes - prev.likes, "харесване", "харесвания"), part(comments - prev.comments, "коментар", "коментара"), part(views - prev.views, "гледане", "гледания")].filter(Boolean);
   if (!gained.length) return null;
   return (
-    <p className="inline-flex animate-pop-in flex-wrap items-center gap-x-1.5 rounded-full bg-success-soft px-3.5 py-1.5 text-[13px] font-medium text-success">
-      Откакто бяхте тук: {gained.join(", ")}
+    <p className="mb-5 rounded-[12px] bg-success-soft px-4 py-3 text-[15px] text-success">
+      Откакто бяхте тук: <span className="font-semibold">{gained.join(", ")}</span>
     </p>
   );
 }

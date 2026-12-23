@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { createBusiness } from "@/app/actions/app";
 import { ActionForm } from "@/components/action-form";
-import { IconGlobe, IconSparkles } from "@/components/icons";
+import { LanguageSelect, TimezoneSelect } from "@/components/locale-fields";
 import { Card, PageHeader, inputCls } from "@/components/ui";
 
 /** Site typed on the landing page (kept in a short-lived cookie) to pre-fill this step. */
@@ -23,43 +23,35 @@ async function siteFromLanding() {
 export default async function NewBusinessPage() {
   const site = await siteFromLanding();
   return (
-    <div className="mx-auto max-w-xl">
-      <div className="mb-6 grid h-14 w-14 place-items-center rounded-2xl bg-primary-soft text-primary shadow-card">
-        <IconSparkles size={26} />
-      </div>
-      <PageHeader title="Добавете бизнеса си" subtitle="Въведете сайта си. AI ще научи бизнеса ви и ще направи план за месеца: публикации с визии, които излизат сами във Facebook и Instagram." />
+    <div className="max-w-[560px]">
+      <PageHeader title="Добавете бизнеса си" subtitle="Прочитаме сайта ви и подготвяме плана за месеца. Отнема няколко минути." />
       <Card>
         <ActionForm action={createBusiness} submit="Направи моя план" className="space-y-4">
-          <input name="name" placeholder="Име на бизнеса" defaultValue={site.name} className={inputCls} required />
-          <div className="relative">
-            <IconGlobe size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" />
-            <input name="websiteUrl" placeholder="https://вашият-сайт.bg" defaultValue={site.url} className={`${inputCls} pl-10!`} required />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="space-y-1.5 text-[13px] font-medium text-muted">
-              Език на съдържанието
-              <select name="language" defaultValue="bg" className={inputCls}>
-                <option value="bg">Български</option>
-                <option value="en">English</option>
-                <option value="de">Deutsch</option>
-                <option value="ro">Română</option>
-                <option value="el">Ελληνικά</option>
-              </select>
-            </label>
-            <label className="space-y-1.5 text-[13px] font-medium text-muted">
-              Часова зона
-              <select name="timezone" defaultValue="Europe/Sofia" className={inputCls}>
-                <option>Europe/Sofia</option>
-                <option>Europe/London</option>
-                <option>Europe/Berlin</option>
-                <option>Europe/Bucharest</option>
-                <option>Europe/Athens</option>
-                <option>America/New_York</option>
-              </select>
-            </label>
+          <Field label="Име на бизнеса">
+            <input name="name" autoComplete="organization" defaultValue={site.name} className={inputCls} required />
+          </Field>
+          <Field label="Сайт">
+            <input name="websiteUrl" type="url" inputMode="url" autoCapitalize="none" placeholder="https://вашият-сайт.bg" defaultValue={site.url} className={inputCls} required />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Език на публикациите">
+              <LanguageSelect value="bg" />
+            </Field>
+            <Field label="Часова зона">
+              <TimezoneSelect value="Europe/Sofia" />
+            </Field>
           </div>
         </ActionForm>
       </Card>
     </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-[14px] font-medium text-ink-2">{label}</span>
+      {children}
+    </label>
   );
 }

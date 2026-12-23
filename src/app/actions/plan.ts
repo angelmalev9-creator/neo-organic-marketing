@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { and, eq, gt, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { ownedBusiness } from "@/lib/business";
@@ -100,13 +100,9 @@ export async function toggleAutopilot(form: FormData) {
   const user = await requireUser();
   const b = await ownedBusiness(user.id, String(form.get("businessId")));
   const on = form.get("on") === "1";
+  // Every post keeps its own approval: a pause only holds them, and running again never approves
+  // anything the owner has not seen (publishDuePlanPosts looks at planActive).
   await db.update(schema.businesses).set({ planActive: on }).where(eq(schema.businesses.id, b.id));
-  // Paused: approved posts wait as drafts, so nothing goes out until the plan runs again;
-  // running again approves the upcoming ones.
-  await db
-    .update(schema.planPosts)
-    .set({ status: on ? "approved" : "draft", updatedAt: new Date() })
-    .where(and(eq(schema.planPosts.businessId, b.id), eq(schema.planPosts.status, on ? "draft" : "approved"), gt(schema.planPosts.scheduledAt, new Date())));
   refresh();
 }
 

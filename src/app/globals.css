@@ -12,7 +12,9 @@
   --color-subtle: #82827f;
   --color-line: rgb(0 0 0 / 0.08);
   --color-line-strong: rgb(0 0 0 / 0.14);
-  --color-canvas: #f6f6f5;
+  --color-canvas: #f5f5f4;
+  /* A solid hairline for panels and rows (the translucent one is for bars over content). */
+  --color-edge: #e5e5e2;
   --color-surface: #ffffff;
   --color-field: #f6f6f5;
   /* The logo's orange. Text on it is black (5.8:1); small orange text on white uses the deeper ink. */
@@ -46,7 +48,6 @@
   --animate-drift-a: drift-a 18s ease-in-out infinite;
   --animate-drift-b: drift-b 22s ease-in-out infinite;
   --animate-drift-c: drift-c 26s ease-in-out infinite;
-  --animate-shine: shine 6s linear infinite;
   --animate-draw: draw 2.2s var(--ease-out-expo) both;
   --animate-blink: blink 1.6s ease-in-out infinite;
   --animate-slide-track: slide-track 4.8s var(--ease-out-expo) infinite;
@@ -112,10 +113,6 @@
     0%, 100% { transform: translate(0, 0) scale(1); }
     50% { transform: translate(6%, -8%) scale(1.1); }
   }
-  @keyframes shine {
-    from { background-position: 0% 50%; }
-    to { background-position: 200% 50%; }
-  }
   @keyframes draw {
     from { stroke-dashoffset: 1; }
     to { stroke-dashoffset: 0; }
@@ -172,15 +169,6 @@
 }
 
 /* ---------- Motion helpers ---------- */
-@utility gradient-text {
-  background-image: linear-gradient(90deg, #fe5f04 0%, #f04e00 35%, #ff7a2b 65%, #fe5f04 100%);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: var(--animate-shine);
-}
-
 @utility glass {
   background-color: rgb(255 255 255 / 0.72);
   @apply backdrop-blur-xl backdrop-saturate-150;
@@ -190,10 +178,19 @@
   mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
 }
 
+/* The arrow of a select, away from the edge and the same on every device. */
+@utility select-arrow {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2382827f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 36px;
+}
+
 @utility press {
-  transition: transform 0.35s var(--ease-spring), box-shadow 0.35s var(--ease-out-expo), background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.15s ease-out, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   &:active {
-    transform: scale(0.97);
+    transform: scale(0.985);
   }
 }
 

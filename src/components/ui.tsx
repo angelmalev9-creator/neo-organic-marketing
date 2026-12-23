@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 
+/** A white panel with a hairline edge: the one container of the dashboard. */
+export const panelCls = "overflow-hidden rounded-[14px] border border-edge bg-white";
+
 export function Card({ title, actions, children, className = "" }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-[22px] bg-surface p-6 shadow-card ring-1 ring-black/[0.04] ${className}`}>
+    <section className={`${panelCls} p-4 sm:p-5 ${className}`}>
       {(title || actions) && (
-        <div className="mb-5 flex items-center justify-between gap-3">
-          {title && <h2 className="text-[17px] font-semibold tracking-tight text-ink">{title}</h2>}
+        <div className="mb-4 flex items-center justify-between gap-3">
+          {title && <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>}
           {actions}
         </div>
       )}
@@ -14,49 +17,66 @@ export function Card({ title, actions, children, className = "" }: { title?: Rea
   );
 }
 
+/** The heading over a group of panels, with an optional action on the right. */
+export function Section({ title, hint, action, children, className = "" }: { title: ReactNode; hint?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={`mb-8 ${className}`}>
+      <div className="mb-2.5 flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
+          {hint && <p className="mt-0.5 text-[14px] text-muted">{hint}</p>}
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-5 flex items-start justify-between gap-4 md:mb-7">
       <div className="min-w-0">
-        <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.03em] text-ink md:text-[40px]">{title}</h1>
-        {subtitle && <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted">{subtitle}</p>}
+        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.025em] text-ink md:text-[30px]">{title}</h1>
+        {subtitle && <p className="mt-1 max-w-[62ch] text-[15px] leading-normal text-muted">{subtitle}</p>}
       </div>
-      {actions}
+      {actions && <div className="shrink-0">{actions}</div>}
     </div>
   );
 }
 
-export const inputCls =
-  "w-full rounded-xl border border-transparent bg-field px-3.5 py-2.5 text-[15px] text-ink placeholder:text-subtle outline-none transition duration-300 hover:bg-[#efefed] focus:border-primary/50 focus:bg-white focus:ring-4 focus:ring-primary/15";
-export const selectCls =
-  "rounded-xl border border-transparent bg-field px-3 py-2 text-sm text-ink outline-none transition duration-300 hover:bg-[#efefed] focus:border-primary/50 focus:bg-white focus:ring-4 focus:ring-primary/15";
-export const btnCls =
-  "press inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-[15px] font-medium text-on-primary shadow-[0_1px_2px_rgb(0_0_0/0.08),0_6px_16px_-6px_rgb(254_95_4/0.55)] hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50";
-export const btnDarkCls =
-  "press inline-flex items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[15px] font-medium text-white shadow-[0_1px_2px_rgb(0_0_0/0.1),0_8px_20px_-8px_rgb(0_0_0/0.45)] hover:bg-black disabled:pointer-events-none disabled:opacity-50";
-export const btnGhostCls =
-  "press inline-flex items-center justify-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-ink ring-1 ring-line-strong hover:bg-canvas disabled:pointer-events-none disabled:opacity-50";
-export const btnDangerCls =
-  "press inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-danger ring-1 ring-danger/25 hover:bg-danger-soft";
-export const btnPrimarySmCls =
-  "press inline-flex items-center justify-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-on-primary hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50";
-export const btnPrimaryMdCls =
-  "press inline-flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50";
-export const btnSmCls =
-  "press inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-ink ring-1 ring-line-strong hover:bg-canvas disabled:opacity-50";
-
-export function IconTitle({ icon, children, tone = "blue" }: { icon: ReactNode; children: ReactNode; tone?: "blue" | "green" | "pink" | "amber" | "red" | "gray" }) {
-  const tones = {
-    blue: "bg-info-soft text-info",
-    green: "bg-success-soft text-success",
-    pink: "bg-primary-soft text-primary-ink",
-    amber: "bg-warn-soft text-warn",
-    red: "bg-danger-soft text-danger",
-    gray: "bg-canvas text-ink-2",
-  };
+/** On or off, as a real button inside a form. */
+export function Switch({ on, label }: { on: boolean; label: string }) {
   return (
-    <span className="flex items-center gap-3">
-      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${tones[tone]}`}>{icon}</span>
+    <button role="switch" aria-checked={on} aria-label={label} className="press relative h-[31px] w-[51px] shrink-0 rounded-full p-[2px] active:scale-100" style={{ background: on ? "var(--color-success)" : "#d6d6d2" }}>
+      <span className="block h-[27px] w-[27px] rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/0.25)] transition-transform duration-200" style={{ transform: on ? "translateX(20px)" : "none" }} />
+    </button>
+  );
+}
+
+export const inputCls =
+  "w-full min-h-11 rounded-[10px] border border-line-strong bg-white px-3 py-2 text-[16px] text-ink placeholder:text-subtle outline-none transition-colors focus:border-primary focus:ring-3 focus:ring-primary/20 disabled:bg-canvas disabled:text-muted sm:text-[15px]";
+export const selectCls =
+  "select-arrow min-h-11 rounded-[10px] border border-line-strong bg-white px-3 py-2 text-[16px] text-ink outline-none transition-colors focus:border-primary focus:ring-3 focus:ring-primary/20 sm:text-[15px]";
+export const btnCls =
+  "press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] min-h-11 bg-primary px-4 py-2 text-[15px] font-semibold text-on-primary hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50";
+export const btnDarkCls =
+  "press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] min-h-11 bg-ink px-4 py-2 text-[15px] font-semibold text-white hover:bg-black disabled:pointer-events-none disabled:opacity-50";
+export const btnGhostCls =
+  "press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] min-h-11 border border-line-strong bg-white px-4 py-2 text-[15px] font-medium text-ink hover:bg-canvas disabled:pointer-events-none disabled:opacity-50";
+export const btnDangerCls =
+  "press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] min-h-11 border border-danger/30 bg-white px-4 py-2 text-[15px] font-medium text-danger hover:bg-danger-soft";
+export const btnPrimarySmCls =
+  "press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] min-h-9 bg-primary px-3 py-1.5 text-[14px] font-semibold text-on-primary hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50";
+export const btnPrimaryMdCls =
+  "press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] min-h-10 bg-primary px-4 py-2 text-[14px] font-semibold text-on-primary hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50";
+export const btnSmCls =
+  "press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] min-h-9 border border-line-strong bg-white px-3 py-1.5 text-[14px] font-medium text-ink hover:bg-canvas disabled:opacity-50";
+
+export function IconTitle({ icon, children }: { icon: ReactNode; children: ReactNode; tone?: "blue" | "green" | "pink" | "amber" | "red" | "gray" }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <span className="shrink-0 text-muted">{icon}</span>
       <span className="min-w-0">{children}</span>
     </span>
   );
@@ -79,29 +99,29 @@ export function Notice({ tone = "green", children }: { tone?: "green" | "red" | 
     red: "bg-danger-soft text-danger",
     amber: "bg-warn-soft text-warn",
   };
-  return <div className={`mb-6 animate-pop-in rounded-2xl px-4 py-3 text-sm font-medium ${tones[tone]}`}>{children}</div>;
+  return <div className={`mb-5 rounded-[12px] px-4 py-3 text-[14.5px] leading-normal ${tones[tone]}`}>{children}</div>;
 }
 
 export function Empty({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-dashed border-line-strong bg-canvas/60 px-6 py-10 text-center text-sm text-muted">{children}</div>
+    <div className="rounded-[14px] border border-dashed border-line-strong px-6 py-10 text-center text-[15px] text-muted">{children}</div>
   );
 }
 
 export function Stat({ label, value, icon }: { label: string; value: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="lift rounded-[22px] bg-surface p-5 shadow-card ring-1 ring-black/[0.04]">
+    <div className={`${panelCls} p-4`}>
       <div className="flex items-center justify-between text-[13px] font-medium text-muted">
         {label}
         {icon && <span className="text-subtle">{icon}</span>}
       </div>
-      <div className="mt-2 text-[30px] font-semibold tabular-nums tracking-[-0.03em] text-ink">{value}</div>
+      <div className="mt-1 text-[24px] font-semibold tabular-nums tracking-[-0.02em] text-ink">{value}</div>
     </div>
   );
 }
 
 export function SectionLabel({ children }: { children: ReactNode }) {
-  return <div className="mb-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-subtle">{children}</div>;
+  return <div className="mb-2 text-[14px] font-medium text-muted">{children}</div>;
 }
 
 export function fmtDate(d: Date | null | undefined, tz = "Europe/Sofia") {

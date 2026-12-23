@@ -26,7 +26,7 @@ function status(a: Access, tz: string): { title: string; text: string; warn?: bo
     return { title: `План „${p.name}“ е активен`, text: s.periodEnd ? `Следващо плащане: ${euro(p.cents)} на ${day(s.periodEnd, tz)}.` : `${euro(p.cents)} на месец.` };
   }
   if (a.state === "trial") return { title: `Остават ${daysText(a.daysLeft)} безплатно`, text: `Пробният период е до ${day(a.trialEndsAt!, tz)}. Ако изберете план сега, ${a.daysLeft > 2 ? "пак плащате чак след него" : "публикациите няма да спрат"}.` };
-  if (a.state === "ended") return { title: s && !s.status.startsWith("incomplete") ? "Абонаментът свърши" : "Пробният период свърши", text: "Нищо не е изтрито. Изберете план и AI продължава оттам, докъдето стигна.", warn: true };
+  if (a.state === "ended") return { title: s && !s.status.startsWith("incomplete") ? "Абонаментът свърши" : "Пробният период свърши", text: "Нищо не е изтрито. Изберете план и продължаваме оттам, докъдето стигнахме.", warn: true };
   return { title: "Вашият акаунт е безплатен", text: "Планът ви работи без абонамент и без краен срок." };
 }
 
@@ -54,8 +54,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       <FreshOnBack />
       <PageHeader title="Абонамент" subtitle={`За ${b.name}. Всеки бизнес има свой план.`} />
       {access.mode === "test" && (
-        <div className="mb-6 rounded-2xl bg-ink px-5 py-4 text-[14.5px] leading-relaxed text-white">
-          <span className="font-semibold">Тестов режим.</span> Тази страница се вижда само от вашия акаунт и не се теглят истински пари. Платете с карта <span className="whitespace-nowrap font-mono text-[13.5px]">4242 4242 4242 4242</span>, произволна бъдеща дата и произволен код.
+        <div className="mb-5 rounded-[14px] bg-ink px-4 py-3.5 text-[15px] leading-relaxed text-white sm:px-5">
+          <span className="font-semibold">Тестов режим.</span> Тази страница се вижда само от вашия акаунт и не се теглят истински пари. Платете с карта <span className="whitespace-nowrap font-medium tabular-nums">4242 4242 4242 4242</span>, произволна бъдеща дата и произволен код.
           {!keyFromEnv() && (
             <form action={forgetStripeTestKey} className="mt-2">
               <button className="text-[13px] font-medium text-white/70 underline underline-offset-2 hover:text-white">Махни тестовия ключ</button>
@@ -66,11 +66,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       {sp.ok === "1" && access.plan && <Notice>Готово! План „{PLANS[access.plan].name}“ работи.</Notice>}
       {sp.ok === "wait" && !access.plan && <Notice tone="amber">Плащането се обработва. Презаредете страницата след минута.</Notice>}
 
-      <section className={`mb-8 rounded-[24px] p-6 sm:p-7 ${s.warn ? "bg-primary-soft ring-1 ring-primary/25" : "bg-surface shadow-card ring-1 ring-black/[0.04]"}`}>
+      <section className={`mb-5 rounded-[14px] border p-4 sm:p-5 ${s.warn ? "border-primary/25 bg-primary-soft" : "border-edge bg-white"}`}>
         <div className="flex flex-wrap items-center justify-between gap-5">
           <div className="min-w-0 max-w-2xl">
-            <h2 className="text-[22px] font-semibold tracking-tight text-ink">{s.title}</h2>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-ink-2">{s.text}</p>
+            <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-ink">{s.title}</h2>
+            <p className="mt-1 text-[15px] leading-normal text-ink-2">{s.text}</p>
           </div>
           {manage && (
             <ActionForm action={openPortal} submit={access.state === "past_due" ? "Обнови картата" : access.sub?.cancelAt ? "Върни абонамента" : "Управление"} pendingText="Отваря се…" buttonClass={btnGhostCls}>
@@ -79,7 +79,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           )}
         </div>
         {access.state === "trial" && (
-          <div className="mt-5 h-2 overflow-hidden rounded-full bg-canvas">
+          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-black/[0.07]">
             <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(3, (access.daysLeft / TRIAL_DAYS) * 100)}%` }} />
           </div>
         )}
@@ -87,7 +87,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
 
       <ChoosePlan businessId={b.id} access={access} timezone={b.timezone} />
 
-      <p className="mx-auto mt-8 max-w-2xl text-center text-[13.5px] leading-relaxed text-muted">
+      <p className="mt-5 max-w-[70ch] text-[14px] leading-relaxed text-muted">
         Плаща се с карта през Stripe, веднъж месечно. Отказвате по всяко време от тази страница и планът работи до края на платения месец. При плащането можете да добавите име на фирма и ДДС номер.
       </p>
     </>
@@ -99,8 +99,8 @@ function ConnectStripe() {
   return (
     <>
       <PageHeader title="Абонамент" subtitle="Вижда се само от вашия акаунт. Клиентите още не виждат нищо." />
-      <section className="max-w-xl rounded-[24px] bg-surface p-6 shadow-card ring-1 ring-black/[0.04] sm:p-8">
-        <h2 className="text-[22px] font-semibold tracking-tight text-ink">Свържете Stripe за тест</h2>
+      <section className="max-w-[560px] rounded-[14px] border border-edge bg-white p-4 sm:p-6">
+        <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-ink">Свържете Stripe за тест</h2>
         <ol className="mt-4 list-decimal space-y-2 pl-5 text-[15px] leading-relaxed text-ink-2">
           <li>
             Отворете{" "}
@@ -115,7 +115,7 @@ function ConnectStripe() {
         <ActionForm action={saveStripeTestKey} submit="Свържи" pendingText="Свързвам…" className="mt-6 space-y-4">
           <input name="key" type="password" required autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="sk_test_…" aria-label="Тестов ключ от Stripe" className={inputCls} />
         </ActionForm>
-        <p className="mt-5 text-[13px] leading-relaxed text-muted">Приема се само тестов ключ, пази се криптиран и пари не се теглят.</p>
+        <p className="mt-4 text-[14px] leading-relaxed text-muted">Приема се само тестов ключ, пази се криптиран и пари не се теглят.</p>
       </section>
     </>
   );

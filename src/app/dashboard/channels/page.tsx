@@ -5,8 +5,8 @@ import { deleteConnection, selectPage, updateBoost, updateConnection, updateGrou
 import { pageMatch } from "@/lib/page-choice";
 import { ActionForm } from "@/components/action-form";
 import { NetworkLogo, networkLabel } from "@/components/network-logo";
-import { IconMegaphone, IconUsers } from "@/components/icons";
-import { Card, Notice, PageHeader, btnCls, btnGhostCls, btnSmCls, fmtDate, inputCls, IconTitle } from "@/components/ui";
+import { IconChevron } from "@/components/icons";
+import { btnGhostCls, btnPrimaryMdCls, btnPrimarySmCls, btnSmCls, Card, fmtDate, inputCls, Notice, PageHeader, panelCls, Section, selectCls, Switch } from "@/components/ui";
 
 export default async function ChannelsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { business } = await requireBusiness();
@@ -33,158 +33,108 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
   const suggested = others.length && pageMatch(business, others[0].name) >= 0.5 ? others[0] : null;
   const rest = conns.filter((c) => c.kind !== "facebook_page" && c.kind !== "instagram");
 
+  const metaOn = has("facebook_page");
   return (
-    <>
-      <PageHeader title="Канали" subtitle="Свържете профилите си веднъж. Публикациите от плана излизат там сами, в своя час." />
-      {sp.ok && (
-        <div className="mb-6">
-          <Notice>{sp.ok}</Notice>
-        </div>
-      )}
-      {sp.error && (
-        <div className="mb-6">
-          <Notice tone="red">{sp.error === "state" ? "Сесията за свързване изтече. Опитайте отново." : sp.error}</Notice>
-        </div>
-      )}
+    <div className="max-w-[720px]">
+      <PageHeader title="Канали" subtitle="Свързвате веднъж. После публикациите излизат сами." />
+      {sp.ok && <Notice>{sp.ok}</Notice>}
+      {sp.error && <Notice tone="red">{sp.error === "state" ? "Сесията за свързване изтече. Опитайте отново." : sp.error}</Notice>}
+      {pages.length > 0 && !chosen && <Notice tone="amber">Изберете коя от страниците е на {business.name}. Планът излиза само в нея и в нейния Instagram.</Notice>}
 
-      {pages.length > 0 && (
-        <section className="mb-10">
-          <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.08em] text-subtle">Facebook страницата на {business.name}</h2>
-          {chosen ? (
-            <div className="rounded-[24px] bg-surface p-5 shadow-card ring-2 ring-primary/30 sm:p-6">
-              <div className="flex items-center gap-4">
-                <Avatar c={chosen} size={64} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 text-[13px] text-muted">
-                    Facebook страница
-                    <span className="inline-flex shrink-0 items-center whitespace-nowrap gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary-ink">✓ Избрана</span>
-                  </div>
-                  <a href={chosen.url || undefined} target="_blank" rel="noreferrer" className="block truncate text-[19px] font-semibold tracking-tight text-ink hover:text-primary-ink">
-                    {chosen.name}
-                  </a>
-                </div>
-                <Status c={chosen} />
-              </div>
-              {chosen.lastError && <p className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger">{chosen.lastError}</p>}
-              <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
-                {chosenIg ? (
-                  <a href={chosenIg.url || undefined} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-2.5 rounded-full bg-canvas py-1.5 pl-1.5 pr-3.5 hover:bg-black/[0.05]">
-                    <Avatar c={chosenIg} size={30} />
-                    <span className="truncate text-[13.5px] font-medium text-ink">{chosenIg.name}</span>
-                    <span className="text-[12px] text-muted">Instagram</span>
-                  </a>
-                ) : (
-                  <span className="text-[13px] text-subtle">Към тази страница няма вързан Instagram бизнес профил.</span>
+      {(chosen || rest.length > 0) && (
+        <Section title="Тук излиза планът">
+          <ul className={`${panelCls} divide-y divide-edge`}>
+            {chosen && <Account c={chosen} label="Facebook страница" />}
+            {chosen &&
+              (chosenIg ? (
+                <Account c={chosenIg} label="Instagram" />
+              ) : (
+                <li className="flex items-center gap-3 px-4 py-3">
+                  <span className="opacity-40 grayscale">
+                    <NetworkLogo kind="instagram" size={40} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-medium text-ink-2">Няма Instagram</span>
+                    <span className="block text-[14px] leading-snug text-muted">Вържете бизнес профил към страницата във Facebook и я свържете отново.</span>
+                  </span>
+                </li>
+              ))}
+            {rest.map((c) => (
+              <Account key={c.id} c={c} label={c.kind === "youtube" ? "YouTube, само видеата" : networkLabel(c.kind)}>
+                {c.kind !== "gmail" && (
+                  <form action={updateConnection} className="flex">
+                    <input type="hidden" name="connectionId" value={c.id} />
+                    <input type="hidden" name="repeat" value={c.repeatCooldownHours == null ? "once" : "repeat"} />
+                    <input type="hidden" name="cooldown" value={c.repeatCooldownHours ?? 24} />
+                    {!c.enabled && <input type="hidden" name="enabled" value="on" />}
+                    <Switch on={c.enabled} label={`Публикувай в ${c.name}`} />
+                  </form>
                 )}
-                <span className="ml-auto text-[12.5px] text-muted">Планът излиза само тук.</span>
-              </div>
-            </div>
-          ) : (
-            <Notice tone="amber">
-              Изберете коя от страниците е на {business.name}. Планът излиза само в избраната страница и в нейния Instagram.
-            </Notice>
-          )}
-
-          {others.length > 0 && (
-            <>
-              <h3 className="mb-3 mt-8 text-[15px] font-semibold text-ink">
-                {chosen ? "Други страници в профила ви" : "Страниците в профила ви"} <span className="font-normal text-subtle">({others.length})</span>
-              </h3>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {others.map((pg) => {
-                  const ig = igs.find((i) => i.meta?.pageId === pg.externalId);
-                  const tip = !chosen && pg.id === suggested?.id;
-                  return (
-                    <div key={pg.id} className={`flex flex-col gap-3 rounded-[20px] bg-surface p-4 shadow-card ring-1 ${tip ? "ring-2 ring-primary/40" : "ring-black/[0.04]"}`}>
-                      <div className="flex items-center gap-3">
-                        <Avatar c={pg} size={44} />
-                        <div className="min-w-0 flex-1">
-                          <a href={pg.url || undefined} target="_blank" rel="noreferrer" className="block truncate text-[14.5px] font-semibold text-ink hover:text-primary-ink">
-                            {pg.name}
-                          </a>
-                          <div className="truncate text-[12px] text-muted">{ig ? `+ Instagram ${ig.name}` : "Само Facebook"}</div>
-                        </div>
-                        {tip && <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-semibold text-primary-ink">Предложение</span>}
-                      </div>
-                      <form action={selectPage}>
-                        <input type="hidden" name="connectionId" value={pg.id} />
-                        <button className={`press w-full rounded-full py-2 text-[13.5px] font-semibold ${tip ? "bg-primary text-on-primary hover:bg-primary-hover" : "bg-canvas text-ink hover:bg-black/[0.06]"}`}>
-                          Избери
-                        </button>
-                      </form>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </section>
+              </Account>
+            ))}
+          </ul>
+        </Section>
       )}
 
-      {rest.length > 0 && (
-        <section className="mb-10">
-          <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.08em] text-subtle">Други канали</h2>
-          <div className="stagger grid gap-4 md:grid-cols-2">
-            {rest.map((c) => {
+      {others.length > 0 && (
+        <details open={!chosen} className={`${panelCls} group mb-8`}>
+          <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[15.5px] font-medium text-ink [&::-webkit-details-marker]:hidden">
+            {chosen ? "Смени страницата" : "Вашите страници"}
+            <span className="flex items-center gap-2 text-[14px] font-normal text-muted">
+              {others.length}
+              <IconChevron size={18} className="text-subtle transition-transform group-open:rotate-90" />
+            </span>
+          </summary>
+          <ul className="divide-y divide-edge border-t border-edge">
+            {others.map((pg) => {
+              const ig = igs.find((i) => i.meta?.pageId === pg.externalId);
+              const tip = !chosen && pg.id === suggested?.id;
               return (
-                <div key={c.id} className="flex flex-col gap-4 rounded-[22px] bg-surface p-5 shadow-card ring-1 ring-black/[0.04]">
-                  <div className="flex items-center gap-4">
-                    <Avatar c={c} size={48} />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[13px] text-muted">{networkLabel(c.kind)}</div>
-                      <a href={c.url || undefined} target="_blank" rel="noreferrer" className="block truncate text-[16px] font-semibold text-ink hover:text-primary-ink">
-                        {c.name}
-                      </a>
-                    </div>
-                    <Status c={c} />
-                  </div>
-                  {c.lastError && <p className="rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger">{c.lastError}</p>}
-                  {c.kind !== "gmail" && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
-                      <form action={updateConnection} className="flex flex-wrap items-center gap-2 text-sm">
-                        <input type="hidden" name="connectionId" value={c.id} />
-                        <input type="hidden" name="repeat" value={c.repeatCooldownHours == null ? "once" : "repeat"} />
-                        <input type="hidden" name="cooldown" value={c.repeatCooldownHours ?? 24} />
-                        <label className="flex items-center gap-2 text-ink-2">
-                          <input type="checkbox" name="enabled" defaultChecked={c.enabled} className="accent-[var(--color-primary)]" /> публикувай тук
-                        </label>
-                        <button className={btnSmCls}>Запази</button>
-                      </form>
-                      <form action={deleteConnection}>
-                        <input type="hidden" name="connectionId" value={c.id} />
-                        <button className="press rounded-full px-3 py-1.5 text-xs font-medium text-subtle hover:bg-danger-soft hover:text-danger">Премахни</button>
-                      </form>
-                    </div>
-                  )}
-                </div>
+                <li key={pg.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <Avatar c={pg} size={40} />
+                  <span className="min-w-0 flex-1">
+                    <a href={pg.url || undefined} target="_blank" rel="noreferrer" className="block truncate text-[15px] font-medium text-ink">
+                      {pg.name}
+                    </a>
+                    <span className="block truncate text-[13.5px] text-muted">{tip ? "Името съвпада с бизнеса" : ig ? `С Instagram ${ig.name}` : "Само Facebook"}</span>
+                  </span>
+                  <form action={selectPage}>
+                    <input type="hidden" name="connectionId" value={pg.id} />
+                    <button className={tip ? btnPrimarySmCls : btnSmCls}>Избери</button>
+                  </form>
+                </li>
               );
             })}
-          </div>
-        </section>
+          </ul>
+        </details>
       )}
 
-      <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.08em] text-subtle">{conns.length ? "Добави още" : "Свържете първия си профил"}</h2>
-      <div className="mb-10 grid gap-4 md:grid-cols-2">
-        <ConnectTile kinds={["facebook", "instagram"]} title="Facebook и Instagram" text="Всички ваши Facebook страници и Instagram бизнес профилите към тях. Тук излизат публикациите от плана." done={has("facebook_page")}>
-          <a href="/api/oauth/meta/start" className={btnCls}>
-            {has("facebook_page") ? "Свържи отново" : "Свържи с Facebook"}
-          </a>
-          <p className="mt-3 text-xs text-subtle">Instagram се свързва заедно със страницата, ако е бизнес или creator профил, вързан към нея.</p>
-        </ConnectTile>
-        <ConnectTile kinds={["youtube"]} title="YouTube" text="Видеата от плана излизат и като YouTube Shorts в канала ви." done={has("youtube")}>
-          <a href="/api/oauth/google/start" className={btnGhostCls}>
-            {has("youtube") ? "Свържи отново" : "Свържи YouTube"}
-          </a>
-        </ConnectTile>
-      </div>
+      <Section title={conns.length ? "Свързване" : "Свържете първия си профил"}>
+        <ul className={`${panelCls} divide-y divide-edge`}>
+          <Connect kinds={["facebook", "instagram"]} title="Facebook и Instagram" text="Страницата ви и бизнес профилът в Instagram към нея." href="/api/oauth/meta/start" done={metaOn} main={!metaOn} />
+          <Connect kinds={["youtube"]} title="YouTube" text="Видеата от плана излизат и като Shorts." href="/api/oauth/google/start" done={has("youtube")} />
+        </ul>
+        {rest.some((c) => c.kind === "youtube") && (
+          <div className="mt-2 flex flex-wrap gap-x-5">
+            {rest
+              .filter((c) => c.kind === "youtube")
+              .map((c) => (
+                <form key={c.id} action={deleteConnection}>
+                  <input type="hidden" name="connectionId" value={c.id} />
+                  <button className="press min-h-10 text-[14px] text-muted underline underline-offset-2 hover:text-danger">Откачи {c.name}</button>
+                </form>
+              ))}
+          </div>
+        )}
+      </Section>
 
-      <details className="group rounded-[22px] bg-surface shadow-card ring-1 ring-black/[0.04]">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-6 text-[15px] font-semibold text-ink">
-          Видеа: покана към група и автоматични реклами
-          <span className="text-subtle transition-transform duration-300 group-open:rotate-180">▾</span>
+      <details className={`${panelCls} group`}>
+        <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[15.5px] font-medium text-ink [&::-webkit-details-marker]:hidden">
+          Facebook група и реклами
+          <IconChevron size={18} className="shrink-0 text-subtle transition-transform group-open:rotate-90" />
         </summary>
-        <div className="space-y-6 px-6 pb-6">
-          <Card title={<IconTitle tone="blue" icon={<IconUsers size={18} />}>Вашата Facebook група</IconTitle>}>
+        <div className="space-y-4 border-t border-edge p-4">
+          <Card title="Вашата Facebook група">
             <p className="mb-4 text-sm text-muted">Facebook не позволява на програми да публикуват в групи. Затова видеата завършват с покана и линк към групата, а рекламите могат да водят направо в нея.</p>
             <ActionForm action={updateGroup} submit="Запази" className="space-y-3" buttonClass={btnGhostCls}>
               <input type="hidden" name="businessId" value={business.id} />
@@ -196,7 +146,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
                 </label>
                 <label className="flex items-center gap-2">
                   рекламите водят към
-                  <select name="adLinkTarget" defaultValue={business.adLinkTarget} className="rounded-xl bg-field px-2.5 py-1.5 text-ink outline-none">
+                  <select name="adLinkTarget" defaultValue={business.adLinkTarget} className={selectCls}>
                     <option value="site">сайта</option>
                     <option value="group">групата</option>
                   </select>
@@ -204,7 +154,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
               </div>
             </ActionForm>
           </Card>
-          <Card title={<IconTitle tone="amber" icon={<IconMegaphone size={18} />}>Автоматично промотиране на видеата</IconTitle>}>
+          <Card title="Реклама на видеата">
             <p className="mb-4 text-sm text-muted">Всяко ново видео във Facebook страницата се пуска веднъж като реклама към хората от нишата ви. Плащате на Meta директно от рекламния си акаунт.</p>
             {business.adAccounts.length ? (
               <ActionForm action={updateBoost} submit="Запази" className="space-y-4">
@@ -212,7 +162,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
                 <div className="grid gap-3 sm:grid-cols-3">
                   <label className="space-y-1 text-sm text-muted sm:col-span-3">
                     Рекламен акаунт
-                    <select name="adAccountId" defaultValue={business.adAccountId ?? ""} className={inputCls}>
+                    <select name="adAccountId" defaultValue={business.adAccountId ?? ""} className={`${selectCls} w-full`}>
                       {business.adAccounts.map((a) => (
                         <option key={a.id} value={a.id}>
                           {a.name} ({a.currency})
@@ -256,27 +206,50 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
           </Card>
         </div>
       </details>
-    </>
+    </div>
   );
 }
 
-function ConnectTile({ kinds, title, text, done, children }: { kinds: string[]; title: string; text: string; done: boolean; children: React.ReactNode }) {
+function Connect({ kinds, title, text, href, done, main = false }: { kinds: string[]; title: string; text: string; href: string; done: boolean; main?: boolean }) {
   return (
-    <div className="lift flex flex-col rounded-[22px] bg-surface p-6 shadow-card ring-1 ring-black/[0.04]">
-      <div className="mb-4 flex items-center gap-3">
-        <div className="flex -space-x-2">
-          {kinds.map((k) => (
-            <NetworkLogo key={k} kind={k} size={44} className="ring-2 ring-white" />
-          ))}
-        </div>
-        <div className="min-w-0">
-          <div className="text-[17px] font-semibold tracking-tight text-ink">{title}</div>
-          {done && <div className="text-[12px] font-medium text-success">✓ свързан</div>}
-        </div>
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3.5">
+      <span className="flex w-16 shrink-0 -space-x-2">
+        {kinds.map((k) => (
+          <NetworkLogo key={k} kind={k} size={36} className={kinds.length > 1 ? "ring-2 ring-white" : ""} />
+        ))}
+      </span>
+      <span className="min-w-0 flex-1 basis-40">
+        <span className="block text-[15px] font-medium text-ink">{title}</span>
+        <span className="block text-[14px] leading-snug text-muted">{text}</span>
+      </span>
+      <a href={href} className={`${main ? btnPrimaryMdCls : btnSmCls} max-[430px]:w-full`}>
+        {done ? "Свържи отново" : "Свържи"}
+      </a>
+    </li>
+  );
+}
+
+/** One connected account: its picture, its name, and whether it works. */
+function Account({ c, label, children }: { c: Conn; label: string; children?: React.ReactNode }) {
+  return (
+    <li className="px-4 py-3">
+      <div className="flex items-center gap-3">
+        <Avatar c={c} size={40} />
+        <span className="min-w-0 flex-1">
+          <a href={c.url || undefined} target="_blank" rel="noreferrer" className="block truncate text-[15.5px] font-medium text-ink">
+            {c.name}
+          </a>
+          <span className="block truncate text-[14px] text-muted">{label}</span>
+        </span>
+        {children ?? (
+          <span className={`flex shrink-0 items-center gap-1.5 text-[14px] ${c.lastError ? "text-danger" : "text-ink-2"}`}>
+            <span className={`h-2 w-2 rounded-full ${c.lastError ? "bg-danger" : "bg-success"}`} />
+            {c.lastError ? "Грешка" : "Работи"}
+          </span>
+        )}
       </div>
-      <p className="mb-4 text-sm leading-relaxed text-muted">{text}</p>
-      <div className="mt-auto">{children}</div>
-    </div>
+      {c.lastError && <p className="mt-2.5 rounded-[10px] bg-danger-soft px-3 py-2 text-[14px] leading-snug text-danger">{c.lastError}</p>}
+    </li>
   );
 }
 
@@ -295,15 +268,6 @@ function Avatar({ c, size }: { c: Conn; size: number }) {
       <span className="absolute -bottom-0.5 -right-0.5 rounded-[6px] ring-2 ring-white">
         <NetworkLogo kind={c.kind} size={badge} />
       </span>
-    </span>
-  );
-}
-
-function Status({ c }: { c: Conn }) {
-  return (
-    <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium ${c.lastError ? "bg-danger-soft text-danger" : c.enabled ? "bg-success-soft text-success" : "bg-canvas text-subtle"}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${c.lastError ? "bg-danger" : c.enabled ? "bg-success" : "bg-subtle"}`} />
-      {c.lastError ? "грешка" : c.enabled ? "активен" : "изключен"}
     </span>
   );
 }

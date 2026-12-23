@@ -8,7 +8,7 @@ export const day = (d: Date, timeZone = "Europe/Sofia") => new Intl.DateTimeForm
 /** Whether the first payment can wait for the end of the free days (Stripe needs two days' notice). */
 export const paysLater = (a: Access, now = new Date()) => a.state === "trial" && !!a.trialEndsAt && a.trialEndsAt.getTime() - now.getTime() > 49 * 3600_000;
 
-const wide = "press flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-[15px] font-semibold disabled:pointer-events-none disabled:opacity-60";
+const wide = "press flex min-h-12 w-full items-center justify-center gap-2 rounded-[10px] px-4 py-2.5 text-[15.5px] font-semibold disabled:pointer-events-none disabled:opacity-60";
 const orange = `${wide} bg-primary text-on-primary hover:bg-primary-hover`;
 const quiet = (dark: boolean) => `${wide} ${dark ? "bg-white/12 text-white ring-1 ring-white/20 hover:bg-white/20" : "bg-white text-ink ring-1 ring-line-strong hover:bg-canvas"}`;
 

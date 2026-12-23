@@ -32,7 +32,7 @@ export const FEED: FeedPost[] = [
   { biz: "Зелено", initials: "З", colour: "#16a34a", net: "instagram", when: "Пет 12:00", caption: "Любимите ти стайни растения с доставка до 24 часа, безплатна над 40 €. 🌿", img: `${B}/samples/plants-QI9akdUlobfkrdYF2zq1hAWmSGoOMi.jpg` },
   { biz: "Златна питка", initials: "ЗП", colour: "#c98a2b", net: "instagram", when: "Reel · Пет 07:00", caption: "Как се прави хлябът ни всяка сутрин, от тестото до витрината.", img: `${B}/samples/reel-bakery2-thumb3-FQrCFttRNgxJG8hu6VQN4DrGznGFwx.jpg`, video: `${B}/reel/samples/reel-bakery2-sKOIZTc7ZRDrSvrUnE34piFhbhMJ01.mp4`, anim: `${B}/samples/reel-bakery2-anim8-r0vCChcdvlGbWrhA5YJQR4ssBs76TU.webp`, seconds: 29 },
   { biz: "Баланс", initials: "Б", colour: "#1e3a8a", net: "facebook_page", when: "Съб 10:00", caption: "Годишна проверка на счетоводството преди края на годината. Запазете консултация.", img: `${B}/samples/accounting-Y7Yk9vALpynPZBLRYUPHzkt9LcUMia.jpg` },
-  { biz: "Салон Лале", initials: "СЛ", colour: "#db2777", net: "instagram", when: "Нед 11:00", caption: "Нов цвят за празниците? Свободни часове в петък и събота ✨", img: `${B}/samples/beauty-OE1KpdtAguJJ8CKAtPBpz3SC7Am8kB.jpg` },
+  { biz: "Салон Лале", initials: "СЛ", colour: "#db2777", net: "instagram", when: "Нед 11:00", caption: "Нов цвят за празниците? Свободни часове в петък и събота", img: `${B}/samples/beauty-OE1KpdtAguJJ8CKAtPBpz3SC7Am8kB.jpg` },
 ];
 
 function Avatar({ p }: { p: FeedPost }) {
