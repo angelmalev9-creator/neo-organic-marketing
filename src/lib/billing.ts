@@ -5,7 +5,7 @@ import { db, schema } from "./db";
 import type { Business, Subscription, User } from "./db/schema";
 import { appUrl } from "./business";
 import { accessAt, euro, isPlan, PLAN_LIST, PLANS, subRuns, type Access, type PlanId } from "./plans";
-import { billingMode, stripe, StripeError, stripeKey, STRIPE_VERSION } from "./stripe";
+import { billingMode, saveTestKey, stripe, StripeError, stripeKey, STRIPE_VERSION, TEST_KEY } from "./stripe";
 
 // Trial and subscriptions. Stripe holds the truth: every change (webhook, coming back from the
 // payment page, the cron) makes the app ask Stripe for the subscription and store what it says.
@@ -39,11 +39,7 @@ export async function accessMap(ids: string[], now = new Date()): Promise<Map<st
   const out = new Map<string, Access>();
   const unique = [...new Set(ids)];
   if (!unique.length) return out;
-  const mode = billingMode();
-  if (mode === "off") {
-    for (const id of unique) out.set(id, accessAt({ mode, team: false, registeredAt: now, billingSince: null, sub: null, now }));
-    return out;
-  }
+  const mode = await billingMode();
   const rows = await db.select({ id: schema.businesses.id, userId: schema.businesses.userId }).from(schema.businesses).where(inArray(schema.businesses.id, unique));
   if (!rows.length) return out;
   const [users, subs, since] = await Promise.all([
@@ -51,10 +47,12 @@ export async function accessMap(ids: string[], now = new Date()): Promise<Map<st
       .select({ id: schema.users.id, email: schema.users.email, createdAt: schema.users.createdAt })
       .from(schema.users)
       .where(inArray(schema.users.id, [...new Set(rows.map((r) => r.userId))])),
-    db
-      .select()
-      .from(schema.subscriptions)
-      .where(and(inArray(schema.subscriptions.businessId, unique), eq(schema.subscriptions.livemode, mode === "live"))),
+    mode === "off"
+      ? []
+      : db
+          .select()
+          .from(schema.subscriptions)
+          .where(and(inArray(schema.subscriptions.businessId, unique), eq(schema.subscriptions.livemode, mode === "live"))),
     mode === "live" ? billingSince() : null,
   ]);
   for (const r of rows) {
@@ -95,7 +93,7 @@ export const TRIAL_BUSINESSES = 3;
 
 /** Whether the account may add one more business (each one costs AI work before it is paid for). */
 export async function mayAddBusiness(user: User) {
-  if (billingMode() !== "live" || isTeam(user.email)) return true;
+  if (isTeam(user.email) || (await billingMode()) !== "live") return true;
   const own = await db.select({ id: schema.businesses.id }).from(schema.businesses).where(eq(schema.businesses.userId, user.id));
   const access = await accessMap(own.map((b) => b.id));
   return [...access.values()].filter((a) => !a.plan).length < TRIAL_BUSINESSES;
@@ -122,9 +120,9 @@ const webhookUrl = () => `${appUrl()}/api/stripe/webhook/${webhookCode()}`;
 const EVENTS = ["checkout.session.completed", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted", "customer.subscription.paused", "customer.subscription.resumed", "invoice.paid", "invoice.payment_failed"];
 
 /** Changes with the key and with anything below that Stripe has to be told about. */
-const setupKey = () =>
+const setupKey = async () =>
   createHash("sha256")
-    .update([stripeKey(), "1", JSON.stringify(PLAN_LIST.map((p) => [p.id, p.name, p.cents, p.points[0]])), appUrl(), webhookCode()].join("|"))
+    .update([await stripeKey(), "1", JSON.stringify(PLAN_LIST.map((p) => [p.id, p.name, p.cents, p.points[0]])), appUrl(), webhookCode()].join("|"))
     .digest("hex")
     .slice(0, 24);
 
@@ -188,14 +186,35 @@ async function ensureWebhook() {
   return (await stripe<{ id: string }>("POST", "webhook_endpoints", { url, enabled_events: EVENTS, api_version: STRIPE_VERSION, description: BRAND, metadata: { app: APP } })).id;
 }
 
+/** Takes the test key the owner pasted: checks it with Stripe, saves it and prepares the account. */
+export async function connectTestKey(raw: string) {
+  const key = raw.trim();
+  if (/^pk_/.test(key)) throw new Error("Това е Publishable ключът. Трябва Secret key, редът под него: започва със sk_test_.");
+  if (/^(sk|rk)_live_/.test(key)) throw new Error("Това е ключът за истински плащания. Тук се поставя само тестовият: започва със sk_test_.");
+  if (!TEST_KEY.test(key)) throw new Error("Ключът трябва да започва със sk_test_. Копирайте го целия от Stripe.");
+  try {
+    await stripe("GET", "prices", { limit: 1 }, undefined, key);
+  } catch (e) {
+    if (e instanceof StripeError && e.status === 401) throw new Error("Stripe не приема този ключ. Копирайте го отново, целия.");
+    throw e;
+  }
+  await saveTestKey(key);
+  try {
+    await ensureSetup();
+  } catch (e) {
+    await saveTestKey("");
+    throw e;
+  }
+}
+
 /** Creates the prices, the customer portal and the webhook in the Stripe account, once per key. */
 export async function ensureSetup() {
-  const key = setupKey();
+  const key = await setupKey();
   const [row] = await db.select().from(schema.billingSetup).where(eq(schema.billingSetup.key, key));
   // Stripe can only reach the real site; the preview works without a webhook.
   const wantsHook = process.env.VERCEL_ENV === "production" && !!process.env.APP_URL;
   if (row && (row.webhookId || !wantsHook)) return row;
-  const livemode = billingMode() === "live";
+  const livemode = (await billingMode()) === "live";
   let prices = row?.prices ?? {};
   let portalId = row?.portalId ?? "";
   if (!row) {
@@ -304,13 +323,13 @@ export async function subscriptionsOf(businessId: string) {
   const rows = await db
     .select({ id: schema.subscriptions.id, status: schema.subscriptions.status })
     .from(schema.subscriptions)
-    .where(and(eq(schema.subscriptions.businessId, businessId), eq(schema.subscriptions.livemode, billingMode() === "live")));
+    .where(and(eq(schema.subscriptions.businessId, businessId), eq(schema.subscriptions.livemode, (await billingMode()) === "live")));
   return rows.filter((r) => !["canceled", "incomplete_expired"].includes(r.status)).map((r) => r.id);
 }
 
 /** The cron's safety net: subscriptions whose month is over or that were not looked at for a day. */
 export async function refreshSubscriptions(now = new Date(), limit = 10) {
-  const mode = billingMode();
+  const mode = await billingMode();
   if (mode === "off") return 0;
   await ensureSetup();
   const due = await db
@@ -341,7 +360,7 @@ async function customerOf(userId: string) {
   const [s] = await db
     .select({ customerId: schema.subscriptions.customerId })
     .from(schema.subscriptions)
-    .where(and(eq(schema.subscriptions.userId, userId), eq(schema.subscriptions.livemode, billingMode() === "live"), ne(schema.subscriptions.customerId, "")))
+    .where(and(eq(schema.subscriptions.userId, userId), eq(schema.subscriptions.livemode, (await billingMode()) === "live"), ne(schema.subscriptions.customerId, "")))
     .orderBy(desc(schema.subscriptions.createdAt))
     .limit(1);
   return s?.customerId ?? "";
@@ -396,7 +415,7 @@ export async function portalUrl(user: User, b: Business) {
   const [own] = await db
     .select({ customerId: schema.subscriptions.customerId })
     .from(schema.subscriptions)
-    .where(and(eq(schema.subscriptions.businessId, b.id), eq(schema.subscriptions.livemode, billingMode() === "live")))
+    .where(and(eq(schema.subscriptions.businessId, b.id), eq(schema.subscriptions.livemode, (await billingMode()) === "live")))
     .orderBy(desc(schema.subscriptions.createdAt))
     .limit(1);
   const customer = own?.customerId || (await customerOf(user.id));

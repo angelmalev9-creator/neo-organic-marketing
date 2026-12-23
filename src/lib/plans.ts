@@ -36,7 +36,7 @@ export const isPlan = (v: unknown): v is PlanId => v === "basic" || v === "daily
 /** 990 → „9,90 €“ */
 export const euro = (cents: number) => `${(cents / 100).toFixed(2).replace(".", ",")} €`;
 
-/** off: no Stripe key; test: only the team sees it and nobody is stopped; live: real subscriptions. */
+/** off: no Stripe key yet; test: only the team sees it and nobody is stopped; live: real subscriptions. */
 export type BillingMode = "off" | "test" | "live";
 
 export type SubState = { plan: PlanId; status: string; periodStart: Date | null; periodEnd: Date | null; cancelAt: Date | null };
@@ -88,7 +88,7 @@ export function accessAt({
   sub: SubState | null;
   now?: Date;
 }): Access {
-  const visible = mode === "live" || (mode === "test" && team);
+  const visible = mode === "live" || team;
   const runs = !!sub && subRuns(sub, now);
   const subState = runs ? (sub.status as "active" | "trialing" | "past_due") : null;
   const all = PLANS.daily.limits;

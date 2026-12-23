@@ -35,7 +35,8 @@ async function videoDemo(q: URLSearchParams) {
  * the end: payment page, a paid plan, the bigger plan, cancelling at the end of the month, the end.
  */
 async function billingCycle() {
-  if (billingMode() !== "test") return Response.json({ mode: billingMode(), error: "only with a test key" }, { status: 409 });
+  const mode = await billingMode();
+  if (mode !== "test") return Response.json({ mode, error: "only with a test key" }, { status: 409 });
   const steps: Record<string, unknown> = {};
   const setup = await ensureSetup();
   steps.setup = { prices: setup.prices, portal: setup.portalId, webhook: setup.webhookId || "(only on the real site)" };
@@ -141,7 +142,7 @@ export async function GET(request: Request) {
   if (q.get("billing")) {
     // How a business stands with this deployment's key, and whether its owner is on the team.
     const [row] = await db.select({ email: schema.users.email }).from(schema.businesses).innerJoin(schema.users, eq(schema.users.id, schema.businesses.userId)).where(eq(schema.businesses.id, q.get("billing") ?? ""));
-    return Response.json({ mode: billingMode(), team: !!row && isTeam(row.email), access: await accessFor(q.get("billing") ?? ""), next: [await nextVisualToDesign(q.get("billing") ?? ""), await nextVisualToDesign()], extend: q.get("extend") ? await extendPlans(0) : null });
+    return Response.json({ mode: await billingMode(), team: !!row && isTeam(row.email), access: await accessFor(q.get("billing") ?? ""), next: [await nextVisualToDesign(q.get("billing") ?? ""), await nextVisualToDesign()], extend: q.get("extend") ? await extendPlans(0) : null });
   }
   if (q.get("queue")) {
     // Which visuals of a business are still to be made, and where they stand (preview only).

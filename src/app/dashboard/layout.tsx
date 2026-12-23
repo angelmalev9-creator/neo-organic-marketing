@@ -36,7 +36,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         .from(schema.planPosts)
         .where(and(eq(schema.planPosts.businessId, current.id), eq(schema.planPosts.status, "draft"), eq(schema.planPosts.visualStatus, "done"), gte(schema.planPosts.scheduledAt, planSince())))
     : [{ n: 0 }];
-  const chip: ChipState | null = access?.visible ? { state: access.state, daysLeft: access.daysLeft, plan: access.plan ? PLANS[access.plan].name : null, test: access.mode === "test" } : null;
+  const chip: ChipState | null = access?.visible ? { state: access.state, daysLeft: access.daysLeft, plan: access.plan ? PLANS[access.plan].name : null, mode: access.mode } : null;
   const status = access && !access.allowed ? { dot: "bg-warn", label: "Спрян" } : !current?.planActive ? null : approved.n > 0 ? { dot: "bg-success", label: "Автопилот работи" } : { dot: "bg-warn", label: "Чака одобрение" };
 
   return (

@@ -319,6 +319,13 @@ export const billingSetup = pgTable("billing_setup", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** The platform's own settings, encrypted (lib/crypto.ts). */
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  valueEnc: text("value_enc").notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type User = typeof users.$inferSelect;
 export type Subscription = typeof subscriptions.$inferSelect;
 export type PlanPost = typeof planPosts.$inferSelect;

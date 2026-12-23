@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { daysText } from "@/lib/plans";
 import { TRIAL_DAYS } from "@/lib/trial";
 
-export type ChipState = { state: "free" | "trial" | "trialing" | "active" | "past_due" | "ended"; daysLeft: number; plan: string | null; test: boolean };
+export type ChipState = { state: "free" | "trial" | "trialing" | "active" | "past_due" | "ended"; daysLeft: number; plan: string | null; mode: "off" | "test" | "live" };
 
 const line = (c: ChipState) =>
   c.state === "trial"
@@ -14,7 +14,7 @@ const line = (c: ChipState) =>
       ? { t: "Планът е спрян", s: "Всичко е запазено" }
       : c.state === "past_due"
         ? { t: "Плащането не мина", s: "Планът още работи" }
-        : { t: c.plan ? `План „${c.plan}“` : "Абонамент", s: c.test ? "тестов режим" : c.plan ? "активен" : "за вас е безплатно" };
+        : { t: c.plan ? `План „${c.plan}“` : "Абонамент", s: c.mode === "off" ? "свържете Stripe" : c.mode === "test" ? "тестов режим" : c.plan ? "активен" : "за вас е безплатно" };
 
 /** The subscription at a glance: in the sidebar, and as a small pill in the phone's header. */
 export function AccessChip({ chip, small = false }: { chip: ChipState; small?: boolean }) {
@@ -35,7 +35,10 @@ export function AccessChip({ chip, small = false }: { chip: ChipState; small?: b
             Обнови<span className="max-[359px]:hidden"> картата</span>
           </>
         ) : (
-          "Абонамент"
+          <>
+            <span className="min-[360px]:hidden">Плащане</span>
+            <span className="max-[359px]:hidden">Абонамент</span>
+          </>
         )}
       </Link>
     );

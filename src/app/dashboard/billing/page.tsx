@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
-import { openPortal } from "@/app/actions/billing";
+import { forgetStripeTestKey, openPortal, saveStripeTestKey } from "@/app/actions/billing";
 import { ActionForm } from "@/components/action-form";
 import { FreshOnBack } from "@/components/billing/access-chip";
 import { ChoosePlan, day } from "@/components/billing/choose-plan";
-import { Notice, PageHeader, btnGhostCls } from "@/components/ui";
+import { Notice, PageHeader, btnGhostCls, inputCls } from "@/components/ui";
 import { accessFor, syncCheckout, syncSubscription, subscriptionsOf } from "@/lib/billing";
 import { requireBusiness } from "@/lib/business";
 import { daysText, euro, GRACE_DAYS, PLANS, type Access } from "@/lib/plans";
+import { keyFromEnv } from "@/lib/stripe";
 import { TRIAL_DAYS } from "@/lib/trial";
 
 export const maxDuration = 60;
@@ -31,7 +32,9 @@ function status(a: Access, tz: string): { title: string; text: string; warn?: bo
 
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ session_id?: string; ok?: string; back?: string }> }) {
   const [{ user, business: b }, sp] = await Promise.all([requireBusiness(), searchParams]);
-  if (!(await accessFor(b.id)).visible) redirect("/dashboard");
+  const first = await accessFor(b.id);
+  if (!first.visible) redirect("/dashboard");
+  if (first.mode === "off") return <ConnectStripe />;
 
   // Back from Stripe: read the change at once, the webhook may come a moment later.
   if (sp.session_id) {
@@ -53,6 +56,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       {access.mode === "test" && (
         <div className="mb-6 rounded-2xl bg-ink px-5 py-4 text-[14.5px] leading-relaxed text-white">
           <span className="font-semibold">Тестов режим.</span> Тази страница се вижда само от вашия акаунт и не се теглят истински пари. Платете с карта <span className="whitespace-nowrap font-mono text-[13.5px]">4242 4242 4242 4242</span>, произволна бъдеща дата и произволен код.
+          {!keyFromEnv() && (
+            <form action={forgetStripeTestKey} className="mt-2">
+              <button className="text-[13px] font-medium text-white/70 underline underline-offset-2 hover:text-white">Махни тестовия ключ</button>
+            </form>
+          )}
         </div>
       )}
       {sp.ok === "1" && access.plan && <Notice>Готово! План „{PLANS[access.plan].name}“ работи.</Notice>}
@@ -82,6 +90,33 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       <p className="mx-auto mt-8 max-w-2xl text-center text-[13.5px] leading-relaxed text-muted">
         Плаща се с карта през Stripe, веднъж месечно. Отказвате по всяко време от тази страница и планът работи до края на платения месец. При плащането можете да добавите име на фирма и ДДС номер.
       </p>
+    </>
+  );
+}
+
+/** Only the team sees this, and only until Stripe is connected. */
+function ConnectStripe() {
+  return (
+    <>
+      <PageHeader title="Абонамент" subtitle="Вижда се само от вашия акаунт. Клиентите още не виждат нищо." />
+      <section className="max-w-xl rounded-[24px] bg-surface p-6 shadow-card ring-1 ring-black/[0.04] sm:p-8">
+        <h2 className="text-[22px] font-semibold tracking-tight text-ink">Свържете Stripe за тест</h2>
+        <ol className="mt-4 list-decimal space-y-2 pl-5 text-[15px] leading-relaxed text-ink-2">
+          <li>
+            Отворете{" "}
+            <a href="https://dashboard.stripe.com/test/apikeys" target="_blank" rel="noreferrer" className="font-medium text-primary-ink underline underline-offset-2">
+              ключовете в Stripe
+            </a>
+            .
+          </li>
+          <li>Копирайте „Secret key“. Започва със sk_test_ и е под „Publishable key“.</li>
+          <li>Поставете го тук.</li>
+        </ol>
+        <ActionForm action={saveStripeTestKey} submit="Свържи" pendingText="Свързвам…" className="mt-6 space-y-4">
+          <input name="key" type="password" required autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="sk_test_…" aria-label="Тестов ключ от Stripe" className={inputCls} />
+        </ActionForm>
+        <p className="mt-5 text-[13px] leading-relaxed text-muted">Приема се само тестов ключ, пази се криптиран и пари не се теглят.</p>
+      </section>
     </>
   );
 }
