@@ -122,12 +122,12 @@ const EVENTS = ["checkout.session.completed", "customer.subscription.created", "
 /** Changes with the key and with anything below that Stripe has to be told about. */
 const setupKey = async () =>
   createHash("sha256")
-    .update([await stripeKey(), "1", JSON.stringify(PLAN_LIST.map((p) => [p.id, p.name, p.cents, p.points[0]])), appUrl(), webhookCode()].join("|"))
+    .update([await stripeKey(), "2", JSON.stringify(PLAN_LIST.map((p) => [p.id, p.name, p.cents, p.points[0]])), appUrl(), webhookCode()].join("|"))
     .digest("hex")
     .slice(0, 24);
 
 async function ensureProduct(p: (typeof PLAN_LIST)[number]) {
-  const about = { name: `${BRAND} ${p.name}`, description: p.points[0], metadata: { app: APP, plan: p.id } };
+  const about = { name: `${BRAND} ${p.name}`, description: p.points[0], images: [`${appUrl()}/icons/icon-512.png`], metadata: { app: APP, plan: p.id } };
   try {
     await stripe("POST", "products", { id: productId(p.id), ...about });
   } catch (e) {
@@ -386,6 +386,8 @@ export async function checkoutUrl(user: User, b: Business, plan: PlanId, now = n
         mode: "subscription",
         // The owner of the Stripe account is the seller, also where Stripe offers to be it ("Managed Payments").
         ...(own ? { managed_payments: { enabled: false } } : {}),
+        // Euro everywhere: no prices converted to the visitor's currency.
+        adaptive_pricing: { enabled: false },
         line_items: [{ price: setup.prices[plan], quantity: 1 }],
         client_reference_id: b.id,
         ...(customer ? { customer, customer_update: { name: "auto", address: "auto" } } : { customer_email: user.email }),
@@ -400,7 +402,7 @@ export async function checkoutUrl(user: User, b: Business, plan: PlanId, now = n
         subscription_data: { metadata: meta, description: `${b.name}`.slice(0, 200), trial_end: trialEnd },
       },
       // Two quick clicks open the same payment page.
-      createHash("sha256").update([setup.key, b.id, plan, customer, own, trialEnd ?? 0, b.name, Math.floor(now.getTime() / 600_000)].join("|")).digest("hex"),
+      createHash("sha256").update(["eur", setup.key, b.id, plan, customer, own, trialEnd ?? 0, b.name, Math.floor(now.getTime() / 600_000)].join("|")).digest("hex"),
     );
   // Accounts without "Managed Payments" may not know the setting that turns it off.
   const open = (customer: string) =>
