@@ -16,6 +16,7 @@ import { billingMode, stripe } from "@/lib/stripe";
 import { extendPlans, nextVisualToDesign } from "@/lib/plan";
 import { buildReelAssets, renderReel, type ReelAssets } from "@/lib/video/reel";
 
+const SAMPLES_HOST = "https://tkrbqlpy6dasvct2.public.blob.vercel-storage.com/";
 const blobUpload = async (pathname: string, data: Buffer, contentType: string) => (await put(pathname, data, { access: "public", contentType, addRandomSuffix: true })).url;
 
 /** Sample Reels for the landing page, in two calls: scenes and voice, then the video. */
@@ -262,6 +263,25 @@ export async function GET(request: Request) {
     const files = gone.flatMap((g) => [g.imageUrl, g.heroUrl, g.videoUrl]).filter((u): u is string => !!u && u.includes("blob.vercel-storage.com"));
     if (files.length) await del(files).catch(() => {});
     return Response.json({ deleted: gone.length, files: files.length });
+  }
+  if (q.get("photo")) {
+    // A photo for the brand's own posts, kept in Blob storage; `ref` is a photo made earlier, for the same person.
+    const slug = (q.get("save") ?? "photo").replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "photo";
+    const ref = q.get("ref") ? await fetch(`${SAMPLES_HOST}${q.get("ref")}`) : null;
+    try {
+      const img = await geminiImage({ prompt: q.get("photo") ?? "", aspectRatio: q.get("ar") ?? "4:5", refs: ref?.ok ? [{ data: Buffer.from(await ref.arrayBuffer()), mime: ref.headers.get("content-type") ?? "image/png" }] : [] });
+      const ext = img.mime.includes("png") ? "png" : "jpg";
+      return Response.json({ url: await blobUpload(`samples/brand/${slug}.${ext}`, img.data, img.mime), bytes: img.data.length, mime: img.mime });
+    } catch (e) {
+      return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    }
+  }
+  if (q.get("raw")) {
+    // One of the sample pictures as text, in parts.
+    const buf = Buffer.from(await (await fetch(`${SAMPLES_HOST}${(q.get("raw") ?? "").replace(/^\/+/, "")}`)).arrayBuffer());
+    const part = Number(q.get("part") ?? 0) || 0;
+    const size = 2_400_000;
+    return Response.json({ bytes: buf.length, parts: Math.ceil(buf.length / size), data: buf.subarray(part * size, (part + 1) * size).toString("base64") });
   }
   if (q.get("scan") === "1") {
     // Which image the logo finder takes from a site, and why.
