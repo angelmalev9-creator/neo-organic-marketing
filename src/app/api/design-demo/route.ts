@@ -10,7 +10,8 @@ import { refreshPictures, resolvePageChoice } from "@/lib/page-choice";
 import { and, asc, count, eq, gt, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { accessFor, checkoutUrl, ensureSetup, isTeam, portalUrl, syncSubscription } from "@/lib/billing";
-import { PLANS } from "@/lib/plans";
+import type { Business, User } from "@/lib/db/schema";
+import { accessAt } from "@/lib/plans";
 import { billingMode, stripe } from "@/lib/stripe";
 import { extendPlans, nextVisualToDesign } from "@/lib/plan";
 import { buildReelAssets, renderReel, type ReelAssets } from "@/lib/video/reel";
@@ -30,57 +31,131 @@ async function videoDemo(q: URLSearchParams) {
   return Response.json(r);
 }
 
-/**
- * The whole life of a subscription in Stripe's test mode, on a made-up account that is removed at
- * the end: payment page, a paid plan, the bigger plan, cancelling at the end of the month, the end.
- */
-async function billingCycle() {
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** A made-up owner with a business, on the team while `run` lasts, removed afterwards. */
+async function withTestOwner(run: (t: { user: User; biz: Business; meta: Record<string, string>; look: (now?: Date) => Promise<unknown> }) => Promise<Record<string, unknown>>) {
   const mode = await billingMode();
   if (mode !== "test") return Response.json({ mode, error: "only with a test key" }, { status: 409 });
-  const steps: Record<string, unknown> = {};
-  const setup = await ensureSetup();
-  steps.setup = { prices: setup.prices, portal: setup.portalId, webhook: setup.webhookId || "(only on the real site)" };
-  const tag = `billing-test-${Date.now()}`;
-  const [user] = await db.insert(schema.users).values({ email: `${tag}@example.com`, name: "Тест", passwordHash: "-" }).returning();
-  let customer = "";
+  const [user] = await db.insert(schema.users).values({ email: `billing-test-${Date.now()}@example.com`, name: "Тест", passwordHash: "-" }).returning();
   const team = process.env.BILLING_TEAM;
+  const steps: Record<string, unknown> = {};
   try {
     process.env.BILLING_TEAM = `${team ?? ""},${user.email}`;
     const [biz] = await db.insert(schema.businesses).values({ userId: user.id, name: "Тестов бизнес", websiteUrl: "https://example.com" }).returning();
-    const look = async () => {
-      const a = await accessFor(biz.id);
-      return { state: a.state, plan: a.plan, ends: a.sub?.cancelAt ?? null, next: a.sub?.periodEnd ?? null };
+    // What a customer (not on the team, free days long over) would be allowed with this subscription.
+    const look = async (now = new Date()) => {
+      const { sub } = await accessFor(biz.id, now);
+      const long = new Date(Date.now() - 60 * 86400_000);
+      const a = accessAt({ mode: "live", team: false, registeredAt: long, billingSince: long, sub, now });
+      return { stripe: sub?.status ?? null, state: a.state, allowed: a.allowed, plan: a.plan, perWeek: a.allowed ? a.limits.postsPerWeek : 0, periodEnd: sub?.periodEnd ?? null, cancelAt: sub?.cancelAt ?? null };
     };
-    steps.checkoutBasic = (await checkoutUrl(user, biz, "basic")).slice(0, 48);
-    steps.checkoutDaily = (await checkoutUrl(user, biz, "daily")).slice(0, 48);
-    const c = await stripe<{ id: string }>("POST", "customers", { email: user.email, name: "NEO Social Pro test", payment_method: "pm_card_visa", invoice_settings: { default_payment_method: "pm_card_visa" } });
-    customer = c.id;
-    const meta = { app: "neo-social-pro", business_id: biz.id, user_id: user.id, plan: "basic" };
-    const sub = await stripe<{ id: string; status: string; items: { data: { id: string }[] } }>("POST", "subscriptions", { customer, items: [{ price: setup.prices.basic }], metadata: meta, description: biz.name });
-    await syncSubscription(sub.id);
-    steps.paid = await look();
-    const inv = await stripe<{ data: { amount_paid: number; currency: string; status: string }[] }>("GET", "invoices", { customer, limit: 3 });
-    steps.invoice = inv.data.map((i) => `${i.amount_paid} ${i.currency} ${i.status}`);
-    steps.portal = (await portalUrl(user, biz)).slice(0, 40);
-    await stripe("POST", `subscriptions/${sub.id}`, { items: [{ id: sub.items.data[0].id, price: setup.prices.daily }], proration_behavior: "always_invoice" });
-    await syncSubscription(sub.id);
-    steps.bigger = await look();
-    await stripe("POST", `subscriptions/${sub.id}`, { cancel_at_period_end: true });
-    await syncSubscription(sub.id);
-    steps.cancelled = await look();
-    await stripe("DELETE", `subscriptions/${sub.id}`);
-    await syncSubscription(sub.id);
-    steps.ended = await look();
-    steps.amounts = [PLANS.basic.cents, PLANS.daily.cents];
-    return Response.json({ ok: true, steps });
-  } catch (e) {
-    return Response.json({ ok: false, steps, error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    Object.assign(steps, await run({ user, biz, look, meta: { app: "neo-social-pro", business_id: biz.id, user_id: user.id, plan: "basic" } }));
+    return Response.json(steps, { status: steps.error ? 500 : 200 });
   } finally {
     process.env.BILLING_TEAM = team;
     await db.delete(schema.users).where(eq(schema.users.id, user.id));
-    if (customer) await stripe("DELETE", `customers/${customer}`).catch(() => {});
   }
 }
+
+const money = async (customer: string) => (await stripe<{ data: { id: string; amount_due: number; amount_paid: number; currency: string; status: string }[] }>("GET", "invoices", { customer, limit: 10 })).data;
+
+/**
+ * The life of a subscription in Stripe's test mode: payment pages, a paid plan, the bigger plan,
+ * cancelling, the end, coming back. Changes are awaited from the webhook of the real site first.
+ */
+const billingCycle = (keep: boolean) =>
+  withTestOwner(async ({ user, biz, meta, look }) => {
+    const steps: Record<string, unknown> = {};
+    let customer = "";
+    try {
+      const setup = await ensureSetup();
+      steps.setup = { prices: setup.prices, portal: setup.portalId, webhook: setup.webhookId };
+      // How long the real site's webhook took to store a change; without it the change is read directly.
+      const arrives = async (id: string, ok: (s: typeof schema.subscriptions.$inferSelect) => boolean) => {
+        const t = Date.now();
+        while (Date.now() - t < 20_000) {
+          const [row] = await db.select().from(schema.subscriptions).where(eq(schema.subscriptions.id, id));
+          if (row && ok(row)) return `webhook ${Date.now() - t} ms`;
+          await wait(500);
+        }
+        await syncSubscription(id);
+        return "NO WEBHOOK";
+      };
+      steps.checkoutBasic = await checkoutUrl(user, biz, "basic");
+      steps.checkoutDaily = await checkoutUrl(user, biz, "daily");
+      steps.checkoutInFreeDays = await checkoutUrl(user, biz, "basic", new Date(), new Date(Date.now() + 9 * 86400_000));
+      customer = (await stripe<{ id: string }>("POST", "customers", { email: user.email, name: "NEO Social Pro test", payment_method: "pm_card_visa", invoice_settings: { default_payment_method: "pm_card_visa" } })).id;
+      const sub = await stripe<{ id: string; items: { data: { id: string }[] } }>("POST", "subscriptions", { customer, items: [{ price: setup.prices.basic }], metadata: meta, description: biz.name });
+      steps.paid = [await arrives(sub.id, (s) => s.status === "active"), await look()];
+      steps.portal = await portalUrl(user, biz);
+      await stripe("POST", `subscriptions/${sub.id}`, { items: [{ id: sub.items.data[0].id, price: setup.prices.daily }], proration_behavior: "always_invoice" });
+      steps.bigger = [await arrives(sub.id, (s) => s.plan === "daily"), await look()];
+      steps.invoices = (await money(customer)).map((i) => `${i.amount_paid} ${i.currency} ${i.status}`);
+      await stripe("POST", `subscriptions/${sub.id}`, { cancel_at_period_end: true });
+      steps.cancelled = [await arrives(sub.id, (s) => !!s.cancelAt), await look()];
+      if (keep) return { ok: true, customer, steps };
+      await stripe("DELETE", `subscriptions/${sub.id}`);
+      steps.ended = [await arrives(sub.id, (s) => s.status === "canceled"), await look()];
+      steps.comeBack = (await checkoutUrl(user, biz, "daily")).slice(0, 48);
+      return { ok: true, steps };
+    } catch (e) {
+      return { ok: false, steps, error: e instanceof Error ? e.message : String(e) };
+    } finally {
+      if (customer && !keep) await stripe("DELETE", `customers/${customer}`).catch(() => {});
+    }
+  });
+
+/** The same with Stripe's clock moved ahead: free days end, the first payment, a refused card, a card that works again. */
+const billingClock = () =>
+  withTestOwner(async ({ user, biz, meta, look }) => {
+    const steps: Record<string, unknown> = {};
+    let clock = "";
+    try {
+      const setup = await ensureSetup();
+      let at = Math.floor(Date.now() / 1000);
+      clock = (await stripe<{ id: string }>("POST", "test_helpers/test_clocks", { frozen_time: at, name: "NEO Social Pro" })).id;
+      const moveTo = async (t: number) => {
+        at = t;
+        await stripe("POST", `test_helpers/test_clocks/${clock}/advance`, { frozen_time: t });
+        for (let i = 0; i < 80; i++) {
+          await wait(1500);
+          if ((await stripe<{ status: string }>("GET", `test_helpers/test_clocks/${clock}`)).status === "ready") return;
+        }
+        throw new Error("the clock did not get there");
+      };
+      const c = await stripe<{ id: string }>("POST", "customers", { email: user.email, name: "NEO Social Pro test", test_clock: clock, payment_method: "pm_card_visa", invoice_settings: { default_payment_method: "pm_card_visa" } });
+      const card = async (pm: string) => {
+        const made = await stripe<{ id: string }>("POST", `payment_methods/${pm}/attach`, { customer: c.id });
+        await stripe("POST", `customers/${c.id}`, { invoice_settings: { default_payment_method: made.id } });
+      };
+      const paid = async () => (await money(c.id)).map((i) => `${i.amount_paid}/${i.amount_due} ${i.currency} ${i.status}`);
+      const freeEnds = at + 9 * 86400;
+      const sub = await stripe<{ id: string }>("POST", "subscriptions", { customer: c.id, items: [{ price: setup.prices.basic }], trial_end: freeEnds, metadata: meta, description: biz.name });
+      const read = async () => (await syncSubscription(sub.id))!;
+      await read();
+      steps.freeDays = [await look(new Date(at * 1000)), await paid()];
+      await moveTo(freeEnds + 2 * 3600);
+      let row = await read();
+      steps.firstPayment = [await look(new Date(at * 1000)), await paid()];
+      await card("pm_card_chargeCustomerFail");
+      await moveTo(Math.floor(row.periodEnd!.getTime() / 1000) + 2 * 3600);
+      row = await read();
+      steps.refusedCard = [await look(new Date(at * 1000)), await paid()];
+      steps.refusedCardAfter15Days = await look(new Date((at + 15 * 86400) * 1000));
+      await card("pm_card_visa");
+      const open = (await money(c.id)).find((i) => i.status === "open");
+      if (open) await stripe("POST", `invoices/${open.id}/pay`);
+      await read();
+      steps.paidAgain = [await look(new Date(at * 1000)), await paid()];
+      return { ok: true, steps };
+    } catch (e) {
+      return { ok: false, steps, error: e instanceof Error ? e.message : String(e) };
+    } finally {
+      // Takes its customer and subscription with it.
+      if (clock) await stripe("DELETE", `test_helpers/test_clocks/${clock}`).catch(() => {});
+    }
+  });
 
 async function demoLogo(url: string | null) {
   if (!url) return null;
@@ -138,7 +213,16 @@ async function aiDemo(q: URLSearchParams) {
 export async function GET(request: Request) {
   if (process.env.VERCEL_ENV === "production") return new Response("Not found", { status: 404 });
   const q = new URL(request.url).searchParams;
-  if (q.get("billing") === "cycle") return billingCycle();
+  if (q.get("billing") === "cycle") return billingCycle(q.get("keep") === "1");
+  if (q.get("billing") === "clock") return billingClock();
+  if (q.get("billing") === "drop") {
+    // Removes the customer a "keep" run left in Stripe's test mode.
+    const id = q.get("customer") ?? "";
+    if ((await billingMode()) !== "test" || !/^cus_[A-Za-z0-9]+$/.test(id)) return Response.json({ error: "no" }, { status: 400 });
+    const c = await stripe<{ name?: string }>("GET", `customers/${id}`);
+    if (c.name !== "NEO Social Pro test") return Response.json({ error: "not a test customer" }, { status: 400 });
+    return Response.json(await stripe("DELETE", `customers/${id}`));
+  }
   if (q.get("billing")) {
     // How a business stands with this deployment's key, and whether its owner is on the team.
     const [row] = await db.select({ email: schema.users.email }).from(schema.businesses).innerJoin(schema.users, eq(schema.users.id, schema.businesses.userId)).where(eq(schema.businesses.id, q.get("billing") ?? ""));

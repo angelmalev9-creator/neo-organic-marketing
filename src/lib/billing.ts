@@ -367,7 +367,7 @@ async function customerOf(userId: string) {
 }
 
 /** The address of Stripe's payment page for a plan. A business that already has one is sent to change it instead. */
-export async function checkoutUrl(user: User, b: Business, plan: PlanId, now = new Date()): Promise<string> {
+export async function checkoutUrl(user: User, b: Business, plan: PlanId, now = new Date(), freeUntil?: Date): Promise<string> {
   const access = await accessFor(b.id, now);
   if (!access.visible) throw new Error("Плащанията още не са включени.");
   // One that runs, or whose card failed, is changed there; a second one would be charged twice.
@@ -376,13 +376,16 @@ export async function checkoutUrl(user: User, b: Business, plan: PlanId, now = n
   const p = PLANS[plan];
   const meta = { app: APP, business_id: b.id, user_id: user.id, plan };
   // The free days stay free: the first payment is taken when they end (Stripe needs two days' notice).
-  const trialEnd = access.state === "trial" && access.trialEndsAt && access.trialEndsAt.getTime() - now.getTime() > 49 * 3600_000 ? Math.floor(access.trialEndsAt.getTime() / 1000) : undefined;
-  const create = (customer: string) =>
+  const free = freeUntil ?? (access.state === "trial" ? access.trialEndsAt : null);
+  const trialEnd = free && free.getTime() - now.getTime() > 49 * 3600_000 ? Math.floor(free.getTime() / 1000) : undefined;
+  const create = (customer: string, own = true) =>
     stripe<{ url: string }>(
       "POST",
       "checkout/sessions",
       {
         mode: "subscription",
+        // The owner of the Stripe account is the seller, also where Stripe offers to be it ("Managed Payments").
+        ...(own ? { managed_payments: { enabled: false } } : {}),
         line_items: [{ price: setup.prices[plan], quantity: 1 }],
         client_reference_id: b.id,
         ...(customer ? { customer, customer_update: { name: "auto", address: "auto" } } : { customer_email: user.email }),
@@ -397,14 +400,20 @@ export async function checkoutUrl(user: User, b: Business, plan: PlanId, now = n
         subscription_data: { metadata: meta, description: `${b.name}`.slice(0, 200), trial_end: trialEnd },
       },
       // Two quick clicks open the same payment page.
-      createHash("sha256").update([setup.key, b.id, plan, customer, trialEnd ?? 0, b.name, Math.floor(now.getTime() / 600_000)].join("|")).digest("hex"),
+      createHash("sha256").update([setup.key, b.id, plan, customer, own, trialEnd ?? 0, b.name, Math.floor(now.getTime() / 600_000)].join("|")).digest("hex"),
     );
+  // Accounts without "Managed Payments" may not know the setting that turns it off.
+  const open = (customer: string) =>
+    create(customer).catch((e) => {
+      if (e instanceof StripeError && e.code === "parameter_unknown" && e.message.includes("managed_payments")) return create(customer, false);
+      throw e;
+    });
   const customer = await customerOf(user.id);
   try {
-    return (await create(customer)).url;
+    return (await open(customer)).url;
   } catch (e) {
     // The customer was deleted in Stripe: start with a new one.
-    if (customer && e instanceof StripeError && e.code === "resource_missing") return (await create("")).url;
+    if (customer && e instanceof StripeError && e.code === "resource_missing") return (await open("")).url;
     throw e;
   }
 }
