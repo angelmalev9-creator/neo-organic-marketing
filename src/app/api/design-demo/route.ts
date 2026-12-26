@@ -1,6 +1,6 @@
 import { renderPoster, type HeroImage } from "@/lib/design/render";
 import { heroAspect, heroPrompt, keepStated, normalizePost, pickLook, POST_LOOKS, isLayout, type Layout } from "@/lib/design/style";
-import { geminiImage } from "@/lib/gemini";
+import { geminiImage, geminiSpeech } from "@/lib/gemini";
 import { posterBrief, reviewHero } from "@/lib/plan-ai";
 import { guessPalette, scanSite } from "@/lib/site-scan";
 import { findLogo, logoFromUpload } from "@/lib/design/logo";
@@ -272,6 +272,16 @@ export async function GET(request: Request) {
       const img = await geminiImage({ prompt: q.get("photo") ?? "", aspectRatio: q.get("ar") ?? "4:5", refs: ref?.ok ? [{ data: Buffer.from(await ref.arrayBuffer()), mime: ref.headers.get("content-type") ?? "image/png" }] : [] });
       const ext = img.mime.includes("png") ? "png" : "jpg";
       return Response.json({ url: await blobUpload(`samples/brand/${slug}.${ext}`, img.data, img.mime), bytes: img.data.length, mime: img.mime });
+    } catch (e) {
+      return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    }
+  }
+  if (q.get("say")) {
+    // Voice-over lines for the brand's own videos, separated by "|".
+    try {
+      const lines = (q.get("say") ?? "").split("|").map((t) => t.trim()).filter(Boolean).slice(0, 12);
+      const out = await Promise.all(lines.map((t) => geminiSpeech(t, { voice: q.get("voice") ?? "Kore", style: q.get("style") ?? "" })));
+      return Response.json({ lines: out.map((a, i) => ({ text: lines[i], seconds: a.seconds, rate: a.rate, data: a.pcm.toString("base64") })) });
     } catch (e) {
       return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
     }
